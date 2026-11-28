@@ -224,6 +224,9 @@ importers:
       '@launch-clinic/core':
         specifier: workspace:*
         version: link:../core
+      '@launch-clinic/iam':
+        specifier: workspace:*
+        version: link:../iam
       '@launch-clinic/monitoring':
         specifier: workspace:*
         version: link:../monitoring
@@ -257,6 +260,9 @@ importers:
       ioredis:
         specifier: ^6.0.0
         version: 6.1.0(supports-color@7.2.0)
+      jose:
+        specifier: ^6.2.18
+        version: 6.2.18
       pino:
         specifier: ^10.4.0
         version: 10.4.0
@@ -268,6 +274,8 @@ importers:
         version: 4.6.7
     dependenciesMeta:
       '@launch-clinic/core':
+        injected: false
+      '@launch-clinic/iam':
         injected: false
       '@launch-clinic/monitoring':
         injected: false

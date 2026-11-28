@@ -94,6 +94,7 @@ routers = [
 
 [projects.resources]
 database = "postgresql"
+cache = "redis"
 capabilities = [
     "email",
     "sms",
@@ -140,6 +141,7 @@ routers = ["reminders"]
 
 [projects.resources]
 database = "postgresql"
+cache = "redis"
 capabilities = [
     "sms",
     "email",
@@ -163,6 +165,7 @@ routers = ["assistant"]
 
 [projects.resources]
 database = "postgresql"
+cache = "redis"
 capabilities = ["models"]
 
 [projects.metadata]

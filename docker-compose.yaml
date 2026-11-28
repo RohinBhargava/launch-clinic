@@ -1125,8 +1125,6 @@ services:
       MOCK_EVENTS_URL_EMAIL: ${MOCK_EVENTS_URL_EMAIL:-http://visits:8003,http://reminders-server:8005}
       MOCK_EVENTS_URL_SMS: ${MOCK_EVENTS_URL_SMS:-http://visits:8003,http://reminders-server:8005}
       MOCK_EVENTS_URL_PAYMENTS: ${MOCK_EVENTS_URL_PAYMENTS:-http://ecommerce:8001}
-    extra_hosts:
-    - host.docker.internal:host-gateway
     ports:
     - 18088:8080
     networks:
@@ -1137,3 +1135,5 @@ services:
     - -p
     - '@forklaunch/core@~4.1.0'
     - forklaunch-gateway-mock
+    extra_hosts:
+    - host.docker.internal:host-gateway
