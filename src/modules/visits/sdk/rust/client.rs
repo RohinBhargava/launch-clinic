@@ -1852,6 +1852,194 @@ impl Client {
         }
     }
     /// Construct a transport request.
+    #[must_use]
+    pub fn internal_seed_demo_request(
+        &self,
+        input: InternalSeedDemoRequest,
+    ) -> SdkRequest {
+        let path = runtime::path_with_params(
+            "/internal/demo/seed",
+            &::std::collections::BTreeMap::new(),
+        );
+        SdkRequest {
+            method: "POST",
+            url: format!("{}{}", self.runtime.base_url(), path),
+            query: ::std::collections::BTreeMap::new(),
+            headers: input.headers,
+            body: None,
+            body_bytes: None,
+            multipart: None,
+            content_type: "application/json",
+        }
+    }
+    /// Invoke this operation without request parameters or a body.
+    pub async fn internal_seed_demo(
+        &self,
+    ) -> Result<InternalSeedDemoResponses, SdkError> {
+        self.internal_seed_demo_with_options(InternalSeedDemoRequest::default()).await
+    }
+    /// Invoke this operation with per-request transport headers.
+    pub async fn internal_seed_demo_with_options(
+        &self,
+        input: InternalSeedDemoRequest,
+    ) -> Result<InternalSeedDemoResponses, SdkError> {
+        let request = self.internal_seed_demo_request(input);
+        let response = self.runtime.execute(request).await?;
+        let status = response.status().as_u16();
+        let _content_type = runtime::response_content_type(&response)?;
+        match status {
+            200 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
+                        response,
+                        schemas::INTERNAL_SEED_DEMO_STATUS200_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(InternalSeedDemoResponses::Status200(body))
+            }
+            400 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::VISITS_LIST_VISITS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(InternalSeedDemoResponses::Status400(body))
+            }
+            401 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::VISITS_LIST_VISITS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(InternalSeedDemoResponses::Status401(body))
+            }
+            404 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::VISITS_LIST_VISITS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(InternalSeedDemoResponses::Status404(body))
+            }
+            500 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::VISITS_LIST_VISITS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(InternalSeedDemoResponses::Status500(body))
+            }
+            502 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
+                        response,
+                        schemas::INTERNAL_SEED_DEMO_STATUS200_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(InternalSeedDemoResponses::Status502(body))
+            }
+            _ => Err(SdkError::Contract("undeclared response status or content type")),
+        }
+    }
+    /// Construct a transport request.
+    #[must_use]
+    pub fn internal_reset_demo_request(
+        &self,
+        input: InternalResetDemoRequest,
+    ) -> SdkRequest {
+        let path = runtime::path_with_params(
+            "/internal/demo/reset",
+            &::std::collections::BTreeMap::new(),
+        );
+        SdkRequest {
+            method: "POST",
+            url: format!("{}{}", self.runtime.base_url(), path),
+            query: ::std::collections::BTreeMap::new(),
+            headers: input.headers,
+            body: None,
+            body_bytes: None,
+            multipart: None,
+            content_type: "application/json",
+        }
+    }
+    /// Invoke this operation without request parameters or a body.
+    pub async fn internal_reset_demo(
+        &self,
+    ) -> Result<InternalResetDemoResponses, SdkError> {
+        self.internal_reset_demo_with_options(InternalResetDemoRequest::default()).await
+    }
+    /// Invoke this operation with per-request transport headers.
+    pub async fn internal_reset_demo_with_options(
+        &self,
+        input: InternalResetDemoRequest,
+    ) -> Result<InternalResetDemoResponses, SdkError> {
+        let request = self.internal_reset_demo_request(input);
+        let response = self.runtime.execute(request).await?;
+        let status = response.status().as_u16();
+        let _content_type = runtime::response_content_type(&response)?;
+        match status {
+            200 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
+                        response,
+                        schemas::INTERNAL_SEED_DEMO_STATUS200_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(InternalResetDemoResponses::Status200(body))
+            }
+            400 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::VISITS_LIST_VISITS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(InternalResetDemoResponses::Status400(body))
+            }
+            401 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::VISITS_LIST_VISITS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(InternalResetDemoResponses::Status401(body))
+            }
+            404 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::VISITS_LIST_VISITS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(InternalResetDemoResponses::Status404(body))
+            }
+            500 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::VISITS_LIST_VISITS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(InternalResetDemoResponses::Status500(body))
+            }
+            502 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
+                        response,
+                        schemas::INTERNAL_SEED_DEMO_STATUS200_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(InternalResetDemoResponses::Status502(body))
+            }
+            _ => Err(SdkError::Contract("undeclared response status or content type")),
+        }
+    }
+    /// Construct a transport request.
     pub fn internal_get_reminder_contact_request(
         &self,
         input: InternalGetReminderContactRequest,

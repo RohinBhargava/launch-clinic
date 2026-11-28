@@ -3,7 +3,6 @@
  * File: seed.data.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
-import { getEnvVar } from '@forklaunch/common';
 import { VisitStatus } from '../domain/enum/visitStatus.enum';
 import { VisitType } from '../domain/enum/visitType.enum';
 import { VisitCodeKind } from '../domain/enum/visitCodeKind.enum';
@@ -110,17 +109,15 @@ export type SeedClinic = {
 // The sample clinics, with every date worked out from the moment this is
 // called: a service that has been running for days still seeds visits for
 // today and tomorrow. `organizationIds` are the IAM organizations to write
-// into (the demo seed passes the two it got from IAM); without them
-// SEED_MAPLE_ORG_ID / SEED_HARBOR_ORG_ID are used, then two fixed ids.
+// into (the demo seed passes the two it got from IAM); without them two fixed
+// ids are used (`pnpm seed` on a database that has no IAM beside it).
 export const buildSeedClinics = (organizationIds?: {
   maple: string;
   harbor: string;
 }): SeedClinic[] => [
   {
     organizationId:
-      organizationIds?.maple ||
-      getEnvVar('SEED_MAPLE_ORG_ID') ||
-      '11111111-1111-4111-8111-111111111111',
+      organizationIds?.maple || '11111111-1111-4111-8111-111111111111',
     name: 'Maple Street Clinic',
     timezone: MAPLE_TIMEZONE,
     patients: [
@@ -239,9 +236,7 @@ export const buildSeedClinics = (organizationIds?: {
   },
   {
     organizationId:
-      organizationIds?.harbor ||
-      getEnvVar('SEED_HARBOR_ORG_ID') ||
-      '22222222-2222-4222-8222-222222222222',
+      organizationIds?.harbor || '22222222-2222-4222-8222-222222222222',
     name: 'Harbor Family Practice',
     timezone: HARBOR_TIMEZONE,
     patients: [

@@ -192,9 +192,10 @@ write_service_env() {
   env_set "$file" BETTER_AUTH_BASE_PATH /api/auth
   env_set "$file" BETTER_AUTH_URL http://localhost:8000
   env_set "$file" DEMO_LOCKED "$DEMO_LOCKED"
-  # The demo sign-ins the seed creates. IAM is the only service that reads them.
+  # The passwords of the demo sign-ins the seed creates. IAM is the only
+  # service that reads them. (The addresses are fixed in IAM's demo seed.)
   local demo_key
-  for demo_key in DEMO_MAPLE_EMAIL DEMO_MAPLE_PASSWORD DEMO_HARBOR_EMAIL DEMO_HARBOR_PASSWORD DEMO_BOTH_EMAIL DEMO_BOTH_PASSWORD; do
+  for demo_key in DEMO_MAPLE_PASSWORD DEMO_HARBOR_PASSWORD DEMO_BOTH_PASSWORD; do
     env_set "$file" "$demo_key" "$(env_get "$DEMO_FILE" "$demo_key")"
   done
 

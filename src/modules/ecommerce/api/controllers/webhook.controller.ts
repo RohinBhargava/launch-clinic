@@ -36,7 +36,7 @@ const webhookEventServiceFactory = ci.scopedResolver(
   tokens.WebhookEventService
 );
 const STRIPE_WEBHOOK_SECRET = ci.resolve(tokens.STRIPE_WEBHOOK_SECRET) ?? '';
-const PAYPAL_WEBHOOK_ID = ci.resolve(tokens.PAYPAL_WEBHOOK_ID);
+const PAYPAL_WEBHOOK_ID = ci.resolve(tokens.PAYPAL_WEBHOOK_ID) ?? '';
 
 /**
  * Moves an order from PENDING to PAID and enqueues the same OrderEventRecord

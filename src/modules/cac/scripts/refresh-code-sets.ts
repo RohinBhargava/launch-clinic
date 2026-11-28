@@ -38,6 +38,8 @@ import { loadIcd10Codes } from '../persistence/etl/icd10.loader';
 // CPT_SOURCE_PATH is the real-CPT extension point (§5) — set only by an
 // organization that has wired in their own licensed feed; ForkLaunch never
 // sets this itself. See loadCptCodes / cpt.loader.ts.
+// Every setting here is optional (an empty value means "not set"), and is read
+// with `|| ''` so a release does not list it as something a deploy must be given.
 async function main() {
   const orm = ci.resolve(tokens.Orm);
   const otel = ci.resolve(tokens.OtelCollector);
@@ -52,12 +54,12 @@ async function main() {
     const loader = new CodeSetLoaderService(orm.em, otel);
     const replaceRelease = flagFromEnv(
       'CODE_SET_REPLACE_RELEASE',
-      getEnvVar('CODE_SET_REPLACE_RELEASE'),
+      getEnvVar('CODE_SET_REPLACE_RELEASE') || '',
       true
     );
 
-    const icd10SourcePath = getEnvVar('ICD10_SOURCE_PATH');
-    const hcpcsSourcePath = getEnvVar('HCPCS_SOURCE_PATH');
+    const icd10SourcePath = getEnvVar('ICD10_SOURCE_PATH') || '';
+    const hcpcsSourcePath = getEnvVar('HCPCS_SOURCE_PATH') || '';
 
     if (icd10SourcePath) {
       const result = await loadIcd10Codes(
@@ -92,21 +94,21 @@ async function main() {
     // (no sane default, unlike ICD-10/HCPCS) because there's no one
     // standard file shape for a real CPT feed the way there is for
     // CDC/CMS releases.
-    const cptSourcePath = getEnvVar('CPT_SOURCE_PATH');
-    const cptOrganizationId = getEnvVar('CPT_ORGANIZATION_ID');
+    const cptSourcePath = getEnvVar('CPT_SOURCE_PATH') || '';
+    const cptOrganizationId = getEnvVar('CPT_ORGANIZATION_ID') || '';
 
     if (cptSourcePath && cptOrganizationId) {
       const result = await loadCptCodes(
         loader,
         createReadStream(cptSourcePath, { encoding: 'utf-8' }),
         {
-          code: columnIndexFromEnv('CPT_CODE_COLUMN', getEnvVar('CPT_CODE_COLUMN'), 0),
+          code: columnIndexFromEnv('CPT_CODE_COLUMN', getEnvVar('CPT_CODE_COLUMN') || '', 0),
           description: columnIndexFromEnv(
             'CPT_DESCRIPTION_COLUMN',
-            getEnvVar('CPT_DESCRIPTION_COLUMN'),
+            getEnvVar('CPT_DESCRIPTION_COLUMN') || '',
             1
           ),
-          hasHeader: flagFromEnv('CPT_HAS_HEADER', getEnvVar('CPT_HAS_HEADER'), true)
+          hasHeader: flagFromEnv('CPT_HAS_HEADER', getEnvVar('CPT_HAS_HEADER') || '', true)
         },
         cptOrganizationId,
         // an organization's feed may be partial, so CPT codes are only
@@ -114,7 +116,7 @@ async function main() {
         {
           replaceRelease: flagFromEnv(
             'CPT_REPLACE_RELEASE',
-            getEnvVar('CPT_REPLACE_RELEASE'),
+            getEnvVar('CPT_REPLACE_RELEASE') || '',
             false
           )
         }

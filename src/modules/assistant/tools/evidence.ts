@@ -28,8 +28,9 @@ export function evidenceEngine(
     kind: 'mcp',
     name: 'evidence',
     list: async (context, options) => {
-      const url = process.env.EVIDENCE_MCP_URL;
-      const token = process.env.EVIDENCE_MCP_TOKEN;
+      // Optional settings: read with `|| ''` so a release does not require them.
+      const url = process.env.EVIDENCE_MCP_URL || '';
+      const token = process.env.EVIDENCE_MCP_TOKEN || '';
       if (!url || !token) return [];
       const key = `${url}\n${token}`;
       if (connected?.key !== key) {

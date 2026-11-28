@@ -4287,6 +4287,686 @@
           "operationId": "internal.sweepReminders"
         }
       },
+      "/internal/demo/seed": {
+        "post": {
+          "tags": [
+            "internal"
+          ],
+          "summary": "Seed Demo: Signed call: creates the demo sign-ins, clinics, patients, visits, shop catalog and sample codes that are missing; keeps what people added",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "ok": {
+                        "type": [
+                          "boolean"
+                        ],
+                        "title": "Boolean",
+                        "example": true
+                      },
+                      "mode": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "iam": {
+                        "type": [
+                          "object"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          },
+                          "detail": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          }
+                        },
+                        "required": [
+                          "status",
+                          "detail"
+                        ]
+                      },
+                      "visits": {
+                        "type": [
+                          "object"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          },
+                          "detail": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          }
+                        },
+                        "required": [
+                          "status",
+                          "detail"
+                        ]
+                      },
+                      "shop": {
+                        "type": [
+                          "object"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          },
+                          "detail": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          }
+                        },
+                        "required": [
+                          "status",
+                          "detail"
+                        ]
+                      },
+                      "codes": {
+                        "type": [
+                          "object"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          },
+                          "detail": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          }
+                        },
+                        "required": [
+                          "status",
+                          "detail"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "ok",
+                      "mode",
+                      "iam",
+                      "visits",
+                      "shop",
+                      "codes"
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "502": {
+              "description": "Bad Gateway",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "ok": {
+                        "type": [
+                          "boolean"
+                        ],
+                        "title": "Boolean",
+                        "example": true
+                      },
+                      "mode": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "iam": {
+                        "type": [
+                          "object"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          },
+                          "detail": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          }
+                        },
+                        "required": [
+                          "status",
+                          "detail"
+                        ]
+                      },
+                      "visits": {
+                        "type": [
+                          "object"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          },
+                          "detail": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          }
+                        },
+                        "required": [
+                          "status",
+                          "detail"
+                        ]
+                      },
+                      "shop": {
+                        "type": [
+                          "object"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          },
+                          "detail": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          }
+                        },
+                        "required": [
+                          "status",
+                          "detail"
+                        ]
+                      },
+                      "codes": {
+                        "type": [
+                          "object"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          },
+                          "detail": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          }
+                        },
+                        "required": [
+                          "status",
+                          "detail"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "ok",
+                      "mode",
+                      "iam",
+                      "visits",
+                      "shop",
+                      "codes"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "internal.seedDemo"
+        }
+      },
+      "/internal/demo/reset": {
+        "post": {
+          "tags": [
+            "internal"
+          ],
+          "summary": "Reset Demo: Signed call: puts the demo back to its clean state (removes added patients and visits, restores the sample ones, clears carts)",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "ok": {
+                        "type": [
+                          "boolean"
+                        ],
+                        "title": "Boolean",
+                        "example": true
+                      },
+                      "mode": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "iam": {
+                        "type": [
+                          "object"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          },
+                          "detail": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          }
+                        },
+                        "required": [
+                          "status",
+                          "detail"
+                        ]
+                      },
+                      "visits": {
+                        "type": [
+                          "object"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          },
+                          "detail": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          }
+                        },
+                        "required": [
+                          "status",
+                          "detail"
+                        ]
+                      },
+                      "shop": {
+                        "type": [
+                          "object"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          },
+                          "detail": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          }
+                        },
+                        "required": [
+                          "status",
+                          "detail"
+                        ]
+                      },
+                      "codes": {
+                        "type": [
+                          "object"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          },
+                          "detail": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          }
+                        },
+                        "required": [
+                          "status",
+                          "detail"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "ok",
+                      "mode",
+                      "iam",
+                      "visits",
+                      "shop",
+                      "codes"
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "502": {
+              "description": "Bad Gateway",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "ok": {
+                        "type": [
+                          "boolean"
+                        ],
+                        "title": "Boolean",
+                        "example": true
+                      },
+                      "mode": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "iam": {
+                        "type": [
+                          "object"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          },
+                          "detail": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          }
+                        },
+                        "required": [
+                          "status",
+                          "detail"
+                        ]
+                      },
+                      "visits": {
+                        "type": [
+                          "object"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          },
+                          "detail": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          }
+                        },
+                        "required": [
+                          "status",
+                          "detail"
+                        ]
+                      },
+                      "shop": {
+                        "type": [
+                          "object"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          },
+                          "detail": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          }
+                        },
+                        "required": [
+                          "status",
+                          "detail"
+                        ]
+                      },
+                      "codes": {
+                        "type": [
+                          "object"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          },
+                          "detail": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          }
+                        },
+                        "required": [
+                          "status",
+                          "detail"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "ok",
+                      "mode",
+                      "iam",
+                      "visits",
+                      "shop",
+                      "codes"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "internal.resetDemo"
+        }
+      },
       "/internal/visits/{id}/reminder-contact": {
         "get": {
           "tags": [

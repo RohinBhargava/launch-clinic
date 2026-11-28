@@ -305,6 +305,414 @@ pub struct InternalMarkReminderSentResponse {
     ::serde::Serialize,
     ::serde::Deserialize
 )]
+pub struct InternalResetDemoResponse {
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "codes")]
+    pub codes: InternalResetDemoResponseCodes,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "iam")]
+    pub iam: InternalResetDemoResponseIam,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "mode")]
+    pub mode: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "ok")]
+    pub ok: bool,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "shop")]
+    pub shop: InternalResetDemoResponseShop,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "visits")]
+    pub visits: InternalResetDemoResponseVisits,
+    #[serde(flatten)]
+    pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub struct InternalResetDemoResponseCodes {
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "detail")]
+    pub detail: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "status")]
+    pub status: String,
+    #[serde(flatten)]
+    pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub struct InternalResetDemoResponseIam {
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "detail")]
+    pub detail: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "status")]
+    pub status: String,
+    #[serde(flatten)]
+    pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub struct InternalResetDemoResponseShop {
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "detail")]
+    pub detail: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "status")]
+    pub status: String,
+    #[serde(flatten)]
+    pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub struct InternalResetDemoResponseVisits {
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "detail")]
+    pub detail: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "status")]
+    pub status: String,
+    #[serde(flatten)]
+    pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub struct InternalResetDemoStatus502Response {
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "codes")]
+    pub codes: InternalResetDemoStatus502ResponseCodes,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "iam")]
+    pub iam: InternalResetDemoStatus502ResponseIam,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "mode")]
+    pub mode: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "ok")]
+    pub ok: bool,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "shop")]
+    pub shop: InternalResetDemoStatus502ResponseShop,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "visits")]
+    pub visits: InternalResetDemoStatus502ResponseVisits,
+    #[serde(flatten)]
+    pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub struct InternalResetDemoStatus502ResponseCodes {
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "detail")]
+    pub detail: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "status")]
+    pub status: String,
+    #[serde(flatten)]
+    pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub struct InternalResetDemoStatus502ResponseIam {
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "detail")]
+    pub detail: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "status")]
+    pub status: String,
+    #[serde(flatten)]
+    pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub struct InternalResetDemoStatus502ResponseShop {
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "detail")]
+    pub detail: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "status")]
+    pub status: String,
+    #[serde(flatten)]
+    pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub struct InternalResetDemoStatus502ResponseVisits {
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "detail")]
+    pub detail: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "status")]
+    pub status: String,
+    #[serde(flatten)]
+    pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub struct InternalSeedDemoResponse {
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "codes")]
+    pub codes: InternalSeedDemoResponseCodes,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "iam")]
+    pub iam: InternalSeedDemoResponseIam,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "mode")]
+    pub mode: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "ok")]
+    pub ok: bool,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "shop")]
+    pub shop: InternalSeedDemoResponseShop,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "visits")]
+    pub visits: InternalSeedDemoResponseVisits,
+    #[serde(flatten)]
+    pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub struct InternalSeedDemoResponseCodes {
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "detail")]
+    pub detail: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "status")]
+    pub status: String,
+    #[serde(flatten)]
+    pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub struct InternalSeedDemoResponseIam {
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "detail")]
+    pub detail: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "status")]
+    pub status: String,
+    #[serde(flatten)]
+    pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub struct InternalSeedDemoResponseShop {
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "detail")]
+    pub detail: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "status")]
+    pub status: String,
+    #[serde(flatten)]
+    pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub struct InternalSeedDemoResponseVisits {
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "detail")]
+    pub detail: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "status")]
+    pub status: String,
+    #[serde(flatten)]
+    pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub struct InternalSeedDemoStatus502Response {
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "codes")]
+    pub codes: InternalSeedDemoStatus502ResponseCodes,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "iam")]
+    pub iam: InternalSeedDemoStatus502ResponseIam,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "mode")]
+    pub mode: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "ok")]
+    pub ok: bool,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "shop")]
+    pub shop: InternalSeedDemoStatus502ResponseShop,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "visits")]
+    pub visits: InternalSeedDemoStatus502ResponseVisits,
+    #[serde(flatten)]
+    pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub struct InternalSeedDemoStatus502ResponseCodes {
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "detail")]
+    pub detail: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "status")]
+    pub status: String,
+    #[serde(flatten)]
+    pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub struct InternalSeedDemoStatus502ResponseIam {
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "detail")]
+    pub detail: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "status")]
+    pub status: String,
+    #[serde(flatten)]
+    pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub struct InternalSeedDemoStatus502ResponseShop {
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "detail")]
+    pub detail: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "status")]
+    pub status: String,
+    #[serde(flatten)]
+    pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub struct InternalSeedDemoStatus502ResponseVisits {
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "detail")]
+    pub detail: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "status")]
+    pub status: String,
+    #[serde(flatten)]
+    pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
 pub struct InternalSweepRemindersResponse {
     #[serde(deserialize_with = "deserialize_required_field")]
     #[serde(rename = "due")]
@@ -2895,6 +3303,52 @@ pub enum InternalSweepRemindersResponses {
     Status401(String),
     Status404(String),
     Status500(String),
+}
+#[derive(Default, Clone, PartialEq, Eq, ::serde::Serialize, ::serde::Deserialize)]
+pub struct InternalSeedDemoRequest {
+    pub headers: BTreeMap<String, String>,
+}
+impl fmt::Debug for InternalSeedDemoRequest {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("InternalSeedDemoRequest")
+            .field("params", &"<redacted>")
+            .field("query", &"<redacted>")
+            .field("headers", &"<redacted>")
+            .finish_non_exhaustive()
+    }
+}
+#[derive(Debug, Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize)]
+pub enum InternalSeedDemoResponses {
+    Status200(Box<InternalSeedDemoResponse>),
+    Status400(String),
+    Status401(String),
+    Status404(String),
+    Status500(String),
+    Status502(Box<InternalSeedDemoStatus502Response>),
+}
+#[derive(Default, Clone, PartialEq, Eq, ::serde::Serialize, ::serde::Deserialize)]
+pub struct InternalResetDemoRequest {
+    pub headers: BTreeMap<String, String>,
+}
+impl fmt::Debug for InternalResetDemoRequest {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("InternalResetDemoRequest")
+            .field("params", &"<redacted>")
+            .field("query", &"<redacted>")
+            .field("headers", &"<redacted>")
+            .finish_non_exhaustive()
+    }
+}
+#[derive(Debug, Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize)]
+pub enum InternalResetDemoResponses {
+    Status200(Box<InternalResetDemoResponse>),
+    Status400(String),
+    Status401(String),
+    Status404(String),
+    Status500(String),
+    Status502(Box<InternalResetDemoStatus502Response>),
 }
 #[derive(Default, Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize)]
 pub struct InternalGetReminderContactRequest {

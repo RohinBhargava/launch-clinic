@@ -15,34 +15,36 @@ import { withAuthEncryptionPolicy } from '../utils/authEncryptionPolicy.util';
 export type DemoClinicKey = 'maple' | 'harbor';
 type DemoPersonKey = DemoClinicKey | 'both';
 
+// Read by name, one by one, so the release lists each of them as a setting of
+// this service and a deploy is held until they are given.
 const PEOPLE: Record<
   DemoPersonKey,
   {
-    emailVariable: string;
-    defaultEmail: string;
+    email: string;
     passwordVariable: string;
+    password: () => string | undefined;
     firstName: string;
     lastName: string;
   }
 > = {
   maple: {
-    emailVariable: 'DEMO_MAPLE_EMAIL',
-    defaultEmail: 'maple.frontdesk@example.com',
+    email: 'maple.frontdesk@example.com',
     passwordVariable: 'DEMO_MAPLE_PASSWORD',
+    password: () => getEnvVar('DEMO_MAPLE_PASSWORD'),
     firstName: 'Mara',
     lastName: 'Frontdesk'
   },
   harbor: {
-    emailVariable: 'DEMO_HARBOR_EMAIL',
-    defaultEmail: 'harbor.frontdesk@example.com',
+    email: 'harbor.frontdesk@example.com',
     passwordVariable: 'DEMO_HARBOR_PASSWORD',
+    password: () => getEnvVar('DEMO_HARBOR_PASSWORD'),
     firstName: 'Hollis',
     lastName: 'Frontdesk'
   },
   both: {
-    emailVariable: 'DEMO_BOTH_EMAIL',
-    defaultEmail: 'floating.nurse@example.com',
+    email: 'floating.nurse@example.com',
     passwordVariable: 'DEMO_BOTH_PASSWORD',
+    password: () => getEnvVar('DEMO_BOTH_PASSWORD'),
     firstName: 'Noor',
     lastName: 'Floating'
   }
@@ -76,27 +78,22 @@ type Where = { field: string; value: string }[];
 
 function settings() {
   const missing: string[] = [];
-  const people = Object.fromEntries(
-    (Object.keys(PEOPLE) as DemoPersonKey[]).map((key) => {
-      const person = PEOPLE[key];
-      const password = getEnvVar(person.passwordVariable) ?? '';
-      if (password.length < MIN_PASSWORD_LENGTH)
-        missing.push(person.passwordVariable);
-      return [
-        key,
-        {
-          ...person,
-          email: (
-            getEnvVar(person.emailVariable) || person.defaultEmail
-          ).toLowerCase(),
-          password
-        }
-      ];
-    })
-  ) as Record<
+  const people = {} as Record<
     DemoPersonKey,
-    (typeof PEOPLE)[DemoPersonKey] & { email: string; password: string }
+    { email: string; password: string; firstName: string; lastName: string }
   >;
+  for (const key of Object.keys(PEOPLE) as DemoPersonKey[]) {
+    const person = PEOPLE[key];
+    const password = person.password() ?? '';
+    if (password.length < MIN_PASSWORD_LENGTH)
+      missing.push(person.passwordVariable);
+    people[key] = {
+      email: person.email,
+      password,
+      firstName: person.firstName,
+      lastName: person.lastName
+    };
+  }
   if (missing.length)
     throw new DemoSeedNotConfiguredError(
       `The demo seed needs ${missing.join(', ')} (at least ${MIN_PASSWORD_LENGTH} characters each).`

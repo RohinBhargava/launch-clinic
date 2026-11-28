@@ -8,4 +8,9 @@ Sign-in uses server-managed cookies. Keep provider keys and backend secrets on t
 
 `pnpm dev` serves the website on http://localhost:5199, the origin the local IAM service allows. Signed-in screens: `/visits`, `/patients`, `/shop`, `/assistant` and `/account` (sign in, then pick or create a clinic).
 
-Every call goes through `src/api.ts`, which attaches a short-lived IAM token and turns failures into readable messages. Service addresses are public `VITE_` variables with local defaults (see `.env.example`): `VITE_IAM_URL` (8000), `VITE_VISITS_URL` (8003), `VITE_PRICING_URL` (8004), `VITE_AGENT_URL` (8006) and `VITE_ECOMMERCE_URL` (8001). Each service must allow this website's origin in `CORS_ORIGINS`.
+Every call goes through `src/api.ts`, which attaches a short-lived IAM token and turns failures into readable messages. Service addresses are public `VITE_` variables (see `.env.example`): `VITE_IAM_URL`, `VITE_VISITS_URL`, `VITE_PRICING_URL`, `VITE_AGENT_URL` and `VITE_ECOMMERCE_URL`. Left unset:
+
+- `pnpm dev` uses the services `./dev.sh` runs on this machine (ports 8000, 8003, 8004, 8006 and 8001), and each service must allow this website's origin in `CORS_ORIGINS`.
+- `pnpm build` (a production build) uses paths on the website's own address: `/api` for IAM and `/services/visits`, `/services/pricing`, `/services/assistant` and `/services/ecommerce` for the others. That is how a published ForkLaunch website reaches the app's services, so the build needs no addresses, sign-in cookies stay same-origin and nothing is called cross-origin.
+
+`.env.production` sets `VITE_DEMO_LOCKED=true` for production builds: the published website is the public demo, where accounts and clinics cannot be created, so the sign-up and "create clinic" forms are replaced by a "Demo sign-in" note. Build with `VITE_DEMO_LOCKED=false pnpm build` for a copy that keeps them.

@@ -1,12 +1,12 @@
 # Sample diagnosis codes
 
-`icd10cm-sample.txt` is fifteen ICD-10-CM diagnosis codes in the layout of the
+`icd10cm-sample.txt` is fourteen ICD-10-CM diagnosis codes in the layout of the
 CDC codes file (`icd10cm_codes_YYYY.txt`: the code without its dot, spaces, the
 description). ICD-10-CM is published by CDC/NCHS and is in the public domain.
 
-It is a sample for the demo, not a release: `./dev.sh` loads it with
-`pnpm code-sets:refresh` so the coding service has something to check
-diagnosis codes against. A code that is not in this file reads as "not a
+It is a sample for the demo, not a release: the demo seed loads the same
+fourteen codes (`domain/demo/demoCodes.ts`, kept equal to this file by a test)
+so the coding service has something to check diagnosis codes against. A code that is not in this file reads as "not a
 recognized code" until you load the full CDC file the same way:
 
 ```bash

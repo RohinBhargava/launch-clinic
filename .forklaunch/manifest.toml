@@ -200,3 +200,12 @@ language = "typescript"
 [projects.resources]
 cache = "redis"
 database = "postgresql"
+
+[compliance]
+secrets = [
+    "EVIDENCE_MCP_TOKEN",
+    "DEMO_MAPLE_PASSWORD",
+    "DEMO_HARBOR_PASSWORD",
+    "DEMO_BOTH_PASSWORD",
+    "DEMO_SEED_SECRET",
+]

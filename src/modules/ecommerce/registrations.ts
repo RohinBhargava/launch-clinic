@@ -196,8 +196,8 @@ const environmentConfig = configInjector.chain({
    *  headers. */
   PAYPAL_WEBHOOK_ID: {
     lifetime: Lifetime.Singleton,
-    type: string,
-    value: getEnvVar('PAYPAL_WEBHOOK_ID') ?? ''
+    type: optional(string),
+    value: getEnvVar('PAYPAL_WEBHOOK_ID')
   },
   HMAC_SECRET_KEY: {
     lifetime: Lifetime.Singleton,
@@ -217,18 +217,18 @@ const environmentConfig = configInjector.chain({
   },
   PAYPAL_CLIENT_ID: {
     lifetime: Lifetime.Singleton,
-    type: string,
-    value: getEnvVar('PAYPAL_CLIENT_ID') ?? ''
+    type: optional(string),
+    value: getEnvVar('PAYPAL_CLIENT_ID')
   },
   PAYPAL_CLIENT_SECRET: {
     lifetime: Lifetime.Singleton,
-    type: string,
-    value: getEnvVar('PAYPAL_CLIENT_SECRET') ?? ''
+    type: optional(string),
+    value: getEnvVar('PAYPAL_CLIENT_SECRET')
   },
   PAYPAL_BASE_URL: {
     lifetime: Lifetime.Singleton,
-    type: string,
-    value: getEnvVar('PAYPAL_BASE_URL') ?? 'https://api-m.sandbox.paypal.com'
+    type: optional(string),
+    value: getEnvVar('PAYPAL_BASE_URL')
   },
   REDIS_URL: {
     lifetime: Lifetime.Singleton,
@@ -297,10 +297,12 @@ const runtimeDependencies = environmentConfig.chain({
     lifetime: Lifetime.Singleton,
     type: PaypalClient,
     factory: ({ PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET, PAYPAL_BASE_URL }) =>
+      // Optional, like Stripe: without them the service starts and only a
+      // PayPal call fails.
       new PaypalClient({
-        clientId: PAYPAL_CLIENT_ID,
-        clientSecret: PAYPAL_CLIENT_SECRET,
-        baseUrl: PAYPAL_BASE_URL
+        clientId: PAYPAL_CLIENT_ID ?? '',
+        clientSecret: PAYPAL_CLIENT_SECRET ?? '',
+        baseUrl: PAYPAL_BASE_URL ?? 'https://api-m.sandbox.paypal.com'
       })
   },
   TaxService: {

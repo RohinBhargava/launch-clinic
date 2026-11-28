@@ -210,8 +210,8 @@ const environmentConfig = configInjector.chain({
   //! model gateway alias used for visit summaries
   VISIT_SUMMARY_MODEL: {
     lifetime: Lifetime.Singleton,
-    type: string,
-    value: getEnvVar('VISIT_SUMMARY_MODEL') || 'luna'
+    type: optional(string),
+    value: getEnvVar('VISIT_SUMMARY_MODEL')
   }
 });
 //! defines the runtime dependencies for the application
@@ -365,7 +365,7 @@ const serviceDependencies = runtimeDependencies.chain({
         sms: SmsClient,
         coding: CodingClient,
         pricing: PricingClient,
-        summaryModel: VISIT_SUMMARY_MODEL
+        summaryModel: VISIT_SUMMARY_MODEL || 'luna'
       })
   },
   RetentionService: {
