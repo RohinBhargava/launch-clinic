@@ -4,12 +4,12 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-//! The exporter compiles the same protected domain model used by the repository.
+//! The exporter compiles the same stored model used by the repository.
 #[allow(dead_code)]
-#[path = "entities/stored_record.rs"]
-mod stored_record;
+#[path = "entities/stored_fee.rs"]
+mod stored_fee;
 use forklaunch_core::persistence::compliance::ComplianceEntity;
-pub use stored_record::StoredRecord;
+pub use stored_fee::StoredFee;
 pub fn declarations() -> Vec<ComplianceEntity> {
-    vec![ComplianceEntity::of::<StoredRecord>("records", "postgres-table")]
+    vec![ComplianceEntity::of::<StoredFee>("fee_schedule", "postgres-table")]
 }

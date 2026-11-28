@@ -8,7 +8,10 @@
 use crate::error::{AppError, Result};
 use forklaunch_core::{
     config,
-    persistence::{PostgresConnectionPolicy, connect_migration_postgres},
+    persistence::{
+        PostgresConnectionPolicy, TenantContext, begin_tenant_transaction,
+        connect_migration_postgres,
+    },
 };
 use uuid::Uuid;
 
@@ -41,12 +44,39 @@ impl DatabaseConfig {
     }
 }
 
+/// Applies the migrations, then loads the fee schedule for `TENANT_ID`.
 pub async fn migrate() -> Result<()> {
     let url: String = config::required("MIGRATION_DATABASE_URL")?;
+    let tenant: Uuid = config::required("TENANT_ID")?;
     let pool = connect_migration_postgres(&url, policy()?)
         .await
         .map_err(|_| AppError::Storage("Migration connection rejected".into()))?;
-    let result = sqlx::migrate!("./migrations").run(&pool).await;
+    let result = match sqlx::migrate!("./migrations").run(&pool).await {
+        Ok(()) => seed(&pool, tenant).await,
+        Err(_) => Err(AppError::Storage("Service migration failed".into())),
+    };
     pool.close().await;
-    result.map_err(|_| AppError::Storage("Service migration failed".into()))
+    result
+}
+
+/// The sample fee schedule. Every number is fictional. Running it again
+/// changes nothing: a visit type that already has a row keeps it.
+async fn seed(pool: &sqlx::PgPool, tenant: Uuid) -> Result<()> {
+    let failed = || AppError::Storage("Fee schedule seed failed".into());
+    let context = TenantContext::new(tenant.to_string()).map_err(|_| failed())?;
+    let mut transaction = begin_tenant_transaction(pool, &context).await.map_err(|_| failed())?;
+    sqlx::query(
+        "INSERT INTO fee_schedule \
+         (tenant_id,id,visit_type,base_cents,per_quarter_hour_cents,insured_discount_percent) \
+         VALUES ($1,gen_random_uuid(),'new-patient',18000,4500,30), \
+                ($1,gen_random_uuid(),'follow-up',9500,3500,30), \
+                ($1,gen_random_uuid(),'telehealth',6000,2500,25), \
+                ($1,gen_random_uuid(),'procedure',32000,6000,40) \
+         ON CONFLICT (tenant_id, visit_type) DO NOTHING",
+    )
+    .bind(context.id())
+    .execute(&mut *transaction)
+    .await
+    .map_err(|_| failed())?;
+    transaction.commit().await.map_err(|_| failed())
 }

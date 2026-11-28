@@ -26,13 +26,15 @@ const orm = ci.resolve(tokens.Orm);
 setupTenantFilter(orm, { logger: openTelemetryCollector });
 setupRls(orm, { logger: openTelemetryCollector });
 
+const reminderDelivery = ci.resolve(tokens.ReminderDeliveryService);
+
 const processEvents: WorkerProcessFunction<RemindersEventRecord> =
   async (events) => {
     const failedEvents = [];
 
     for (const event of events) {
       try {
-        openTelemetryCollector.info('Processing worker message');
+        await reminderDelivery.deliver(event);
         event.processed = true;
       } catch (error) {
         failedEvents.push({

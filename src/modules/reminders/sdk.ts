@@ -6,13 +6,13 @@
 
 import { SchemaValidator } from "@launch-clinic/core";
 import { MapToSdk } from '@forklaunch/core/http';
-import { remindersGet, remindersPost, eraseUserData, exportUserData } from "./api/controllers";
+import { listReminderJobs, enqueueReminder, eraseUserData, exportUserData } from "./api/controllers";
 
 //! defines the sdk type for deep linking with types
 export type RemindersSdk = {
   reminders: {
-    remindersGet: typeof remindersGet;
-    remindersPost: typeof remindersPost;
+    listReminderJobs: typeof listReminderJobs;
+    enqueueReminder: typeof enqueueReminder;
   };
   compliance: {
     eraseUserData: typeof eraseUserData;
@@ -23,8 +23,8 @@ export type RemindersSdk = {
 //! creates an instance of the sdkClient
 export const remindersSdkClient = {
   reminders: {
-    remindersGet: remindersGet,
-    remindersPost: remindersPost
+    listReminderJobs,
+    enqueueReminder
   },
   compliance: {
     eraseUserData,

@@ -4,11 +4,10 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { EntityManager } from "@mikro-orm/core";
-import { Seeder } from "@mikro-orm/seeder";
-import { setupTenantFilter } from "@forklaunch/core/persistence";
-import { validConfigInjector } from "../mikro-orm.config";
-import * as seeders from "./seeders";
+import { EntityManager } from '@mikro-orm/core';
+import { Seeder } from '@mikro-orm/seeder';
+import { validConfigInjector } from '../mikro-orm.config';
+import * as seeders from './seeders';
 
 // This is the entry point for all seeders.
 // MikroORM's seeder config (in mikro-orm.config.ts) points to this file via glob: 'seeder.ts'.
@@ -18,10 +17,7 @@ import * as seeders from "./seeders";
 // 3. It will be automatically picked up by Object.values(seeders) below
 export class DatabaseSeeder extends Seeder {
   run(em: EntityManager): Promise<void> {
-    // Register tenant filter so setFilterParams works in child seeders
-    setupTenantFilter({ em });
-
-    if (validConfigInjector.resolve("NODE_ENV") === "development") {
+    if (validConfigInjector.resolve('NODE_ENV') === 'development') {
       return this.call(em, Object.values(seeders));
     }
     return Promise.resolve();

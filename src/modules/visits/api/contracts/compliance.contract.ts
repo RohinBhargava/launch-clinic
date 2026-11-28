@@ -20,7 +20,10 @@ export const complianceContract = {
       auth: { scheme: 'jwt', allowedRoles: ['system'] },
       params: { userId: schema.string },
       responses: {
-        200: { entitiesAffected: schema.array(schema.string), recordsDeleted: schema.number },
+        200: {
+          entitiesAffected: schema.array(schema.string),
+          recordsDeleted: schema.number
+        },
         404: schema.string
       }
     }
@@ -36,7 +39,10 @@ export const complianceContract = {
       auth: { scheme: 'jwt', allowedRoles: ['system'] },
       params: { userId: schema.string },
       responses: {
-        200: { userId: schema.string, entities: schema.record(schema.string, schema.unknown) },
+        200: {
+          userId: schema.string,
+          entities: schema.record(schema.string, schema.unknown)
+        },
         404: schema.string
       }
     }

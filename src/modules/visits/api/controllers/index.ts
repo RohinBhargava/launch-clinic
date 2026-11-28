@@ -3,6 +3,8 @@
  * File: index.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
-
-export * from "./visits.controller";
-export * from "./compliance.controller";
+export * from './clinicProfile.controller';
+export * from './visits.controller';
+export * from './compliance.controller';
+export * from './internal.controller';
+export * from './patients.controller';

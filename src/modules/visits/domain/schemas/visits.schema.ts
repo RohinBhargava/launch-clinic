@@ -4,14 +4,86 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { string } from '@forklaunch/validator/zod';
+import {
+  array,
+  boolean,
+  enum_,
+  number,
+  optional,
+  string
+} from '@forklaunch/validator/zod';
+import { VisitStatus } from '../enum/visitStatus.enum';
+import { VisitType } from '../enum/visitType.enum';
 
-// idiomatic validator schema defines the request schema. This should extend the request type
-export const VisitsRequestSchema = { 
-    message: string
+export const VisitCodeSchema = {
+  code: string,
+  description: string
 };
 
-// idiomatic validator schema defines the response schema. This should extend the response type
-export const VisitsResponseSchema = {
-    message: string
+export const CreateVisitRequestSchema = {
+  patientId: string,
+  // ISO 8601 date and time, for example 2026-12-01T17:30:00Z
+  scheduledAt: string,
+  visitType: enum_(VisitType),
+  durationMinutes: number,
+  reason: string
+};
+
+export const ListVisitsQuerySchema = {
+  status: optional(enum_(VisitStatus)),
+  patientId: optional(string),
+  // ISO 8601 bounds on scheduledAt
+  from: optional(string),
+  to: optional(string)
+};
+
+// The schedule view: who, when and what kind of visit. No health details.
+export const VisitSummarySchema = {
+  id: string,
+  patientId: string,
+  patientName: string,
+  scheduledAt: string,
+  visitType: enum_(VisitType),
+  durationMinutes: number,
+  status: enum_(VisitStatus),
+  estimateCents: optional(number),
+  reminderSentAt: optional(string)
+};
+
+export const VisitListResponseSchema = array(VisitSummarySchema);
+
+// One visit with its health details, read on purpose.
+export const VisitResponseSchema = {
+  ...VisitSummarySchema,
+  reason: string,
+  clinicianNote: optional(string),
+  codes: array(VisitCodeSchema),
+  summary: optional(string)
+};
+
+export const CompleteVisitRequestSchema = {
+  clinicianNote: string
+};
+
+export const EstimateVisitRequestSchema = {
+  insured: boolean
+};
+
+export const VisitEstimateResponseSchema = {
+  visitId: string,
+  estimateCents: number,
+  lines: array({ label: string, cents: number })
+};
+
+const ChannelResultSchema = {
+  sent: boolean,
+  messageId: optional(string),
+  error: optional(string)
+};
+
+export const VisitReminderResponseSchema = {
+  visitId: string,
+  reminderSentAt: string,
+  email: ChannelResultSchema,
+  sms: ChannelResultSchema
 };

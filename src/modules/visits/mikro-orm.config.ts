@@ -4,8 +4,16 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { createConfigInjector, getEnvVar, Lifetime } from '@forklaunch/core/services';
-import { FieldEncryptor, parseEncryptionKeyList, registerEncryptor } from '@forklaunch/core/persistence';
+import {
+  createConfigInjector,
+  getEnvVar,
+  Lifetime
+} from '@forklaunch/core/services';
+import {
+  FieldEncryptor,
+  parseEncryptionKeyList,
+  registerEncryptor
+} from '@forklaunch/core/persistence';
 
 import { Migrator } from '@mikro-orm/migrations';
 import { number, optional, SchemaValidator, string } from '@launch-clinic/core';
@@ -18,51 +26,48 @@ import * as entities from './persistence/entities';
 dotenv.config({ path: getEnvVar('DOTENV_FILE_PATH') });
 
 //! Create the config injector
-const configInjector = createConfigInjector(
-  SchemaValidator(),
-  {
-    DB_NAME: {
-      lifetime: Lifetime.Singleton,
-      type: string,
-      value: getEnvVar('DB_NAME')
-    },
-    DB_HOST: {
-      lifetime: Lifetime.Singleton,
-      type: string,
-      value: getEnvVar('DB_HOST')
-    },
-    DB_USER: {
-      lifetime: Lifetime.Singleton,
-      type: string,
-      value: getEnvVar('DB_USER')
-    },
-    DB_PASSWORD: {
-      lifetime: Lifetime.Singleton,
-      type: string,
-      value: getEnvVar('DB_PASSWORD')
-    },
-    DB_PORT: {
-      lifetime: Lifetime.Singleton,
-      type: number,
-      value: Number(getEnvVar('DB_PORT'))
-    }, 
-    NODE_ENV: {
-      lifetime: Lifetime.Singleton,
-      type: string,
-      value: getEnvVar('NODE_ENV')
-    },
-    ENCRYPTION_KEY: {
-      lifetime: Lifetime.Singleton,
-      type: string,
-      value: getEnvVar('ENCRYPTION_KEY')
-    },
-    LEGACY_ENCRYPTION_KEYS: {
-      lifetime: Lifetime.Singleton,
-      type: optional(string),
-      value: getEnvVar('LEGACY_ENCRYPTION_KEYS')
-    }
+const configInjector = createConfigInjector(SchemaValidator(), {
+  DB_NAME: {
+    lifetime: Lifetime.Singleton,
+    type: string,
+    value: getEnvVar('DB_NAME')
+  },
+  DB_HOST: {
+    lifetime: Lifetime.Singleton,
+    type: string,
+    value: getEnvVar('DB_HOST')
+  },
+  DB_USER: {
+    lifetime: Lifetime.Singleton,
+    type: string,
+    value: getEnvVar('DB_USER')
+  },
+  DB_PASSWORD: {
+    lifetime: Lifetime.Singleton,
+    type: string,
+    value: getEnvVar('DB_PASSWORD')
+  },
+  DB_PORT: {
+    lifetime: Lifetime.Singleton,
+    type: number,
+    value: Number(getEnvVar('DB_PORT'))
+  },
+  NODE_ENV: {
+    lifetime: Lifetime.Singleton,
+    type: string,
+    value: getEnvVar('NODE_ENV')
+  },
+  ENCRYPTION_KEY: {
+    lifetime: Lifetime.Singleton,
+    type: string,
+    value: getEnvVar('ENCRYPTION_KEY')
+  },
+  LEGACY_ENCRYPTION_KEYS: {
+    lifetime: Lifetime.Singleton,
+    type: optional(string),
+    value: getEnvVar('LEGACY_ENCRYPTION_KEYS')
   }
-);
+});
 
 //! Validate the config injector
 export const validConfigInjector = configInjector.validateConfigSingletons(
@@ -80,22 +85,12 @@ registerEncryptor(
 );
 
 //! Define the mikro-orm options config
-const mikroOrmOptionsConfig = defineConfig({ 
-  dbName: validConfigInjector.resolve(
-    tokens.DB_NAME
-  ),
-  host: validConfigInjector.resolve(
-    tokens.DB_HOST
-  ),
-  user: validConfigInjector.resolve(
-    tokens.DB_USER
-  ),
-  password: validConfigInjector.resolve(
-    tokens.DB_PASSWORD
-  ),
-  port: validConfigInjector.resolve(
-    tokens.DB_PORT
-  ),
+const mikroOrmOptionsConfig = defineConfig({
+  dbName: validConfigInjector.resolve(tokens.DB_NAME),
+  host: validConfigInjector.resolve(tokens.DB_HOST),
+  user: validConfigInjector.resolve(tokens.DB_USER),
+  password: validConfigInjector.resolve(tokens.DB_PASSWORD),
+  port: validConfigInjector.resolve(tokens.DB_PORT),
   driverOptions: {
     // DB_SSL=true enables TLS with FULL certificate verification — never
     // disable rejectUnauthorized; RDS trust comes from the CA bundle baked
@@ -119,9 +114,7 @@ const mikroOrmOptionsConfig = defineConfig({
   entities: Object.values(entities) as Parameters<
     typeof defineConfig
   >[0]['entities'],
-  debug: validConfigInjector.resolve(
-    tokens.NODE_ENV
-  ) === 'development',
+  debug: validConfigInjector.resolve(tokens.NODE_ENV) === 'development',
   extensions: [Migrator],
   discovery: {
     getMappedType(type: string, platform: Platform) {

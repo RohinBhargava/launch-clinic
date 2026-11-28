@@ -4,5 +4,6 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
+pub mod estimate;
 mod health;
 pub use health::HealthService;

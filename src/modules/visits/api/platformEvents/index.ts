@@ -11,5 +11,5 @@ export const platformEventHandlers: Record<
   (event: PlatformEvent) => Promise<void>
 > = {
   email: emailEvents,
-  sms: smsEvents,
+  sms: smsEvents
 };

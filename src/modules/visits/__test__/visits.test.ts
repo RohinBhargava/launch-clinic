@@ -5,119 +5,328 @@
  */
 
 import {
+  call,
   cleanupTestDatabase,
   clearDatabase,
-  mockVisitsData,
-  setupTestData,
+  CLINIC_A,
+  CLINIC_B,
+  mockPatientData,
+  mockVisitData,
+  sentEmails,
+  sentTexts,
   setupTestDatabase,
+  signIn,
+  startTestApp,
   TestSetupResult
 } from './test-utils';
 
+// The coding and pricing services are other modules of this app; here they
+// are stand-ins, so these tests exercise the visits service alone. Email,
+// text and model calls go to the framework's local gateway mock.
+const stubs = vi.hoisted(() => ({
+  suggestCodes: vi.fn(),
+  estimate: vi.fn()
+}));
+vi.mock('../domain/utils/codingClient.util', () => ({
+  createCodingClient: () => ({ suggestCodes: stubs.suggestCodes })
+}));
+vi.mock('../domain/utils/pricingClient.util', () => ({
+  createPricingClient: () => ({ estimate: stubs.estimate })
+}));
+
 describe('Visits Routes E2E Tests', () => {
-  let orm: TestSetupResult['orm'];
-  
+  let setup: TestSetupResult;
+  let authorization: string;
+  let patientId: string;
+
+  const createVisit = async (hoursFromNow = 20) => {
+    const response = await call('POST', '/visits', {
+      authorization,
+      body: mockVisitData(patientId, hoursFromNow)
+    });
+    expect(response.status).toBe(201);
+    return response.body as { id: string };
+  };
 
   beforeAll(async () => {
-    const setup = await setupTestDatabase();
-    orm = setup.orm;
-    
+    setup = await setupTestDatabase();
+    await startTestApp();
+    authorization = await signIn(setup, CLINIC_A);
   });
 
   beforeEach(async () => {
-    await clearDatabase({ orm });
-    if (!orm) throw new Error('ORM not initialized');
-    const em = orm.em.fork();
-    await setupTestData(em);
+    await clearDatabase({ orm: setup.orm });
+    stubs.suggestCodes.mockReset();
+    stubs.estimate.mockReset();
+    await call('PUT', '/clinic', {
+      authorization,
+      body: { name: 'Maple Street Clinic', timezone: 'America/Chicago' }
+    });
+    patientId = (
+      await call('POST', '/patients', { authorization, body: mockPatientData })
+    ).body.id;
   });
 
   afterAll(async () => {
     await cleanupTestDatabase();
   });
 
-  describe('GET /visits - visitsGet', () => {
-    it('should handle visits get request successfully', async () => {
-      const { visitsGetRoute } = await import(
-        '../api/routes/visits.routes'
-      );
-
-      const response = await visitsGetRoute.sdk.visitsGet({ 
-        headers: {
-          authorization: `Bearer test-token`
-        }
+  describe('scheduling', () => {
+    it('creates a visit and reads it back', async () => {
+      const visit = await createVisit();
+      const read = await call('GET', `/visits/${visit.id}`, { authorization });
+      expect(read.status).toBe(200);
+      expect(read.body).toMatchObject({
+        id: visit.id,
+        patientId,
+        patientName: 'Juniper Fakewell',
+        visitType: 'follow-up',
+        durationMinutes: 30,
+        status: 'scheduled',
+        reason: 'Follow-up on blood pressure medication',
+        codes: []
       });
+    });
 
-      expect(response.code).toBe(200);
-      expect(response.response).toBeDefined();
+    it('lists the schedule without health details, filtered by status', async () => {
+      const visit = await createVisit();
+      const other = await createVisit(48);
+      await call('POST', `/visits/${other.id}/cancel`, { authorization });
+
+      const list = await call('GET', '/visits?status=scheduled', {
+        authorization
+      });
+      expect(list.status).toBe(200);
+      expect(list.body).toHaveLength(1);
+      expect(list.body[0].id).toBe(visit.id);
+      expect(list.body[0]).not.toHaveProperty('reason');
+      expect(list.body[0]).not.toHaveProperty('clinicianNote');
+    });
+
+    it('stores the reason for the visit encrypted', async () => {
+      const visit = await createVisit();
+      const [row] = await setup.orm!.em
+        .getConnection()
+        .execute('select reason from visit where id = ?', [visit.id]);
+      expect(row.reason).toMatch(/^v4:/);
+      expect(row.reason).not.toContain('blood pressure');
+    });
+
+    it("another clinic cannot read or act on this clinic's visit", async () => {
+      const visit = await createVisit();
+      const clinicB = await signIn(setup, CLINIC_B);
+      expect(
+        (await call('GET', `/visits/${visit.id}`, { authorization: clinicB }))
+          .status
+      ).toBe(404);
+      expect(
+        (
+          await call('POST', `/visits/${visit.id}/cancel`, {
+            authorization: clinicB
+          })
+        ).status
+      ).toBe(404);
+      expect(
+        (await call('GET', '/visits', { authorization: clinicB })).body
+      ).toEqual([]);
     });
   });
 
-  describe('POST /visits - visitsPost', () => {
-    it('should handle visits request successfully', async () => {
-      const { visitsPostRoute } = await import(
-        '../api/routes/visits.routes'
-      );
-
-      const response = await visitsPostRoute.sdk.visitsPost({
-        body: mockVisitsData,
-        headers: {
-          authorization: `Bearer test-token`
-        }
+  describe('cancel', () => {
+    it('cancels a scheduled visit once', async () => {
+      const visit = await createVisit();
+      const cancelled = await call('POST', `/visits/${visit.id}/cancel`, {
+        authorization
       });
+      expect(cancelled.status).toBe(200);
+      expect(cancelled.body.status).toBe('cancelled');
 
-      expect(response.code).toBe(200);
-      expect(response.response).toBeDefined();
-      if (response.code === 200) {
-        expect(response.response.message).toBeDefined();
-      }
+      const again = await call('POST', `/visits/${visit.id}/cancel`, {
+        authorization
+      });
+      expect(again.status).toBe(409);
     });
 
-    it('should handle validation errors', async () => {
-      const { visitsPostRoute } = await import(
-        '../api/routes/visits.routes'
-      );
+    it('a cancelled visit gets no reminder and cannot be completed', async () => {
+      const visit = await createVisit();
+      await call('POST', `/visits/${visit.id}/cancel`, { authorization });
 
-      const invalidData = {
-        message: ''
-      };
-
-      try {
-        await visitsPostRoute.sdk.visitsPost({
-          body: invalidData,
-          headers: {
-            authorization: `Bearer test-token`
-          }
-        });
-        expect(true).toBe(false);
-      } catch (error: unknown) {
-        expect(error).toBeDefined();
-      }
+      expect(
+        (await call('POST', `/visits/${visit.id}/remind`, { authorization }))
+          .status
+      ).toBe(409);
+      expect(
+        (
+          await call('POST', `/visits/${visit.id}/complete`, {
+            authorization,
+            body: { clinicianNote: 'Too late.' }
+          })
+        ).status
+      ).toBe(409);
+      expect(await sentEmails()).toHaveLength(0);
+      expect(await sentTexts()).toHaveLength(0);
+      expect(stubs.suggestCodes).not.toHaveBeenCalled();
     });
-    
 
-    it('should persist data to database', async () => {
-      const { visitsPostRoute } = await import(
-        '../api/routes/visits.routes'
-      );
-
-      await visitsPostRoute.sdk.visitsPost({
-        body: mockVisitsData,
-        headers: {
-          authorization: `Bearer test-token`
-        }
-      });
-
-      if (!orm) throw new Error('ORM not initialized');
-      const em = orm.em.fork();
-      const { VisitsRecord } = await import(
-        '../persistence/entities/visitsRecord.entity'
-      );
-
-      const records = await em.find(VisitsRecord, {
-        message: mockVisitsData.message
-      });
-
-      expect(records.length).toBeGreaterThan(0);
+    it('a viewer cannot cancel', async () => {
+      const visit = await createVisit();
+      const viewer = await signIn(setup, CLINIC_A, 'viewer');
+      expect(
+        (
+          await call('POST', `/visits/${visit.id}/cancel`, {
+            authorization: viewer
+          })
+        ).status
+      ).toBe(403);
     });
-    
+  });
+
+  describe('complete', () => {
+    const note =
+      'Follow-up visit. Blood pressure improved. Ordered a lab panel.';
+
+    it('stores the note, asks for codes and stores them', async () => {
+      stubs.suggestCodes.mockResolvedValue([
+        { code: 'PROC-001', description: 'Office Visit' },
+        { code: 'PROC-003', description: 'Diagnostic Lab Panel' }
+      ]);
+      const visit = await createVisit(-1);
+
+      const completed = await call('POST', `/visits/${visit.id}/complete`, {
+        authorization,
+        body: { clinicianNote: note }
+      });
+      expect(completed.status).toBe(200);
+      expect(completed.body).toMatchObject({
+        status: 'completed',
+        clinicianNote: note,
+        codes: [
+          { code: 'PROC-001', description: 'Office Visit' },
+          { code: 'PROC-003', description: 'Diagnostic Lab Panel' }
+        ]
+      });
+      expect(stubs.suggestCodes).toHaveBeenCalledWith(note);
+
+      // Stored, and stored encrypted.
+      const read = await call('GET', `/visits/${visit.id}`, { authorization });
+      expect(read.body.codes).toHaveLength(2);
+      const [row] = await setup.orm!.em
+        .getConnection()
+        .execute('select clinician_note, codes from visit where id = ?', [
+          visit.id
+        ]);
+      expect(row.clinician_note).toMatch(/^v4:/);
+      expect(row.codes).toMatch(/^v4:/);
+    });
+
+    it('keeps the note when the coding service is down, and says so', async () => {
+      stubs.suggestCodes.mockRejectedValue(new Error('connection refused'));
+      const visit = await createVisit(-1);
+
+      const completed = await call('POST', `/visits/${visit.id}/complete`, {
+        authorization,
+        body: { clinicianNote: note }
+      });
+      expect(completed.status).toBe(502);
+
+      const read = await call('GET', `/visits/${visit.id}`, { authorization });
+      expect(read.body).toMatchObject({
+        status: 'completed',
+        clinicianNote: note,
+        codes: []
+      });
+    });
+
+    it('a completed visit cannot be cancelled', async () => {
+      stubs.suggestCodes.mockResolvedValue([]);
+      const visit = await createVisit(-1);
+      await call('POST', `/visits/${visit.id}/complete`, {
+        authorization,
+        body: { clinicianNote: note }
+      });
+      expect(
+        (await call('POST', `/visits/${visit.id}/cancel`, { authorization }))
+          .status
+      ).toBe(409);
+    });
+  });
+
+  describe('remind', () => {
+    it('emails and texts the time and the clinic, and nothing about why', async () => {
+      const visit = await createVisit();
+      const reminded = await call('POST', `/visits/${visit.id}/remind`, {
+        authorization
+      });
+      expect(reminded.status).toBe(200);
+      expect(reminded.body.email.sent).toBe(true);
+      expect(reminded.body.sms.sent).toBe(true);
+
+      const emails = await sentEmails();
+      const texts = await sentTexts();
+      expect(emails).toHaveLength(1);
+      expect(texts).toHaveLength(1);
+      const everything = JSON.stringify([emails, texts]);
+      expect(JSON.stringify(emails)).toContain('Hi Juniper');
+      expect(everything).toContain('Maple Street Clinic');
+      // The text names the clinic and the time, not the patient.
+      expect(JSON.stringify(texts)).toContain('Maple Street Clinic');
+      expect(texts[0].body).not.toContain('Juniper');
+      // Not the family name, not the reason, not the patient's notes.
+      expect(everything).not.toContain('Fakewell');
+      expect(everything).not.toMatch(/blood pressure/i);
+      expect(everything).not.toMatch(/penicillin/i);
+
+      const read = await call('GET', `/visits/${visit.id}`, { authorization });
+      expect(read.body.reminderSentAt).toBeDefined();
+    });
+  });
+
+  describe('estimate', () => {
+    it('prices the visit as the signed-in user and stores the total', async () => {
+      stubs.estimate.mockResolvedValue({
+        totalCents: 7600,
+        lines: [
+          { label: 'Follow-up visit', cents: 9500 },
+          { label: 'Insurance adjustment', cents: -1900 }
+        ]
+      });
+      const visit = await createVisit();
+
+      const estimated = await call('POST', `/visits/${visit.id}/estimate`, {
+        authorization,
+        body: { insured: true }
+      });
+      expect(estimated.status).toBe(200);
+      expect(estimated.body).toEqual({
+        visitId: visit.id,
+        estimateCents: 7600,
+        lines: [
+          { label: 'Follow-up visit', cents: 9500 },
+          { label: 'Insurance adjustment', cents: -1900 }
+        ]
+      });
+      // The user's own token is what the pricing service is called with.
+      expect(stubs.estimate).toHaveBeenCalledWith(
+        { visitType: 'follow-up', durationMinutes: 30, insured: true },
+        authorization
+      );
+      const read = await call('GET', `/visits/${visit.id}`, { authorization });
+      expect(read.body.estimateCents).toBe(7600);
+    });
+  });
+
+  describe('summary', () => {
+    it('asks the model gateway for a summary and stores it', async () => {
+      const visit = await createVisit();
+      const summarized = await call('POST', `/visits/${visit.id}/summary`, {
+        authorization
+      });
+      expect(summarized.status).toBe(200);
+      expect(typeof summarized.body.summary).toBe('string');
+      expect(summarized.body.summary.length).toBeGreaterThan(0);
+
+      const read = await call('GET', `/visits/${visit.id}`, { authorization });
+      expect(read.body.summary).toBe(summarized.body.summary);
+    });
   });
 });

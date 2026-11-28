@@ -548,6 +548,10 @@ services:
       JWT_ISSUER: ${JWT_ISSUER:?Configure the trusted IAM session issuer}
       JWT_AUDIENCE: ${JWT_AUDIENCE:?Configure the trusted IAM session audience}
       IAM_URL: http://iam:8000
+      CAC_URL: http://cac:8002
+      PRICING_URL: http://pricing:8004
+      REMINDERS_URL: http://reminders:8005
+      FORKLAUNCH_SCHEDULE_SECRET: ${FORKLAUNCH_SCHEDULE_SECRET:-local-dev-schedule-secret}
       PLATFORM_GATEWAY_URL: http://gateway-mock:8080
       INSTANCE_ID: local-instance
       INSTANCE_HMAC_KEY: local-dev-instance-key
@@ -754,6 +758,9 @@ services:
       ENCRYPTION_LEGACY_KEY_HEX: ${ENCRYPTION_LEGACY_KEY_HEX:-disabled}
       DATABASE_ALLOW_PLAINTEXT_DEVELOPMENT: ${DATABASE_ALLOW_PLAINTEXT_DEVELOPMENT:-false}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
+      JWKS_PUBLIC_KEY_URL: http://iam:8000/api/auth/jwks
+      JWT_ISSUER: ${JWT_ISSUER:?Configure the trusted IAM session issuer}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:?Configure the trusted IAM session audience}
     depends_on:
       pricing-migrate:
         condition: service_completed_successfully
@@ -833,6 +840,7 @@ services:
       HMAC_SECRET_KEY: ''
       JWKS_PUBLIC_KEY_URL: http://iam:8000/api/auth/jwks
       IAM_URL: http://iam:8000
+      VISITS_URL: http://visits:8003
       JWT_ISSUER: ${JWT_ISSUER:?Configure the trusted IAM session issuer}
       JWT_AUDIENCE: ${JWT_AUDIENCE:?Configure the trusted IAM session audience}
       PLATFORM_GATEWAY_URL: http://gateway-mock:8080
@@ -891,6 +899,7 @@ services:
       HMAC_SECRET_KEY: ''
       JWKS_PUBLIC_KEY_URL: http://iam:8000/api/auth/jwks
       IAM_URL: http://iam:8000
+      VISITS_URL: http://visits:8003
       JWT_ISSUER: ${JWT_ISSUER:?Configure the trusted IAM session issuer}
       JWT_AUDIENCE: ${JWT_AUDIENCE:?Configure the trusted IAM session audience}
       PLATFORM_GATEWAY_URL: http://gateway-mock:8080
@@ -985,6 +994,9 @@ services:
       PLATFORM_GATEWAY_URL: http://gateway-mock:8080
       INSTANCE_ID: local-instance
       INSTANCE_HMAC_KEY: local-dev-instance-key
+      AGENT_MODEL: ${AGENT_MODEL:-luna}
+      EVIDENCE_MCP_URL: ${EVIDENCE_MCP_URL:-}
+      EVIDENCE_MCP_TOKEN: ${EVIDENCE_MCP_TOKEN:-}
     depends_on:
       postgresql:
         condition: service_started

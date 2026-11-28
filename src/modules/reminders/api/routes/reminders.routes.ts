@@ -6,9 +6,11 @@
 
 import { remindersContract } from '../contracts/reminders.contract';
 import { forklaunchRouter, schemaValidator } from '@launch-clinic/core';
-import { remindersGet, remindersPost } from '../controllers/reminders.controller';
+import {
+  enqueueReminder,
+  listReminderJobs
+} from '../controllers/reminders.controller';
 import { ci, tokens } from '../../bootstrapper';
-
 
 // resolve the dependencies
 const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
@@ -16,10 +18,16 @@ const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
 // defines the router for the reminders routes
 export const remindersRouter = forklaunchRouter(
   remindersContract.basePath,
-  schemaValidator, 
+  schemaValidator,
   openTelemetryCollector
 );
 
 // mount the routes
-export const remindersGetRoute = remindersRouter.get(remindersContract.get.path, remindersGet);
-export const remindersPostRoute = remindersRouter.post(remindersContract.post.path, remindersPost);
+export const listReminderJobsRoute = remindersRouter.get(
+  remindersContract.listReminderJobs.path,
+  listReminderJobs
+);
+export const enqueueReminderRoute = remindersRouter.post(
+  remindersContract.enqueueReminder.path,
+  enqueueReminder
+);

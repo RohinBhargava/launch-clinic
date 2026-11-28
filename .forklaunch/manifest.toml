@@ -93,8 +93,8 @@ variant = "ecommerce-stripe"
 
 [projects.resources]
 cache = "redis"
-database = "postgresql"
 capabilities = ["payments"]
+database = "postgresql"
 
 [[projects]]
 description = "launch-clinic service implementation for cac, providing computer-assisted coding service APIs"
@@ -108,7 +108,12 @@ database = "postgresql"
 [[projects]]
 description = "Patients and visits for each clinic"
 name = "visits"
-routers = ["visits"]
+routers = [
+    "visits",
+    "patients",
+    "internal",
+    "clinicProfile",
+]
 type = "Service"
 
 [projects.metadata]
@@ -120,13 +125,17 @@ sdkLayout = "project-local-v1"
 staticPath = "src/modules/visits"
 
 [projects.resources]
+capabilities = [
+    "email",
+    "sms",
+    "models",
+]
 database = "postgresql"
-capabilities = ["email", "sms", "models"]
 
 [[projects]]
 description = "Visit price estimates, written in Rust"
 name = "pricing"
-routers = []
+routers = ["estimates"]
 type = "Service"
 
 [projects.metadata]
@@ -163,8 +172,11 @@ staticPath = "src/modules/reminders"
 type = "database"
 
 [projects.resources]
+capabilities = [
+    "sms",
+    "email",
+]
 database = "postgresql"
-capabilities = ["sms", "email"]
 
 [[projects]]
 description = "Front-desk assistant that asks before it acts"
@@ -182,5 +194,5 @@ sdkLayout = "project-local-v1"
 staticPath = "src/modules/assistant"
 
 [projects.resources]
-database = "postgresql"
 capabilities = ["models"]
+database = "postgresql"

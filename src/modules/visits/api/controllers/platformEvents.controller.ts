@@ -1,4 +1,5 @@
-import { handlers, schemaValidator, string } from '@launch-clinic/core';
+import { handlers, schemaValidator } from '@launch-clinic/core';
+import { platformEventsContract } from '../contracts/platformEvents.contract';
 import {
   PlatformEventVerificationError,
   verifyPlatformEvent
@@ -13,15 +14,8 @@ import { platformEventHandlers } from '../platformEvents';
  */
 export const receivePlatformEvent = handlers.post(
   schemaValidator,
-  '/:feature',
-  {
-    name: 'ReceivePlatformEvent',
-    access: 'public',
-    summary: 'Receives a signed event from the ForkLaunch platform',
-    params: { feature: string },
-    body: schemaValidator.unknown,
-    responses: { 200: string, 401: string, 404: string }
-  },
+  platformEventsContract.receivePlatformEvent.path,
+  platformEventsContract.receivePlatformEvent.details,
   async (req, res) => {
     const handler = platformEventHandlers[req.params.feature];
     if (!handler) {

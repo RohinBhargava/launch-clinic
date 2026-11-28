@@ -27,6 +27,8 @@ import { EntityManager, MikroORM } from "@mikro-orm/postgresql";
 import mikroOrmOptionsConfig from './mikro-orm.config';
 import { RemindersEventRecord } from "./persistence/entities/remindersEventRecord.entity";
 import { BaseRemindersService } from "./domain/services/reminders.service";
+import { ReminderDeliveryService } from "./domain/services/reminderDelivery.service";
+import { createVisitsClient, type VisitsClient } from "./domain/utils/visitsClient.util";
 
 //! instantiates the config injector
 const configInjector = createConfigInjector(SchemaValidator(), {
@@ -135,6 +137,12 @@ const environmentConfig = configInjector.chain({
     lifetime: Lifetime.Singleton,
     type: optional(string),
     value: getEnvVar("INSTANCE_HMAC_KEY")
+  },
+  //! where the worker reads who to remind; needed only when a job runs
+  VISITS_URL: {
+    lifetime: Lifetime.Singleton,
+    type: optional(string),
+    value: getEnvVar("VISITS_URL")
   }
 });
 
@@ -217,6 +225,12 @@ const runtimeDependencies = environmentConfig.chain({
         hmacKey: INSTANCE_HMAC_KEY
       })
   },
+  VisitsClient: {
+    lifetime: Lifetime.Singleton,
+    type: type<VisitsClient>(),
+    factory: ({ VISITS_URL, HMAC_SECRET_KEY }) =>
+      createVisitsClient({ visitsUrl: VISITS_URL, hmacSecretKey: HMAC_SECRET_KEY })
+  },
 });
 
 //! defines the service dependencies for the application
@@ -259,10 +273,24 @@ const serviceDependencies = runtimeDependencies.chain({
     type: BaseRemindersService,
     factory: ({ 
       WorkerProducer,
-      OtelCollector
+      OtelCollector,
+      EntityMgr
     }) =>
       new BaseRemindersService(
         WorkerProducer,
+        OtelCollector,
+        EntityMgr
+      )
+  },
+  ReminderDeliveryService: {
+    lifetime: Lifetime.Scoped,
+    type: ReminderDeliveryService,
+    factory: ({ VisitsClient, SmsClient, OtelCollector }, context, resolve) =>
+      new ReminderDeliveryService(
+        VisitsClient,
+        // Built on first use: without gateway settings it refuses to be created.
+        () => resolve('EmailClient', context),
+        SmsClient,
         OtelCollector
       )
   },

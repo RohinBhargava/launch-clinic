@@ -38,7 +38,7 @@ fn explicit_public_origin_survives_ephemeral_listener_binding() {
     assert_eq!(config.origin(), "http://127.0.0.1:43210");
 }
 #[tokio::test]
-#[ignore = "requires migrated PostgreSQL, restricted DATABASE_URL, TENANT_ID and encryption keys"]
+#[ignore = "requires migrated PostgreSQL, restricted DATABASE_URL and TENANT_ID"]
 async fn health_and_contract_surfaces_share_native_router() {
     test_environment();
     let state = pricing::register(pricing::config::ServiceConfig::default()).await.unwrap();
@@ -82,7 +82,7 @@ async fn health_and_contract_surfaces_share_native_router() {
 }
 
 #[tokio::test]
-#[ignore = "requires migrated PostgreSQL, restricted DATABASE_URL, TENANT_ID and encryption keys"]
+#[ignore = "requires migrated PostgreSQL, restricted DATABASE_URL and TENANT_ID"]
 async fn documentation_uses_configured_version_and_suffix() {
     test_environment();
     let config = pricing::config::ServiceConfig {

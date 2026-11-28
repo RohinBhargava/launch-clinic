@@ -18,8 +18,8 @@ impl HealthService {
         Ok(HealthResponse {
             service: self.name.clone(),
             status: "ok".into(),
-            record_count: self.repository.count().await?,
-            routes: vec!["health".into()],
+            fee_count: self.repository.count().await?,
+            routes: vec!["health".into(), "estimates".into()],
         })
     }
 }

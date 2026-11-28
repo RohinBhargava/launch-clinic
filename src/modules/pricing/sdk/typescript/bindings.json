@@ -1,0 +1,1397 @@
+{
+  "formatVersion": "forklaunch.bindings.v1",
+  "declarations": [
+    {
+      "source": "api/controllers/estimates.rs",
+      "group": "contract",
+      "member": "create_estimate",
+      "transport": "http",
+      "contract": {
+        "name": "Create Estimate",
+        "operationName": "createEstimate",
+        "summary": "Estimates the price of a visit from the fee schedule",
+        "method": "POST",
+        "path": "/estimates",
+        "openapiPath": "/estimates",
+        "access": "protected",
+        "request": {
+          "params": [],
+          "query": [],
+          "headers": [],
+          "body": {
+            "kind": "json",
+            "schema": {
+              "name": "EstimateRequest",
+              "jsonSchema": {
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "title": "EstimateRequest",
+                "type": "object",
+                "properties": {
+                  "visitType": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "durationMinutes": {
+                    "type": "integer",
+                    "format": "int64",
+                    "minimum": 5,
+                    "maximum": 480
+                  },
+                  "insured": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "visitType",
+                  "durationMinutes",
+                  "insured"
+                ],
+                "x-forklaunch-model": {
+                  "version": 1,
+                  "id": "pricing_contracts::schemas::estimates::EstimateRequest",
+                  "name": "EstimateRequest",
+                  "projection": "value"
+                }
+              }
+            },
+            "contentType": "application/json"
+          }
+        },
+        "responses": [
+          {
+            "statusCode": 200,
+            "headers": [],
+            "body": {
+              "kind": "json",
+              "schema": {
+                "name": "Estimate",
+                "jsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "Estimate",
+                  "type": "object",
+                  "properties": {
+                    "totalCents": {
+                      "type": "integer",
+                      "format": "int32",
+                      "minimum": -2147483648,
+                      "maximum": 2147483647
+                    },
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/definitions/EstimateLine"
+                      }
+                    }
+                  },
+                  "required": [
+                    "totalCents",
+                    "lines"
+                  ],
+                  "x-forklaunch-model": {
+                    "version": 1,
+                    "id": "pricing_contracts::schemas::estimates::Estimate",
+                    "name": "Estimate",
+                    "projection": "value"
+                  },
+                  "definitions": {
+                    "EstimateLine": {
+                      "description": "One line of an estimate. A discount is a negative amount.",
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string"
+                        },
+                        "cents": {
+                          "type": "integer",
+                          "format": "int32",
+                          "minimum": -2147483648,
+                          "maximum": 2147483647
+                        }
+                      },
+                      "required": [
+                        "label",
+                        "cents"
+                      ],
+                      "x-forklaunch-model": {
+                        "version": 1,
+                        "id": "pricing_contracts::schemas::estimates::EstimateLine",
+                        "name": "EstimateLine",
+                        "projection": "value"
+                      }
+                    }
+                  }
+                }
+              },
+              "contentType": "application/json"
+            }
+          },
+          {
+            "statusCode": 400,
+            "headers": [],
+            "body": {
+              "kind": "json",
+              "schema": {
+                "name": "EndpointFailure",
+                "jsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "EndpointFailure",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "x-forklaunch-model": {
+                    "version": 1,
+                    "id": "forklaunch_core::contract::endpoint::EndpointFailure",
+                    "name": "EndpointFailure",
+                    "projection": "value"
+                  }
+                }
+              },
+              "contentType": "application/json"
+            }
+          },
+          {
+            "statusCode": 401,
+            "headers": [],
+            "body": {
+              "kind": "json",
+              "schema": {
+                "name": "EndpointFailure",
+                "jsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "EndpointFailure",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "x-forklaunch-model": {
+                    "version": 1,
+                    "id": "forklaunch_core::contract::endpoint::EndpointFailure",
+                    "name": "EndpointFailure",
+                    "projection": "value"
+                  }
+                }
+              },
+              "contentType": "application/json"
+            }
+          },
+          {
+            "statusCode": 403,
+            "headers": [],
+            "body": {
+              "kind": "json",
+              "schema": {
+                "name": "EndpointFailure",
+                "jsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "EndpointFailure",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "x-forklaunch-model": {
+                    "version": 1,
+                    "id": "forklaunch_core::contract::endpoint::EndpointFailure",
+                    "name": "EndpointFailure",
+                    "projection": "value"
+                  }
+                }
+              },
+              "contentType": "application/json"
+            }
+          },
+          {
+            "statusCode": 404,
+            "headers": [],
+            "body": {
+              "kind": "json",
+              "schema": {
+                "name": "EndpointFailure",
+                "jsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "EndpointFailure",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "x-forklaunch-model": {
+                    "version": 1,
+                    "id": "forklaunch_core::contract::endpoint::EndpointFailure",
+                    "name": "EndpointFailure",
+                    "projection": "value"
+                  }
+                }
+              },
+              "contentType": "application/json"
+            }
+          },
+          {
+            "statusCode": 408,
+            "headers": [],
+            "body": {
+              "kind": "json",
+              "schema": {
+                "name": "EndpointFailure",
+                "jsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "EndpointFailure",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "x-forklaunch-model": {
+                    "version": 1,
+                    "id": "forklaunch_core::contract::endpoint::EndpointFailure",
+                    "name": "EndpointFailure",
+                    "projection": "value"
+                  }
+                }
+              },
+              "contentType": "application/json"
+            }
+          },
+          {
+            "statusCode": 409,
+            "headers": [],
+            "body": {
+              "kind": "json",
+              "schema": {
+                "name": "EndpointFailure",
+                "jsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "EndpointFailure",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "x-forklaunch-model": {
+                    "version": 1,
+                    "id": "forklaunch_core::contract::endpoint::EndpointFailure",
+                    "name": "EndpointFailure",
+                    "projection": "value"
+                  }
+                }
+              },
+              "contentType": "application/json"
+            }
+          },
+          {
+            "statusCode": 413,
+            "headers": [],
+            "body": {
+              "kind": "json",
+              "schema": {
+                "name": "EndpointFailure",
+                "jsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "EndpointFailure",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "x-forklaunch-model": {
+                    "version": 1,
+                    "id": "forklaunch_core::contract::endpoint::EndpointFailure",
+                    "name": "EndpointFailure",
+                    "projection": "value"
+                  }
+                }
+              },
+              "contentType": "application/json"
+            }
+          },
+          {
+            "statusCode": 415,
+            "headers": [],
+            "body": {
+              "kind": "json",
+              "schema": {
+                "name": "EndpointFailure",
+                "jsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "EndpointFailure",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "x-forklaunch-model": {
+                    "version": 1,
+                    "id": "forklaunch_core::contract::endpoint::EndpointFailure",
+                    "name": "EndpointFailure",
+                    "projection": "value"
+                  }
+                }
+              },
+              "contentType": "application/json"
+            }
+          },
+          {
+            "statusCode": 429,
+            "headers": [],
+            "body": {
+              "kind": "json",
+              "schema": {
+                "name": "EndpointFailure",
+                "jsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "EndpointFailure",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "x-forklaunch-model": {
+                    "version": 1,
+                    "id": "forklaunch_core::contract::endpoint::EndpointFailure",
+                    "name": "EndpointFailure",
+                    "projection": "value"
+                  }
+                }
+              },
+              "contentType": "application/json"
+            }
+          },
+          {
+            "statusCode": 500,
+            "headers": [],
+            "body": {
+              "kind": "json",
+              "schema": {
+                "name": "EndpointFailure",
+                "jsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "EndpointFailure",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "x-forklaunch-model": {
+                    "version": 1,
+                    "id": "forklaunch_core::contract::endpoint::EndpointFailure",
+                    "name": "EndpointFailure",
+                    "projection": "value"
+                  }
+                }
+              },
+              "contentType": "application/json"
+            }
+          },
+          {
+            "statusCode": 502,
+            "headers": [],
+            "body": {
+              "kind": "json",
+              "schema": {
+                "name": "EndpointFailure",
+                "jsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "EndpointFailure",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "x-forklaunch-model": {
+                    "version": 1,
+                    "id": "forklaunch_core::contract::endpoint::EndpointFailure",
+                    "name": "EndpointFailure",
+                    "projection": "value"
+                  }
+                }
+              },
+              "contentType": "application/json"
+            }
+          },
+          {
+            "statusCode": 503,
+            "headers": [],
+            "body": {
+              "kind": "json",
+              "schema": {
+                "name": "EndpointFailure",
+                "jsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "EndpointFailure",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "x-forklaunch-model": {
+                    "version": 1,
+                    "id": "forklaunch_core::contract::endpoint::EndpointFailure",
+                    "name": "EndpointFailure",
+                    "projection": "value"
+                  }
+                }
+              },
+              "contentType": "application/json"
+            }
+          }
+        ],
+        "options": {
+          "requestValidation": "error",
+          "responseValidation": "error",
+          "openapi": true,
+          "mcp": true
+        }
+      }
+    },
+    {
+      "source": "api/controllers/estimates.rs",
+      "group": "contract",
+      "member": "list_fee_schedule",
+      "transport": "http",
+      "contract": {
+        "name": "List Fee Schedule",
+        "operationName": "listFeeSchedule",
+        "summary": "Lists the fee schedule, one row per visit type",
+        "method": "GET",
+        "path": "/fee-schedule",
+        "openapiPath": "/fee-schedule",
+        "access": "protected",
+        "request": {
+          "params": [],
+          "query": [],
+          "headers": []
+        },
+        "responses": [
+          {
+            "statusCode": 200,
+            "headers": [],
+            "body": {
+              "kind": "json",
+              "schema": {
+                "name": "FeeSchedule",
+                "jsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "FeeSchedule",
+                  "type": "object",
+                  "properties": {
+                    "fees": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/definitions/FeeScheduleEntry"
+                      }
+                    }
+                  },
+                  "required": [
+                    "fees"
+                  ],
+                  "x-forklaunch-model": {
+                    "version": 1,
+                    "id": "pricing_contracts::schemas::estimates::FeeSchedule",
+                    "name": "FeeSchedule",
+                    "projection": "value"
+                  },
+                  "definitions": {
+                    "FeeScheduleEntry": {
+                      "description": "One row of the fee schedule.",
+                      "type": "object",
+                      "properties": {
+                        "visitType": {
+                          "type": "string"
+                        },
+                        "baseCents": {
+                          "type": "integer",
+                          "format": "int32",
+                          "minimum": -2147483648,
+                          "maximum": 2147483647
+                        },
+                        "perQuarterHourCents": {
+                          "type": "integer",
+                          "format": "int32",
+                          "minimum": -2147483648,
+                          "maximum": 2147483647
+                        },
+                        "insuredDiscountPercent": {
+                          "type": "integer",
+                          "format": "int32",
+                          "minimum": -2147483648,
+                          "maximum": 2147483647
+                        }
+                      },
+                      "required": [
+                        "visitType",
+                        "baseCents",
+                        "perQuarterHourCents",
+                        "insuredDiscountPercent"
+                      ],
+                      "x-forklaunch-model": {
+                        "version": 1,
+                        "id": "pricing_contracts::schemas::estimates::FeeScheduleEntry",
+                        "name": "FeeScheduleEntry",
+                        "projection": "value"
+                      }
+                    }
+                  }
+                }
+              },
+              "contentType": "application/json"
+            }
+          },
+          {
+            "statusCode": 400,
+            "headers": [],
+            "body": {
+              "kind": "json",
+              "schema": {
+                "name": "EndpointFailure",
+                "jsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "EndpointFailure",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "x-forklaunch-model": {
+                    "version": 1,
+                    "id": "forklaunch_core::contract::endpoint::EndpointFailure",
+                    "name": "EndpointFailure",
+                    "projection": "value"
+                  }
+                }
+              },
+              "contentType": "application/json"
+            }
+          },
+          {
+            "statusCode": 401,
+            "headers": [],
+            "body": {
+              "kind": "json",
+              "schema": {
+                "name": "EndpointFailure",
+                "jsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "EndpointFailure",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "x-forklaunch-model": {
+                    "version": 1,
+                    "id": "forklaunch_core::contract::endpoint::EndpointFailure",
+                    "name": "EndpointFailure",
+                    "projection": "value"
+                  }
+                }
+              },
+              "contentType": "application/json"
+            }
+          },
+          {
+            "statusCode": 403,
+            "headers": [],
+            "body": {
+              "kind": "json",
+              "schema": {
+                "name": "EndpointFailure",
+                "jsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "EndpointFailure",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "x-forklaunch-model": {
+                    "version": 1,
+                    "id": "forklaunch_core::contract::endpoint::EndpointFailure",
+                    "name": "EndpointFailure",
+                    "projection": "value"
+                  }
+                }
+              },
+              "contentType": "application/json"
+            }
+          },
+          {
+            "statusCode": 404,
+            "headers": [],
+            "body": {
+              "kind": "json",
+              "schema": {
+                "name": "EndpointFailure",
+                "jsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "EndpointFailure",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "x-forklaunch-model": {
+                    "version": 1,
+                    "id": "forklaunch_core::contract::endpoint::EndpointFailure",
+                    "name": "EndpointFailure",
+                    "projection": "value"
+                  }
+                }
+              },
+              "contentType": "application/json"
+            }
+          },
+          {
+            "statusCode": 408,
+            "headers": [],
+            "body": {
+              "kind": "json",
+              "schema": {
+                "name": "EndpointFailure",
+                "jsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "EndpointFailure",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "x-forklaunch-model": {
+                    "version": 1,
+                    "id": "forklaunch_core::contract::endpoint::EndpointFailure",
+                    "name": "EndpointFailure",
+                    "projection": "value"
+                  }
+                }
+              },
+              "contentType": "application/json"
+            }
+          },
+          {
+            "statusCode": 409,
+            "headers": [],
+            "body": {
+              "kind": "json",
+              "schema": {
+                "name": "EndpointFailure",
+                "jsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "EndpointFailure",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "x-forklaunch-model": {
+                    "version": 1,
+                    "id": "forklaunch_core::contract::endpoint::EndpointFailure",
+                    "name": "EndpointFailure",
+                    "projection": "value"
+                  }
+                }
+              },
+              "contentType": "application/json"
+            }
+          },
+          {
+            "statusCode": 413,
+            "headers": [],
+            "body": {
+              "kind": "json",
+              "schema": {
+                "name": "EndpointFailure",
+                "jsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "EndpointFailure",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "x-forklaunch-model": {
+                    "version": 1,
+                    "id": "forklaunch_core::contract::endpoint::EndpointFailure",
+                    "name": "EndpointFailure",
+                    "projection": "value"
+                  }
+                }
+              },
+              "contentType": "application/json"
+            }
+          },
+          {
+            "statusCode": 415,
+            "headers": [],
+            "body": {
+              "kind": "json",
+              "schema": {
+                "name": "EndpointFailure",
+                "jsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "EndpointFailure",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "x-forklaunch-model": {
+                    "version": 1,
+                    "id": "forklaunch_core::contract::endpoint::EndpointFailure",
+                    "name": "EndpointFailure",
+                    "projection": "value"
+                  }
+                }
+              },
+              "contentType": "application/json"
+            }
+          },
+          {
+            "statusCode": 429,
+            "headers": [],
+            "body": {
+              "kind": "json",
+              "schema": {
+                "name": "EndpointFailure",
+                "jsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "EndpointFailure",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "x-forklaunch-model": {
+                    "version": 1,
+                    "id": "forklaunch_core::contract::endpoint::EndpointFailure",
+                    "name": "EndpointFailure",
+                    "projection": "value"
+                  }
+                }
+              },
+              "contentType": "application/json"
+            }
+          },
+          {
+            "statusCode": 500,
+            "headers": [],
+            "body": {
+              "kind": "json",
+              "schema": {
+                "name": "EndpointFailure",
+                "jsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "EndpointFailure",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "x-forklaunch-model": {
+                    "version": 1,
+                    "id": "forklaunch_core::contract::endpoint::EndpointFailure",
+                    "name": "EndpointFailure",
+                    "projection": "value"
+                  }
+                }
+              },
+              "contentType": "application/json"
+            }
+          },
+          {
+            "statusCode": 502,
+            "headers": [],
+            "body": {
+              "kind": "json",
+              "schema": {
+                "name": "EndpointFailure",
+                "jsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "EndpointFailure",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "x-forklaunch-model": {
+                    "version": 1,
+                    "id": "forklaunch_core::contract::endpoint::EndpointFailure",
+                    "name": "EndpointFailure",
+                    "projection": "value"
+                  }
+                }
+              },
+              "contentType": "application/json"
+            }
+          },
+          {
+            "statusCode": 503,
+            "headers": [],
+            "body": {
+              "kind": "json",
+              "schema": {
+                "name": "EndpointFailure",
+                "jsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "EndpointFailure",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "x-forklaunch-model": {
+                    "version": 1,
+                    "id": "forklaunch_core::contract::endpoint::EndpointFailure",
+                    "name": "EndpointFailure",
+                    "projection": "value"
+                  }
+                }
+              },
+              "contentType": "application/json"
+            }
+          }
+        ],
+        "options": {
+          "requestValidation": "error",
+          "responseValidation": "error",
+          "openapi": true,
+          "mcp": true
+        }
+      }
+    },
+    {
+      "source": "api/controllers/health.rs",
+      "group": "contract",
+      "member": "health",
+      "transport": "http",
+      "contract": {
+        "name": "Get Health",
+        "operationName": "getHealth",
+        "summary": "Reports service health",
+        "method": "GET",
+        "path": "/health",
+        "openapiPath": "/health",
+        "access": "public",
+        "request": {
+          "params": [],
+          "query": [],
+          "headers": []
+        },
+        "responses": [
+          {
+            "statusCode": 200,
+            "headers": [],
+            "body": {
+              "kind": "json",
+              "schema": {
+                "name": "HealthResponse",
+                "jsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "HealthResponse",
+                  "type": "object",
+                  "properties": {
+                    "service": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "feeCount": {
+                      "type": "integer",
+                      "format": "uint",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "routes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "service",
+                    "status",
+                    "feeCount",
+                    "routes"
+                  ],
+                  "x-forklaunch-model": {
+                    "version": 1,
+                    "id": "pricing_contracts::schemas::HealthResponse",
+                    "name": "HealthResponse",
+                    "projection": "value"
+                  }
+                }
+              },
+              "contentType": "application/json"
+            }
+          },
+          {
+            "statusCode": 400,
+            "headers": [],
+            "body": {
+              "kind": "json",
+              "schema": {
+                "name": "EndpointFailure",
+                "jsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "EndpointFailure",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "x-forklaunch-model": {
+                    "version": 1,
+                    "id": "forklaunch_core::contract::endpoint::EndpointFailure",
+                    "name": "EndpointFailure",
+                    "projection": "value"
+                  }
+                }
+              },
+              "contentType": "application/json"
+            }
+          },
+          {
+            "statusCode": 401,
+            "headers": [],
+            "body": {
+              "kind": "json",
+              "schema": {
+                "name": "EndpointFailure",
+                "jsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "EndpointFailure",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "x-forklaunch-model": {
+                    "version": 1,
+                    "id": "forklaunch_core::contract::endpoint::EndpointFailure",
+                    "name": "EndpointFailure",
+                    "projection": "value"
+                  }
+                }
+              },
+              "contentType": "application/json"
+            }
+          },
+          {
+            "statusCode": 403,
+            "headers": [],
+            "body": {
+              "kind": "json",
+              "schema": {
+                "name": "EndpointFailure",
+                "jsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "EndpointFailure",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "x-forklaunch-model": {
+                    "version": 1,
+                    "id": "forklaunch_core::contract::endpoint::EndpointFailure",
+                    "name": "EndpointFailure",
+                    "projection": "value"
+                  }
+                }
+              },
+              "contentType": "application/json"
+            }
+          },
+          {
+            "statusCode": 404,
+            "headers": [],
+            "body": {
+              "kind": "json",
+              "schema": {
+                "name": "EndpointFailure",
+                "jsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "EndpointFailure",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "x-forklaunch-model": {
+                    "version": 1,
+                    "id": "forklaunch_core::contract::endpoint::EndpointFailure",
+                    "name": "EndpointFailure",
+                    "projection": "value"
+                  }
+                }
+              },
+              "contentType": "application/json"
+            }
+          },
+          {
+            "statusCode": 408,
+            "headers": [],
+            "body": {
+              "kind": "json",
+              "schema": {
+                "name": "EndpointFailure",
+                "jsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "EndpointFailure",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "x-forklaunch-model": {
+                    "version": 1,
+                    "id": "forklaunch_core::contract::endpoint::EndpointFailure",
+                    "name": "EndpointFailure",
+                    "projection": "value"
+                  }
+                }
+              },
+              "contentType": "application/json"
+            }
+          },
+          {
+            "statusCode": 409,
+            "headers": [],
+            "body": {
+              "kind": "json",
+              "schema": {
+                "name": "EndpointFailure",
+                "jsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "EndpointFailure",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "x-forklaunch-model": {
+                    "version": 1,
+                    "id": "forklaunch_core::contract::endpoint::EndpointFailure",
+                    "name": "EndpointFailure",
+                    "projection": "value"
+                  }
+                }
+              },
+              "contentType": "application/json"
+            }
+          },
+          {
+            "statusCode": 413,
+            "headers": [],
+            "body": {
+              "kind": "json",
+              "schema": {
+                "name": "EndpointFailure",
+                "jsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "EndpointFailure",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "x-forklaunch-model": {
+                    "version": 1,
+                    "id": "forklaunch_core::contract::endpoint::EndpointFailure",
+                    "name": "EndpointFailure",
+                    "projection": "value"
+                  }
+                }
+              },
+              "contentType": "application/json"
+            }
+          },
+          {
+            "statusCode": 415,
+            "headers": [],
+            "body": {
+              "kind": "json",
+              "schema": {
+                "name": "EndpointFailure",
+                "jsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "EndpointFailure",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "x-forklaunch-model": {
+                    "version": 1,
+                    "id": "forklaunch_core::contract::endpoint::EndpointFailure",
+                    "name": "EndpointFailure",
+                    "projection": "value"
+                  }
+                }
+              },
+              "contentType": "application/json"
+            }
+          },
+          {
+            "statusCode": 429,
+            "headers": [],
+            "body": {
+              "kind": "json",
+              "schema": {
+                "name": "EndpointFailure",
+                "jsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "EndpointFailure",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "x-forklaunch-model": {
+                    "version": 1,
+                    "id": "forklaunch_core::contract::endpoint::EndpointFailure",
+                    "name": "EndpointFailure",
+                    "projection": "value"
+                  }
+                }
+              },
+              "contentType": "application/json"
+            }
+          },
+          {
+            "statusCode": 500,
+            "headers": [],
+            "body": {
+              "kind": "json",
+              "schema": {
+                "name": "EndpointFailure",
+                "jsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "EndpointFailure",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "x-forklaunch-model": {
+                    "version": 1,
+                    "id": "forklaunch_core::contract::endpoint::EndpointFailure",
+                    "name": "EndpointFailure",
+                    "projection": "value"
+                  }
+                }
+              },
+              "contentType": "application/json"
+            }
+          },
+          {
+            "statusCode": 502,
+            "headers": [],
+            "body": {
+              "kind": "json",
+              "schema": {
+                "name": "EndpointFailure",
+                "jsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "EndpointFailure",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "x-forklaunch-model": {
+                    "version": 1,
+                    "id": "forklaunch_core::contract::endpoint::EndpointFailure",
+                    "name": "EndpointFailure",
+                    "projection": "value"
+                  }
+                }
+              },
+              "contentType": "application/json"
+            }
+          },
+          {
+            "statusCode": 503,
+            "headers": [],
+            "body": {
+              "kind": "json",
+              "schema": {
+                "name": "EndpointFailure",
+                "jsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "EndpointFailure",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "x-forklaunch-model": {
+                    "version": 1,
+                    "id": "forklaunch_core::contract::endpoint::EndpointFailure",
+                    "name": "EndpointFailure",
+                    "projection": "value"
+                  }
+                }
+              },
+              "contentType": "application/json"
+            }
+          }
+        ],
+        "options": {
+          "requestValidation": "error",
+          "responseValidation": "error",
+          "openapi": true,
+          "mcp": true
+        }
+      }
+    }
+  ]
+}

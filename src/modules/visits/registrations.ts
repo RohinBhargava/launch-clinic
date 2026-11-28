@@ -3,39 +3,71 @@
  * File: registrations.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
-
-import { createAuthCacheService, type AuthCacheService, number, optional, SchemaValidator, string, type } from "@launch-clinic/core";
-import { metrics } from "@launch-clinic/monitoring";
-import { RedisTtlCache } from "@forklaunch/infrastructure-redis";
-import { type EmailClient, type ModelGatewayClient, OpenTelemetryCollector, SmsClient, createEmailClient, createModelGatewayClient, createSmsClient } from "@forklaunch/core/http";
+import {
+  createAuthCacheService,
+  type AuthCacheService,
+  number,
+  optional,
+  SchemaValidator,
+  string,
+  type
+} from '@launch-clinic/core';
+import { BaseClinicProfileService } from './domain/services/clinicProfile.service';
+import { BaseInternalService } from './domain/services/internal.service';
+import { BasePatientsService } from './domain/services/patients.service';
+import { metrics } from '@launch-clinic/monitoring';
+import { RedisTtlCache } from '@forklaunch/infrastructure-redis';
+import {
+  type EmailClient,
+  type ModelGatewayClient,
+  OpenTelemetryCollector,
+  SmsClient,
+  createEmailClient,
+  createModelGatewayClient,
+  createSmsClient
+} from '@forklaunch/core/http';
 import {
   ComplianceDataService,
   createConfigInjector,
   getEnvVar,
   Lifetime,
-  RetentionService,
-} from "@forklaunch/core/services";
-import { FieldEncryptor, parseEncryptionKeyList, wrapEmWithTenantContext } from "@forklaunch/core/persistence";
-import { ForkOptions } from "@mikro-orm/core";
-import { EntityManager, MikroORM } from "@mikro-orm/postgresql";
+  RetentionService
+} from '@forklaunch/core/services';
+import {
+  FieldEncryptor,
+  parseEncryptionKeyList,
+  wrapEmWithTenantContext
+} from '@forklaunch/core/persistence';
+import { ForkOptions } from '@mikro-orm/core';
+import { EntityManager, MikroORM } from '@mikro-orm/postgresql';
 import mikroOrmOptionsConfig from './mikro-orm.config';
-import { BaseVisitsService } from "./domain/services/visits.service";
-
+import { BaseVisitsService } from './domain/services/visits.service';
+import {
+  createCodingClient,
+  type CodingClient
+} from './domain/utils/codingClient.util';
+import {
+  createPricingClient,
+  type PricingClient
+} from './domain/utils/pricingClient.util';
+import {
+  createReminderQueueClient,
+  type ReminderQueueClient
+} from './domain/utils/reminderQueueClient.util';
 //! instantiates the config injector
 const configInjector = createConfigInjector(SchemaValidator(), {
   SERVICE_METADATA: {
     lifetime: Lifetime.Singleton,
     type: {
       name: string,
-      version: string,
+      version: string
     },
     value: {
-      name: "launch-clinic-visits",
-      version: "0.1.0",
-    },
-  },
+      name: 'launch-clinic-visits',
+      version: '0.1.0'
+    }
+  }
 });
-  
 //! defines the environment configuration for the application
 const environmentConfig = configInjector.chain({
   REDIS_URL: {
@@ -46,42 +78,42 @@ const environmentConfig = configInjector.chain({
   PROTOCOL: {
     lifetime: Lifetime.Singleton,
     type: string,
-    value: getEnvVar("PROTOCOL"),
+    value: getEnvVar('PROTOCOL')
   },
   HOST: {
     lifetime: Lifetime.Singleton,
     type: string,
-    value: getEnvVar("HOST"),
+    value: getEnvVar('HOST')
   },
   PORT: {
     lifetime: Lifetime.Singleton,
     type: number,
-    value: Number(getEnvVar("PORT")),
+    value: Number(getEnvVar('PORT'))
   },
   VERSION: {
     lifetime: Lifetime.Singleton,
     type: string,
-    value: getEnvVar("VERSION") ?? "v1",
+    value: getEnvVar('VERSION') ?? 'v1'
   },
   DOCS_PATH: {
     lifetime: Lifetime.Singleton,
     type: string,
-    value: getEnvVar("DOCS_PATH") ?? "/docs",
+    value: getEnvVar('DOCS_PATH') ?? '/docs'
   },
   OTEL_SERVICE_NAME: {
     lifetime: Lifetime.Singleton,
     type: string,
-    value: getEnvVar("OTEL_SERVICE_NAME"),
+    value: getEnvVar('OTEL_SERVICE_NAME')
   },
   OTEL_LEVEL: {
     lifetime: Lifetime.Singleton,
     type: string,
-    value: getEnvVar("OTEL_LEVEL") || "info",
+    value: getEnvVar('OTEL_LEVEL') || 'info'
   },
   OTEL_EXPORTER_OTLP_ENDPOINT: {
     lifetime: Lifetime.Singleton,
     type: string,
-    value: getEnvVar("OTEL_EXPORTER_OTLP_ENDPOINT"),
+    value: getEnvVar('OTEL_EXPORTER_OTLP_ENDPOINT')
   },
   JWKS_PUBLIC_KEY_URL: {
     lifetime: Lifetime.Singleton,
@@ -112,23 +144,49 @@ const environmentConfig = configInjector.chain({
   PLATFORM_GATEWAY_URL: {
     lifetime: Lifetime.Singleton,
     type: optional(string),
-    value: getEnvVar("PLATFORM_GATEWAY_URL")
+    value: getEnvVar('PLATFORM_GATEWAY_URL')
   },
   INSTANCE_ID: {
     lifetime: Lifetime.Singleton,
     type: optional(string),
-    value: getEnvVar("INSTANCE_ID")
+    value: getEnvVar('INSTANCE_ID')
   },
   INSTANCE_HMAC_KEY: {
     lifetime: Lifetime.Singleton,
     type: optional(string),
-    value: getEnvVar("INSTANCE_HMAC_KEY")
+    value: getEnvVar('INSTANCE_HMAC_KEY')
+  },
+  //! the other services of this app that visits calls; each is needed only by the routes that use it
+  CAC_URL: {
+    lifetime: Lifetime.Singleton,
+    type: optional(string),
+    value: getEnvVar('CAC_URL')
+  },
+  PRICING_URL: {
+    lifetime: Lifetime.Singleton,
+    type: optional(string),
+    value: getEnvVar('PRICING_URL')
+  },
+  REMINDERS_URL: {
+    lifetime: Lifetime.Singleton,
+    type: optional(string),
+    value: getEnvVar('REMINDERS_URL')
+  },
+  //! set by the platform on a service with a schedule (forklaunch app schedule)
+  FORKLAUNCH_SCHEDULE_SECRET: {
+    lifetime: Lifetime.Singleton,
+    type: optional(string),
+    value: getEnvVar('FORKLAUNCH_SCHEDULE_SECRET')
+  },
+  //! model gateway alias used for visit summaries
+  VISIT_SUMMARY_MODEL: {
+    lifetime: Lifetime.Singleton,
+    type: string,
+    value: getEnvVar('VISIT_SUMMARY_MODEL') || 'luna'
   }
 });
-
 //! defines the runtime dependencies for the application
 const runtimeDependencies = environmentConfig.chain({
-  
   Orm: {
     lifetime: Lifetime.Singleton,
     type: MikroORM,
@@ -140,34 +198,48 @@ const runtimeDependencies = environmentConfig.chain({
     factory: ({ OTEL_SERVICE_NAME, OTEL_LEVEL }) =>
       new OpenTelemetryCollector(
         OTEL_SERVICE_NAME,
-        OTEL_LEVEL || "info",
+        OTEL_LEVEL || 'info',
         metrics
-      ),
+      )
   },
   TtlCache: {
     lifetime: Lifetime.Singleton,
     type: RedisTtlCache,
-    factory: ({ REDIS_URL, OtelCollector, ENCRYPTION_KEY, LEGACY_ENCRYPTION_KEYS }) =>
-      new RedisTtlCache(60 * 60 * 1000, OtelCollector, {
-        url: REDIS_URL,
-      }, {
-        enabled: true,
-        level: "info",
-      }, {
-        encryptor: new FieldEncryptor(ENCRYPTION_KEY, { previousKeys: parseEncryptionKeyList(LEGACY_ENCRYPTION_KEYS) }),
-      }),
+    factory: ({
+      REDIS_URL,
+      OtelCollector,
+      ENCRYPTION_KEY,
+      LEGACY_ENCRYPTION_KEYS
+    }) =>
+      new RedisTtlCache(
+        60 * 60 * 1e3,
+        OtelCollector,
+        { url: REDIS_URL },
+        {
+          enabled: true,
+          level: 'info'
+        },
+        {
+          encryptor: new FieldEncryptor(ENCRYPTION_KEY, {
+            previousKeys: parseEncryptionKeyList(LEGACY_ENCRYPTION_KEYS)
+          })
+        }
+      )
   },
   EntityMgr: {
     lifetime: Lifetime.Scoped,
     type: EntityManager,
     factory: (
       { Orm },
-      context?: { entityManagerOptions?: ForkOptions; tenantId?: string }
+      context?: {
+        entityManagerOptions?: ForkOptions;
+        tenantId?: string;
+      }
     ) =>
       wrapEmWithTenantContext(
         Orm.em.fork(context?.entityManagerOptions),
         context?.tenantId
-      ) as EntityManager,
+      ) as EntityManager
   },
   AuthCacheService: {
     lifetime: Lifetime.Singleton,
@@ -205,20 +277,55 @@ const runtimeDependencies = environmentConfig.chain({
         hmacKey: INSTANCE_HMAC_KEY
       })
   },
+  CodingClient: {
+    lifetime: Lifetime.Singleton,
+    type: type<CodingClient>(),
+    factory: ({ CAC_URL, HMAC_SECRET_KEY }) =>
+      createCodingClient({ cacUrl: CAC_URL, hmacSecretKey: HMAC_SECRET_KEY })
+  },
+  PricingClient: {
+    lifetime: Lifetime.Singleton,
+    type: type<PricingClient>(),
+    factory: ({ PRICING_URL }) =>
+      createPricingClient({ pricingUrl: PRICING_URL })
+  },
+  ReminderQueueClient: {
+    lifetime: Lifetime.Singleton,
+    type: type<ReminderQueueClient>(),
+    factory: ({ REMINDERS_URL, HMAC_SECRET_KEY }) =>
+      createReminderQueueClient({
+        remindersUrl: REMINDERS_URL,
+        hmacSecretKey: HMAC_SECRET_KEY
+      })
+  }
 });
-
 //! defines the service dependencies for the application
-const serviceDependencies = runtimeDependencies.chain({ VisitsService: {
+const serviceDependencies = runtimeDependencies.chain({
+  VisitsService: {
     lifetime: Lifetime.Scoped,
     type: BaseVisitsService,
-    factory: ({ 
-      EntityMgr,
-      OtelCollector
-    }) =>
-      new BaseVisitsService(
+    factory: (
+      {
         EntityMgr,
-        OtelCollector
-      )
+        OtelCollector,
+        SmsClient,
+        CodingClient,
+        PricingClient,
+        VISIT_SUMMARY_MODEL
+      },
+      context,
+      resolve
+    ) =>
+      new BaseVisitsService(EntityMgr, OtelCollector, {
+        // Built on first use: without gateway settings these two refuse to
+        // be created, and most routes never need them.
+        email: () => resolve('EmailClient', context),
+        models: () => resolve('ModelGatewayClient', context),
+        sms: SmsClient,
+        coding: CodingClient,
+        pricing: PricingClient,
+        summaryModel: VISIT_SUMMARY_MODEL
+      })
   },
   RetentionService: {
     lifetime: Lifetime.Singleton,
@@ -231,9 +338,26 @@ const serviceDependencies = runtimeDependencies.chain({ VisitsService: {
     type: ComplianceDataService,
     factory: ({ Orm, OtelCollector }) =>
       new ComplianceDataService(Orm, OtelCollector)
+  },
+  PatientsService: {
+    lifetime: Lifetime.Scoped,
+    type: BasePatientsService,
+    factory: ({ EntityMgr, OtelCollector }) =>
+      new BasePatientsService(EntityMgr, OtelCollector)
+  },
+  InternalService: {
+    lifetime: Lifetime.Scoped,
+    type: BaseInternalService,
+    factory: ({ EntityMgr, OtelCollector, ReminderQueueClient }) =>
+      new BaseInternalService(EntityMgr, OtelCollector, ReminderQueueClient)
+  },
+  ClinicProfileService: {
+    lifetime: Lifetime.Scoped,
+    type: BaseClinicProfileService,
+    factory: ({ EntityMgr, OtelCollector }) =>
+      new BaseClinicProfileService(EntityMgr, OtelCollector)
   }
 });
-
 //! validates the configuration and returns the dependencies for the application
 export const createDependencyContainer = (envFilePath: string) => ({
   ci: serviceDependencies.validateConfigSingletons(envFilePath),

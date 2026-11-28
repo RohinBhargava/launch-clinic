@@ -34,6 +34,7 @@
     "@launch-clinic/core": "workspace:*",
     "@launch-clinic/monitoring": "workspace:*",
     "@launch-clinic/iam": "workspace:*",
+    "@launch-clinic/visits": "workspace:*",
     "@forklaunch/common": "~1.2.32",
     "@forklaunch/core": "~4.1.0",
     "@forklaunch/express": "~2.2.0",
@@ -77,6 +78,9 @@
     ]
   },
   "dependenciesMeta": {
+    "@launch-clinic/visits": {
+      "injected": false
+    },
     "@launch-clinic/core": {
       "injected": false
     },

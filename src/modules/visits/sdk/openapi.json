@@ -1,0 +1,4557 @@
+{
+  "": {
+    "openapi": "3.1.0",
+    "info": {
+      "title": "API Definition",
+      "version": "latest"
+    },
+    "components": {
+      "securitySchemes": {
+        "Authorization": {
+          "type": "http",
+          "scheme": "bearer",
+          "bearerFormat": "JWT"
+        },
+        "ForkLaunchHmac-Authorization": {
+          "type": "apiKey",
+          "in": "header",
+          "name": "Authorization",
+          "description": "ForkLaunch HMAC authentication"
+        }
+      }
+    },
+    "tags": [
+      {
+        "name": "visits",
+        "description": "Visits Operations"
+      },
+      {
+        "name": "platform-events",
+        "description": "Platform-events Operations"
+      },
+      {
+        "name": "compliance",
+        "description": "Compliance Operations"
+      },
+      {
+        "name": "patients",
+        "description": "Patients Operations"
+      },
+      {
+        "name": "internal",
+        "description": "Internal Operations"
+      },
+      {
+        "name": "clinic",
+        "description": "Clinic Operations"
+      }
+    ],
+    "servers": [],
+    "paths": {
+      "/visits": {
+        "get": {
+          "tags": [
+            "visits"
+          ],
+          "summary": "List Visits: Lists the clinic’s visits (who, when, type and status), optionally by status, patient or time range",
+          "parameters": [
+            {
+              "name": "status",
+              "in": "query",
+              "schema": {
+                "type": [
+                  "string"
+                ],
+                "enum": [
+                  "scheduled",
+                  "completed",
+                  "cancelled"
+                ]
+              }
+            },
+            {
+              "name": "patientId",
+              "in": "query",
+              "schema": {
+                "type": [
+                  "string"
+                ],
+                "title": "String",
+                "example": "a string"
+              }
+            },
+            {
+              "name": "from",
+              "in": "query",
+              "schema": {
+                "type": [
+                  "string"
+                ],
+                "title": "String",
+                "example": "a string"
+              }
+            },
+            {
+              "name": "to",
+              "in": "query",
+              "schema": {
+                "type": [
+                  "string"
+                ],
+                "title": "String",
+                "example": "a string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "array"
+                    ],
+                    "items": {
+                      "type": [
+                        "object"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        },
+                        "patientId": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        },
+                        "patientName": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        },
+                        "scheduledAt": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        },
+                        "visitType": {
+                          "type": [
+                            "string"
+                          ],
+                          "enum": [
+                            "new-patient",
+                            "follow-up",
+                            "telehealth",
+                            "procedure"
+                          ]
+                        },
+                        "durationMinutes": {
+                          "type": [
+                            "number"
+                          ],
+                          "title": "Number",
+                          "example": 123
+                        },
+                        "status": {
+                          "type": [
+                            "string"
+                          ],
+                          "enum": [
+                            "scheduled",
+                            "completed",
+                            "cancelled"
+                          ]
+                        },
+                        "estimateCents": {
+                          "type": [
+                            "number"
+                          ],
+                          "title": "Number",
+                          "example": 123
+                        },
+                        "reminderSentAt": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "patientId",
+                        "patientName",
+                        "scheduledAt",
+                        "visitType",
+                        "durationMinutes",
+                        "status"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "Conflict",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "502": {
+              "description": "Bad Gateway",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "visits.listVisits",
+          "security": [
+            {
+              "Authorization": []
+            }
+          ],
+          "x-forklaunch-auth": {
+            "scheme": "jwt",
+            "allowedRoles": [
+              "viewer",
+              "editor",
+              "admin",
+              "owner",
+              "system"
+            ],
+            "sessionSchema": {
+              "type": [
+                "object"
+              ],
+              "properties": {
+                "sub": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                },
+                "sessionId": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                },
+                "activeOrganizationId": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                }
+              },
+              "required": [
+                "sub",
+                "sessionId",
+                "activeOrganizationId"
+              ]
+            }
+          }
+        },
+        "post": {
+          "tags": [
+            "visits"
+          ],
+          "summary": "Create Visit: Schedules a visit for one of the clinic’s patients",
+          "parameters": [],
+          "responses": {
+            "201": {
+              "description": "Created",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "patientId": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "patientName": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "scheduledAt": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "visitType": {
+                        "type": [
+                          "string"
+                        ],
+                        "enum": [
+                          "new-patient",
+                          "follow-up",
+                          "telehealth",
+                          "procedure"
+                        ]
+                      },
+                      "durationMinutes": {
+                        "type": [
+                          "number"
+                        ],
+                        "title": "Number",
+                        "example": 123
+                      },
+                      "status": {
+                        "type": [
+                          "string"
+                        ],
+                        "enum": [
+                          "scheduled",
+                          "completed",
+                          "cancelled"
+                        ]
+                      },
+                      "estimateCents": {
+                        "type": [
+                          "number"
+                        ],
+                        "title": "Number",
+                        "example": 123
+                      },
+                      "reminderSentAt": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "reason": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "clinicianNote": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "codes": {
+                        "type": [
+                          "array"
+                        ],
+                        "items": {
+                          "type": [
+                            "object"
+                          ],
+                          "properties": {
+                            "code": {
+                              "type": [
+                                "string"
+                              ],
+                              "title": "String",
+                              "example": "a string"
+                            },
+                            "description": {
+                              "type": [
+                                "string"
+                              ],
+                              "title": "String",
+                              "example": "a string"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "description"
+                          ]
+                        }
+                      },
+                      "summary": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "patientId",
+                      "patientName",
+                      "scheduledAt",
+                      "visitType",
+                      "durationMinutes",
+                      "status",
+                      "reason",
+                      "codes"
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "Conflict",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "502": {
+              "description": "Bad Gateway",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "visits.createVisit",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": [
+                    "object"
+                  ],
+                  "properties": {
+                    "patientId": {
+                      "type": [
+                        "string"
+                      ],
+                      "title": "String",
+                      "example": "a string"
+                    },
+                    "scheduledAt": {
+                      "type": [
+                        "string"
+                      ],
+                      "title": "String",
+                      "example": "a string"
+                    },
+                    "visitType": {
+                      "type": [
+                        "string"
+                      ],
+                      "enum": [
+                        "new-patient",
+                        "follow-up",
+                        "telehealth",
+                        "procedure"
+                      ]
+                    },
+                    "durationMinutes": {
+                      "type": [
+                        "number"
+                      ],
+                      "title": "Number",
+                      "example": 123
+                    },
+                    "reason": {
+                      "type": [
+                        "string"
+                      ],
+                      "title": "String",
+                      "example": "a string"
+                    }
+                  },
+                  "required": [
+                    "patientId",
+                    "scheduledAt",
+                    "visitType",
+                    "durationMinutes",
+                    "reason"
+                  ]
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "Authorization": []
+            }
+          ],
+          "x-forklaunch-auth": {
+            "scheme": "jwt",
+            "allowedRoles": [
+              "editor",
+              "admin",
+              "owner",
+              "system"
+            ],
+            "sessionSchema": {
+              "type": [
+                "object"
+              ],
+              "properties": {
+                "sub": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                },
+                "sessionId": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                },
+                "activeOrganizationId": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                }
+              },
+              "required": [
+                "sub",
+                "sessionId",
+                "activeOrganizationId"
+              ]
+            }
+          }
+        }
+      },
+      "/visits/{id}": {
+        "get": {
+          "tags": [
+            "visits"
+          ],
+          "summary": "Get Visit: Reads one visit with its reason, clinician note, suggested codes, estimate and summary",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": [
+                  "string"
+                ],
+                "format": "uuid",
+                "title": "UUID",
+                "pattern": "^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$",
+                "example": "a8b2c3d4-e5f6-g7h8-i9j0-k1l2m3n4o5p6"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "patientId": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "patientName": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "scheduledAt": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "visitType": {
+                        "type": [
+                          "string"
+                        ],
+                        "enum": [
+                          "new-patient",
+                          "follow-up",
+                          "telehealth",
+                          "procedure"
+                        ]
+                      },
+                      "durationMinutes": {
+                        "type": [
+                          "number"
+                        ],
+                        "title": "Number",
+                        "example": 123
+                      },
+                      "status": {
+                        "type": [
+                          "string"
+                        ],
+                        "enum": [
+                          "scheduled",
+                          "completed",
+                          "cancelled"
+                        ]
+                      },
+                      "estimateCents": {
+                        "type": [
+                          "number"
+                        ],
+                        "title": "Number",
+                        "example": 123
+                      },
+                      "reminderSentAt": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "reason": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "clinicianNote": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "codes": {
+                        "type": [
+                          "array"
+                        ],
+                        "items": {
+                          "type": [
+                            "object"
+                          ],
+                          "properties": {
+                            "code": {
+                              "type": [
+                                "string"
+                              ],
+                              "title": "String",
+                              "example": "a string"
+                            },
+                            "description": {
+                              "type": [
+                                "string"
+                              ],
+                              "title": "String",
+                              "example": "a string"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "description"
+                          ]
+                        }
+                      },
+                      "summary": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "patientId",
+                      "patientName",
+                      "scheduledAt",
+                      "visitType",
+                      "durationMinutes",
+                      "status",
+                      "reason",
+                      "codes"
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "Conflict",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "502": {
+              "description": "Bad Gateway",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "visits.getVisit",
+          "security": [
+            {
+              "Authorization": []
+            }
+          ],
+          "x-forklaunch-auth": {
+            "scheme": "jwt",
+            "allowedRoles": [
+              "viewer",
+              "editor",
+              "admin",
+              "owner",
+              "system"
+            ],
+            "sessionSchema": {
+              "type": [
+                "object"
+              ],
+              "properties": {
+                "sub": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                },
+                "sessionId": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                },
+                "activeOrganizationId": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                }
+              },
+              "required": [
+                "sub",
+                "sessionId",
+                "activeOrganizationId"
+              ]
+            }
+          }
+        }
+      },
+      "/visits/{id}/cancel": {
+        "post": {
+          "tags": [
+            "visits"
+          ],
+          "summary": "Cancel Visit: Cancels a scheduled visit",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": [
+                  "string"
+                ],
+                "format": "uuid",
+                "title": "UUID",
+                "pattern": "^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$",
+                "example": "a8b2c3d4-e5f6-g7h8-i9j0-k1l2m3n4o5p6"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "patientId": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "patientName": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "scheduledAt": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "visitType": {
+                        "type": [
+                          "string"
+                        ],
+                        "enum": [
+                          "new-patient",
+                          "follow-up",
+                          "telehealth",
+                          "procedure"
+                        ]
+                      },
+                      "durationMinutes": {
+                        "type": [
+                          "number"
+                        ],
+                        "title": "Number",
+                        "example": 123
+                      },
+                      "status": {
+                        "type": [
+                          "string"
+                        ],
+                        "enum": [
+                          "scheduled",
+                          "completed",
+                          "cancelled"
+                        ]
+                      },
+                      "estimateCents": {
+                        "type": [
+                          "number"
+                        ],
+                        "title": "Number",
+                        "example": 123
+                      },
+                      "reminderSentAt": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "reason": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "clinicianNote": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "codes": {
+                        "type": [
+                          "array"
+                        ],
+                        "items": {
+                          "type": [
+                            "object"
+                          ],
+                          "properties": {
+                            "code": {
+                              "type": [
+                                "string"
+                              ],
+                              "title": "String",
+                              "example": "a string"
+                            },
+                            "description": {
+                              "type": [
+                                "string"
+                              ],
+                              "title": "String",
+                              "example": "a string"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "description"
+                          ]
+                        }
+                      },
+                      "summary": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "patientId",
+                      "patientName",
+                      "scheduledAt",
+                      "visitType",
+                      "durationMinutes",
+                      "status",
+                      "reason",
+                      "codes"
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "Conflict",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "502": {
+              "description": "Bad Gateway",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "visits.cancelVisit",
+          "security": [
+            {
+              "Authorization": []
+            }
+          ],
+          "x-forklaunch-auth": {
+            "scheme": "jwt",
+            "allowedRoles": [
+              "editor",
+              "admin",
+              "owner",
+              "system"
+            ],
+            "sessionSchema": {
+              "type": [
+                "object"
+              ],
+              "properties": {
+                "sub": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                },
+                "sessionId": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                },
+                "activeOrganizationId": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                }
+              },
+              "required": [
+                "sub",
+                "sessionId",
+                "activeOrganizationId"
+              ]
+            }
+          }
+        }
+      },
+      "/visits/{id}/remind": {
+        "post": {
+          "tags": [
+            "visits"
+          ],
+          "summary": "Send Visit Reminder: Emails and texts the patient a reminder of a scheduled visit: the date, time and clinic name only, never the reason",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": [
+                  "string"
+                ],
+                "format": "uuid",
+                "title": "UUID",
+                "pattern": "^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$",
+                "example": "a8b2c3d4-e5f6-g7h8-i9j0-k1l2m3n4o5p6"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "visitId": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "reminderSentAt": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "email": {
+                        "type": [
+                          "object"
+                        ],
+                        "properties": {
+                          "sent": {
+                            "type": [
+                              "boolean"
+                            ],
+                            "title": "Boolean",
+                            "example": true
+                          },
+                          "messageId": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          },
+                          "error": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          }
+                        },
+                        "required": [
+                          "sent"
+                        ]
+                      },
+                      "sms": {
+                        "type": [
+                          "object"
+                        ],
+                        "properties": {
+                          "sent": {
+                            "type": [
+                              "boolean"
+                            ],
+                            "title": "Boolean",
+                            "example": true
+                          },
+                          "messageId": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          },
+                          "error": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          }
+                        },
+                        "required": [
+                          "sent"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "visitId",
+                      "reminderSentAt",
+                      "email",
+                      "sms"
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "Conflict",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "502": {
+              "description": "Bad Gateway",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "visits.sendVisitReminder",
+          "security": [
+            {
+              "Authorization": []
+            }
+          ],
+          "x-forklaunch-auth": {
+            "scheme": "jwt",
+            "allowedRoles": [
+              "editor",
+              "admin",
+              "owner",
+              "system"
+            ],
+            "sessionSchema": {
+              "type": [
+                "object"
+              ],
+              "properties": {
+                "sub": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                },
+                "sessionId": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                },
+                "activeOrganizationId": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                }
+              },
+              "required": [
+                "sub",
+                "sessionId",
+                "activeOrganizationId"
+              ]
+            }
+          }
+        }
+      },
+      "/visits/{id}/complete": {
+        "post": {
+          "tags": [
+            "visits"
+          ],
+          "summary": "Complete Visit: Marks a visit completed with the clinician’s note and stores the medical codes suggested for it",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": [
+                  "string"
+                ],
+                "format": "uuid",
+                "title": "UUID",
+                "pattern": "^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$",
+                "example": "a8b2c3d4-e5f6-g7h8-i9j0-k1l2m3n4o5p6"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "patientId": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "patientName": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "scheduledAt": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "visitType": {
+                        "type": [
+                          "string"
+                        ],
+                        "enum": [
+                          "new-patient",
+                          "follow-up",
+                          "telehealth",
+                          "procedure"
+                        ]
+                      },
+                      "durationMinutes": {
+                        "type": [
+                          "number"
+                        ],
+                        "title": "Number",
+                        "example": 123
+                      },
+                      "status": {
+                        "type": [
+                          "string"
+                        ],
+                        "enum": [
+                          "scheduled",
+                          "completed",
+                          "cancelled"
+                        ]
+                      },
+                      "estimateCents": {
+                        "type": [
+                          "number"
+                        ],
+                        "title": "Number",
+                        "example": 123
+                      },
+                      "reminderSentAt": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "reason": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "clinicianNote": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "codes": {
+                        "type": [
+                          "array"
+                        ],
+                        "items": {
+                          "type": [
+                            "object"
+                          ],
+                          "properties": {
+                            "code": {
+                              "type": [
+                                "string"
+                              ],
+                              "title": "String",
+                              "example": "a string"
+                            },
+                            "description": {
+                              "type": [
+                                "string"
+                              ],
+                              "title": "String",
+                              "example": "a string"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "description"
+                          ]
+                        }
+                      },
+                      "summary": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "patientId",
+                      "patientName",
+                      "scheduledAt",
+                      "visitType",
+                      "durationMinutes",
+                      "status",
+                      "reason",
+                      "codes"
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "Conflict",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "502": {
+              "description": "Bad Gateway",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "visits.completeVisit",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": [
+                    "object"
+                  ],
+                  "properties": {
+                    "clinicianNote": {
+                      "type": [
+                        "string"
+                      ],
+                      "title": "String",
+                      "example": "a string"
+                    }
+                  },
+                  "required": [
+                    "clinicianNote"
+                  ]
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "Authorization": []
+            }
+          ],
+          "x-forklaunch-auth": {
+            "scheme": "jwt",
+            "allowedRoles": [
+              "editor",
+              "admin",
+              "owner",
+              "system"
+            ],
+            "sessionSchema": {
+              "type": [
+                "object"
+              ],
+              "properties": {
+                "sub": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                },
+                "sessionId": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                },
+                "activeOrganizationId": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                }
+              },
+              "required": [
+                "sub",
+                "sessionId",
+                "activeOrganizationId"
+              ]
+            }
+          }
+        }
+      },
+      "/visits/{id}/estimate": {
+        "post": {
+          "tags": [
+            "visits"
+          ],
+          "summary": "Estimate Visit: Prices a visit from the fee schedule and stores the estimate on it",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": [
+                  "string"
+                ],
+                "format": "uuid",
+                "title": "UUID",
+                "pattern": "^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$",
+                "example": "a8b2c3d4-e5f6-g7h8-i9j0-k1l2m3n4o5p6"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "visitId": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "estimateCents": {
+                        "type": [
+                          "number"
+                        ],
+                        "title": "Number",
+                        "example": 123
+                      },
+                      "lines": {
+                        "type": [
+                          "array"
+                        ],
+                        "items": {
+                          "type": [
+                            "object"
+                          ],
+                          "properties": {
+                            "label": {
+                              "type": [
+                                "string"
+                              ],
+                              "title": "String",
+                              "example": "a string"
+                            },
+                            "cents": {
+                              "type": [
+                                "number"
+                              ],
+                              "title": "Number",
+                              "example": 123
+                            }
+                          },
+                          "required": [
+                            "label",
+                            "cents"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "visitId",
+                      "estimateCents",
+                      "lines"
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "Conflict",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "502": {
+              "description": "Bad Gateway",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "visits.estimateVisit",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": [
+                    "object"
+                  ],
+                  "properties": {
+                    "insured": {
+                      "type": [
+                        "boolean"
+                      ],
+                      "title": "Boolean",
+                      "example": true
+                    }
+                  },
+                  "required": [
+                    "insured"
+                  ]
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "Authorization": []
+            }
+          ],
+          "x-forklaunch-auth": {
+            "scheme": "jwt",
+            "allowedRoles": [
+              "editor",
+              "admin",
+              "owner",
+              "system"
+            ],
+            "sessionSchema": {
+              "type": [
+                "object"
+              ],
+              "properties": {
+                "sub": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                },
+                "sessionId": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                },
+                "activeOrganizationId": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                }
+              },
+              "required": [
+                "sub",
+                "sessionId",
+                "activeOrganizationId"
+              ]
+            }
+          }
+        }
+      },
+      "/visits/{id}/summary": {
+        "post": {
+          "tags": [
+            "visits"
+          ],
+          "summary": "Summarize Visit: Writes a two-sentence plain-language summary of a visit and stores it",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": [
+                  "string"
+                ],
+                "format": "uuid",
+                "title": "UUID",
+                "pattern": "^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$",
+                "example": "a8b2c3d4-e5f6-g7h8-i9j0-k1l2m3n4o5p6"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "patientId": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "patientName": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "scheduledAt": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "visitType": {
+                        "type": [
+                          "string"
+                        ],
+                        "enum": [
+                          "new-patient",
+                          "follow-up",
+                          "telehealth",
+                          "procedure"
+                        ]
+                      },
+                      "durationMinutes": {
+                        "type": [
+                          "number"
+                        ],
+                        "title": "Number",
+                        "example": 123
+                      },
+                      "status": {
+                        "type": [
+                          "string"
+                        ],
+                        "enum": [
+                          "scheduled",
+                          "completed",
+                          "cancelled"
+                        ]
+                      },
+                      "estimateCents": {
+                        "type": [
+                          "number"
+                        ],
+                        "title": "Number",
+                        "example": 123
+                      },
+                      "reminderSentAt": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "reason": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "clinicianNote": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "codes": {
+                        "type": [
+                          "array"
+                        ],
+                        "items": {
+                          "type": [
+                            "object"
+                          ],
+                          "properties": {
+                            "code": {
+                              "type": [
+                                "string"
+                              ],
+                              "title": "String",
+                              "example": "a string"
+                            },
+                            "description": {
+                              "type": [
+                                "string"
+                              ],
+                              "title": "String",
+                              "example": "a string"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "description"
+                          ]
+                        }
+                      },
+                      "summary": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "patientId",
+                      "patientName",
+                      "scheduledAt",
+                      "visitType",
+                      "durationMinutes",
+                      "status",
+                      "reason",
+                      "codes"
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "Conflict",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "502": {
+              "description": "Bad Gateway",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "visits.summarizeVisit",
+          "security": [
+            {
+              "Authorization": []
+            }
+          ],
+          "x-forklaunch-auth": {
+            "scheme": "jwt",
+            "allowedRoles": [
+              "editor",
+              "admin",
+              "owner",
+              "system"
+            ],
+            "sessionSchema": {
+              "type": [
+                "object"
+              ],
+              "properties": {
+                "sub": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                },
+                "sessionId": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                },
+                "activeOrganizationId": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                }
+              },
+              "required": [
+                "sub",
+                "sessionId",
+                "activeOrganizationId"
+              ]
+            }
+          }
+        }
+      },
+      "/platform-events/{feature}": {
+        "post": {
+          "tags": [
+            "platform-events"
+          ],
+          "summary": "ReceivePlatformEvent: Receives a signed event from the ForkLaunch platform",
+          "parameters": [
+            {
+              "name": "feature",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": [
+                  "string"
+                ],
+                "title": "String",
+                "example": "a string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "platformEvents.receivePlatformEvent",
+          "requestBody": {
+            "required": false,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Unknown",
+                  "example": "unknown"
+                }
+              }
+            }
+          }
+        }
+      },
+      "/compliance/erase/{userId}": {
+        "delete": {
+          "tags": [
+            "compliance"
+          ],
+          "summary": "EraseUserData: Erases all PII/PHI/PCI data for a user (GDPR Art. 17)",
+          "parameters": [
+            {
+              "name": "userId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": [
+                  "string"
+                ],
+                "title": "String",
+                "example": "a string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "entitiesAffected": {
+                        "type": [
+                          "array"
+                        ],
+                        "items": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        }
+                      },
+                      "recordsDeleted": {
+                        "type": [
+                          "number"
+                        ],
+                        "title": "Number",
+                        "example": 123
+                      }
+                    },
+                    "required": [
+                      "entitiesAffected",
+                      "recordsDeleted"
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "compliance.eraseUserData",
+          "security": [
+            {
+              "Authorization": []
+            }
+          ],
+          "x-forklaunch-auth": {
+            "scheme": "jwt",
+            "allowedRoles": [
+              "system"
+            ]
+          }
+        }
+      },
+      "/compliance/export/{userId}": {
+        "get": {
+          "tags": [
+            "compliance"
+          ],
+          "summary": "ExportUserData: Exports all PII/PHI/PCI data for a user (GDPR Art. 20)",
+          "parameters": [
+            {
+              "name": "userId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": [
+                  "string"
+                ],
+                "title": "String",
+                "example": "a string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "userId": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "entities": {
+                        "type": [
+                          "object"
+                        ],
+                        "additionalProperties": {}
+                      }
+                    },
+                    "required": [
+                      "userId",
+                      "entities"
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "compliance.exportUserData",
+          "security": [
+            {
+              "Authorization": []
+            }
+          ],
+          "x-forklaunch-auth": {
+            "scheme": "jwt",
+            "allowedRoles": [
+              "system"
+            ]
+          }
+        }
+      },
+      "/patients": {
+        "get": {
+          "tags": [
+            "patients"
+          ],
+          "summary": "List Patients: Lists the clinic’s patients: name, birth year and the last four digits of the phone number",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "array"
+                    ],
+                    "items": {
+                      "type": [
+                        "object"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        },
+                        "name": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        },
+                        "birthYear": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        },
+                        "phoneMasked": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "birthYear",
+                        "phoneMasked"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "Conflict",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "502": {
+              "description": "Bad Gateway",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "patients.listPatients",
+          "security": [
+            {
+              "Authorization": []
+            }
+          ],
+          "x-forklaunch-auth": {
+            "scheme": "jwt",
+            "allowedRoles": [
+              "viewer",
+              "editor",
+              "admin",
+              "owner",
+              "system"
+            ],
+            "sessionSchema": {
+              "type": [
+                "object"
+              ],
+              "properties": {
+                "sub": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                },
+                "sessionId": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                },
+                "activeOrganizationId": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                }
+              },
+              "required": [
+                "sub",
+                "sessionId",
+                "activeOrganizationId"
+              ]
+            }
+          }
+        },
+        "post": {
+          "tags": [
+            "patients"
+          ],
+          "summary": "Create Patient: Adds a patient to the clinic",
+          "parameters": [],
+          "responses": {
+            "201": {
+              "description": "Created",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "name": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "email": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "phone": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "dateOfBirth": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "notes": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "createdAt": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "email",
+                      "phone",
+                      "dateOfBirth",
+                      "createdAt"
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "Conflict",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "502": {
+              "description": "Bad Gateway",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "patients.createPatient",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": [
+                    "object"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": [
+                        "string"
+                      ],
+                      "title": "String",
+                      "example": "a string"
+                    },
+                    "email": {
+                      "type": [
+                        "string"
+                      ],
+                      "pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+                      "title": "Email",
+                      "example": "a@b.com"
+                    },
+                    "phone": {
+                      "type": [
+                        "string"
+                      ],
+                      "title": "String",
+                      "example": "a string"
+                    },
+                    "dateOfBirth": {
+                      "type": [
+                        "string"
+                      ],
+                      "title": "String",
+                      "example": "a string"
+                    },
+                    "notes": {
+                      "type": [
+                        "string"
+                      ],
+                      "title": "String",
+                      "example": "a string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "email",
+                    "phone",
+                    "dateOfBirth"
+                  ]
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "Authorization": []
+            }
+          ],
+          "x-forklaunch-auth": {
+            "scheme": "jwt",
+            "allowedRoles": [
+              "editor",
+              "admin",
+              "owner",
+              "system"
+            ],
+            "sessionSchema": {
+              "type": [
+                "object"
+              ],
+              "properties": {
+                "sub": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                },
+                "sessionId": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                },
+                "activeOrganizationId": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                }
+              },
+              "required": [
+                "sub",
+                "sessionId",
+                "activeOrganizationId"
+              ]
+            }
+          }
+        }
+      },
+      "/patients/{id}": {
+        "get": {
+          "tags": [
+            "patients"
+          ],
+          "summary": "Get Patient: Reads one patient’s full record: contact details, date of birth and notes",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": [
+                  "string"
+                ],
+                "format": "uuid",
+                "title": "UUID",
+                "pattern": "^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$",
+                "example": "a8b2c3d4-e5f6-g7h8-i9j0-k1l2m3n4o5p6"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "name": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "email": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "phone": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "dateOfBirth": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "notes": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "createdAt": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "email",
+                      "phone",
+                      "dateOfBirth",
+                      "createdAt"
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "Conflict",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "502": {
+              "description": "Bad Gateway",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "patients.getPatient",
+          "security": [
+            {
+              "Authorization": []
+            }
+          ],
+          "x-forklaunch-auth": {
+            "scheme": "jwt",
+            "allowedRoles": [
+              "viewer",
+              "editor",
+              "admin",
+              "owner",
+              "system"
+            ],
+            "sessionSchema": {
+              "type": [
+                "object"
+              ],
+              "properties": {
+                "sub": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                },
+                "sessionId": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                },
+                "activeOrganizationId": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                }
+              },
+              "required": [
+                "sub",
+                "sessionId",
+                "activeOrganizationId"
+              ]
+            }
+          }
+        }
+      },
+      "/internal/reminders/sweep": {
+        "post": {
+          "tags": [
+            "internal"
+          ],
+          "summary": "Sweep Reminders: Scheduled call: queues a reminder for every visit in the next 24 hours that has not had one",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "due": {
+                        "type": [
+                          "number"
+                        ],
+                        "title": "Number",
+                        "example": 123
+                      },
+                      "queued": {
+                        "type": [
+                          "number"
+                        ],
+                        "title": "Number",
+                        "example": 123
+                      }
+                    },
+                    "required": [
+                      "due",
+                      "queued"
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "internal.sweepReminders"
+        }
+      },
+      "/internal/visits/{id}/reminder-contact": {
+        "get": {
+          "tags": [
+            "internal"
+          ],
+          "summary": "Get Reminder Contact: For the reminders worker: who to remind about a visit, when it is and at which clinic",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": [
+                  "string"
+                ],
+                "format": "uuid",
+                "title": "UUID",
+                "pattern": "^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$",
+                "example": "a8b2c3d4-e5f6-g7h8-i9j0-k1l2m3n4o5p6"
+              }
+            },
+            {
+              "name": "organizationId",
+              "in": "query",
+              "schema": {
+                "type": [
+                  "string"
+                ],
+                "title": "String",
+                "example": "a string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "visitId": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "status": {
+                        "type": [
+                          "string"
+                        ],
+                        "enum": [
+                          "scheduled",
+                          "completed",
+                          "cancelled"
+                        ]
+                      },
+                      "alreadySent": {
+                        "type": [
+                          "boolean"
+                        ],
+                        "title": "Boolean",
+                        "example": true
+                      },
+                      "firstName": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "email": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "phone": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "scheduledAt": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "clinicName": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "timezone": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      }
+                    },
+                    "required": [
+                      "visitId",
+                      "status",
+                      "alreadySent",
+                      "firstName",
+                      "email",
+                      "phone",
+                      "scheduledAt",
+                      "clinicName",
+                      "timezone"
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "internal.getReminderContact",
+          "security": [
+            {
+              "ForkLaunchHmac-Authorization": []
+            }
+          ],
+          "x-forklaunch-auth": {
+            "scheme": "hmac"
+          }
+        }
+      },
+      "/internal/visits/{id}/reminder-sent": {
+        "post": {
+          "tags": [
+            "internal"
+          ],
+          "summary": "Mark Reminder Sent: For the reminders worker: records that a visit’s reminder went out",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": [
+                  "string"
+                ],
+                "format": "uuid",
+                "title": "UUID",
+                "pattern": "^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$",
+                "example": "a8b2c3d4-e5f6-g7h8-i9j0-k1l2m3n4o5p6"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "visitId": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "reminderSentAt": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      }
+                    },
+                    "required": [
+                      "visitId",
+                      "reminderSentAt"
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "internal.markReminderSent",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": [
+                    "object"
+                  ],
+                  "properties": {
+                    "organizationId": {
+                      "type": [
+                        "string"
+                      ],
+                      "title": "String",
+                      "example": "a string"
+                    }
+                  },
+                  "required": [
+                    "organizationId"
+                  ]
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "ForkLaunchHmac-Authorization": []
+            }
+          ],
+          "x-forklaunch-auth": {
+            "scheme": "hmac"
+          }
+        }
+      },
+      "/clinic": {
+        "get": {
+          "tags": [
+            "clinic"
+          ],
+          "summary": "Get Clinic: Reads the clinic’s name and time zone, as reminders show them",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "timezone": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "configured": {
+                        "type": [
+                          "boolean"
+                        ],
+                        "title": "Boolean",
+                        "example": true
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "timezone",
+                      "configured"
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "Conflict",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "502": {
+              "description": "Bad Gateway",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "clinicProfile.getClinic",
+          "security": [
+            {
+              "Authorization": []
+            }
+          ],
+          "x-forklaunch-auth": {
+            "scheme": "jwt",
+            "allowedRoles": [
+              "viewer",
+              "editor",
+              "admin",
+              "owner",
+              "system"
+            ],
+            "sessionSchema": {
+              "type": [
+                "object"
+              ],
+              "properties": {
+                "sub": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                },
+                "sessionId": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                },
+                "activeOrganizationId": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                }
+              },
+              "required": [
+                "sub",
+                "sessionId",
+                "activeOrganizationId"
+              ]
+            }
+          }
+        },
+        "put": {
+          "tags": [
+            "clinic"
+          ],
+          "summary": "Set Clinic: Sets the clinic’s name and time zone",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "timezone": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "configured": {
+                        "type": [
+                          "boolean"
+                        ],
+                        "title": "Boolean",
+                        "example": true
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "timezone",
+                      "configured"
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "Conflict",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "502": {
+              "description": "Bad Gateway",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "clinicProfile.setClinic",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": [
+                    "object"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": [
+                        "string"
+                      ],
+                      "title": "String",
+                      "example": "a string"
+                    },
+                    "timezone": {
+                      "type": [
+                        "string"
+                      ],
+                      "title": "String",
+                      "example": "a string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "timezone"
+                  ]
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "Authorization": []
+            }
+          ],
+          "x-forklaunch-auth": {
+            "scheme": "jwt",
+            "allowedRoles": [
+              "admin",
+              "owner",
+              "system"
+            ],
+            "sessionSchema": {
+              "type": [
+                "object"
+              ],
+              "properties": {
+                "sub": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                },
+                "sessionId": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                },
+                "activeOrganizationId": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                }
+              },
+              "required": [
+                "sub",
+                "sessionId",
+                "activeOrganizationId"
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

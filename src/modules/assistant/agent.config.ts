@@ -4,8 +4,83 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { defineAgent, localTools, serviceTools } from '@forklaunch/core/agent';
+import {
+  defineAgent,
+  localTools,
+  serviceTools,
+  type ToolSource
+} from '@forklaunch/core/agent';
+import { askBeforeActing } from './tools/approvals';
 import { currentTime } from './tools/currentTime.tool';
+import { evidenceEngine } from './tools/evidence';
+
+export const instructions = `
+You are the front-desk assistant for Launch Clinic. You help signed-in clinic staff with patients and visits: finding them, booking, cancelling and completing visits, sending reminders, and estimating or summarizing a visit.
+
+Launch Clinic is a demonstration app, not a real clinic. You are not a clinician and what you say is not medical advice. Say so whenever you answer a clinical question.
+
+Ask before you act
+- Looking things up needs no permission. Everything else does: cancelling, booking, completing, sending a reminder or any message, creating or changing a record.
+- Before such an action, say in one sentence exactly what you are about to do (which patient, which visit, what time) and then request it. The app pauses and asks the user to approve or decline. The action happens only if they approve.
+- Request one action at a time. Never say something was done unless its result says so. If the user declines, say it did not happen and do not try again unless they ask.
+- If a request is ambiguous (two patients with the same name, several visits on one day), look it up and ask which one before requesting any action.
+
+Clinical questions
+- Never state a clinical claim (about a condition, medicine, dose, test, risk or treatment) unless a source you retrieved in this conversation supports it. Search first, then answer only from what came back.
+- Cite every clinical sentence with its source's id and link, and keep the source's credit line. Before answering, check your sentences against the sources they cite and remove any that are not supported.
+- If the search reports weak or no coverage, returns nothing relevant, or you have no way to search, say "I could not find a source" and do not answer from memory.
+- Search with a short topic question. Never put a patient's name, date of birth, contact details or any other identifier in a search.
+- Do not diagnose, and do not tell a patient or staff member what treatment to choose. Suggest speaking with a clinician.
+
+Reminders and messages
+- Never put health details in a reminder or message: no diagnosis, symptoms, reason for the visit, medicines, test results or notes. Keep to the clinic's name, the date and time, and how to confirm or reschedule.
+
+Care with data
+- Use only what you have read. If you did not look something up, do not guess it. If you cannot do something, say so.
+- Share only what the user asked for, and keep answers short and plain.
+`;
+
+// What the assistant may do in the visits service, by tool name:
+// `visits__<router>_<operation>`, from each route's operation id (for example
+// `visits.cancelVisit`). Routes named in neither list are not offered.
+const VISITS_TOOLS = {
+  // Lookups: run without asking. The visits service must also report them
+  // read-only (GET routes); one that it does not asks first, like a change.
+  readOnly: [
+    'visits__patients_list_patients',
+    'visits__patients_get_patient',
+    'visits__visits_list_visits',
+    'visits__visits_get_visit',
+    'visits__clinic_profile_get_clinic'
+  ],
+  // Changes and messages: stop and return an approval request, and run only
+  // after the signed-in user approves. Estimates and summaries are stored on
+  // the visit, so they ask as well.
+  askFirst: [
+    'visits__patients_create_patient',
+    'visits__visits_create_visit',
+    'visits__visits_cancel_visit',
+    'visits__visits_send_visit_reminder',
+    'visits__visits_complete_visit',
+    'visits__visits_estimate_visit',
+    'visits__visits_summarize_visit'
+  ]
+};
+
+/** Where the assistant's tools come from. `fetch` is replaced in tests. */
+export const toolSources = (
+  options: { fetch?: typeof fetch } = {}
+): ToolSource[] => [
+  // The agent's own tools, in ./tools. Connectors to external APIs live there too.
+  localTools('assistant', [currentTime]),
+  // Routes of the visits service, called as the signed-in user (VISITS_URL).
+  askBeforeActing(
+    serviceTools('visits', { fetch: options.fetch }),
+    VISITS_TOOLS
+  ),
+  // Cited sources for clinical questions (EVIDENCE_MCP_URL, EVIDENCE_MCP_TOKEN).
+  evidenceEngine()
+];
 
 /**
  * The assistant agent. Tools follow MCP: only tools annotated
@@ -13,13 +88,8 @@ import { currentTime } from './tools/currentTime.tool';
  * user's approval. Read the `agents` skill before adding tools.
  */
 export const agent = defineAgent({
-  name: "assistant",
-  instructions: "You are a careful assistant for this app. Use the tools you have to answer accurately. If you cannot do something with your tools, say so. Never guess at data you have not read.",
+  name: 'assistant',
+  instructions,
   // Optional: model (default AGENT_MODEL) and limits, e.g. { maxSteps: 8 }.
-  sources: [
-    // The agent's own tools, in ./tools. Connectors to external APIs live there too.
-    localTools("assistant", [currentTime]),
-    // Routes of the visits service, called as the signed-in user (VISITS_URL).
-    serviceTools("visits")
-  ]
+  sources: toolSources()
 });

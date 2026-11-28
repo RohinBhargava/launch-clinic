@@ -1,0 +1,342 @@
+{
+  "formatVersion": "forklaunch.build.provenance.v1",
+  "compiler": {
+    "package": "forklaunch-core",
+    "version": "0.3.0",
+    "protocol": "forklaunch.sdk.http.v1"
+  },
+  "outputRoot": "application",
+  "context": {
+    "host": "aarch64-apple-darwin",
+    "target": "aarch64-apple-darwin",
+    "features": [],
+    "configuration": {}
+  },
+  "service": "pricing",
+  "inputs": {
+    "scopes": [
+      {
+        "path": ".cargo/config.toml",
+        "optional": true
+      },
+      {
+        "path": ".forklaunch/manifest.toml",
+        "optional": false
+      },
+      {
+        "path": "Cargo.lock",
+        "optional": true
+      },
+      {
+        "path": "Cargo.toml",
+        "optional": true
+      },
+      {
+        "path": "rust-toolchain",
+        "optional": true
+      },
+      {
+        "path": "rust-toolchain.toml",
+        "optional": true
+      },
+      {
+        "path": "src/core",
+        "optional": true
+      },
+      {
+        "path": "src/domain",
+        "optional": true
+      },
+      {
+        "path": "src/modules/pricing/.forklaunch/contracts",
+        "optional": false
+      },
+      {
+        "path": "src/modules/pricing/Cargo.toml",
+        "optional": false
+      },
+      {
+        "path": "src/modules/pricing/api",
+        "optional": true
+      },
+      {
+        "path": "src/modules/pricing/application.rs",
+        "optional": true
+      },
+      {
+        "path": "src/modules/pricing/bootstrapper.rs",
+        "optional": true
+      },
+      {
+        "path": "src/modules/pricing/build.rs",
+        "optional": false
+      },
+      {
+        "path": "src/modules/pricing/build_assets.rs",
+        "optional": true
+      },
+      {
+        "path": "src/modules/pricing/consumer",
+        "optional": true
+      },
+      {
+        "path": "src/modules/pricing/domain",
+        "optional": true
+      },
+      {
+        "path": "src/modules/pricing/index.rs",
+        "optional": true
+      },
+      {
+        "path": "src/modules/pricing/lib.rs",
+        "optional": true
+      },
+      {
+        "path": "src/modules/pricing/main.rs",
+        "optional": true
+      },
+      {
+        "path": "src/modules/pricing/persistence",
+        "optional": true
+      },
+      {
+        "path": "src/modules/pricing/registrations",
+        "optional": true
+      },
+      {
+        "path": "src/modules/pricing/registrations.rs",
+        "optional": true
+      },
+      {
+        "path": "src/modules/pricing/sdk.rs",
+        "optional": true
+      },
+      {
+        "path": "src/modules/pricing/server.rs",
+        "optional": true
+      },
+      {
+        "path": "src/modules/pricing/signals.rs",
+        "optional": true
+      },
+      {
+        "path": "src/modules/pricing/worker.rs",
+        "optional": true
+      }
+    ],
+    "files": {
+      ".cargo/config.toml": {
+        "bytes": 28,
+        "sha256": "4d3ceb9617bcf268f886a33a01c8d446f6263b19bc9fe71c75b9cd32c3418c88"
+      },
+      ".forklaunch/manifest.toml": {
+        "bytes": 4446,
+        "sha256": "23a8741be4c7a11e9752947eb63de607d87ebb057bb2df423a7a97fdb8f24683"
+      },
+      "Cargo.lock": {
+        "bytes": 104391,
+        "sha256": "8bf048dcd913646a100f09bb9406b788ef92cd5aed9f5f2b790588574c4ba1d7"
+      },
+      "Cargo.toml": {
+        "bytes": 393,
+        "sha256": "971009398eb98b9896c660d3d293567307d68974e1aca3303d741e34bcb2e8c5"
+      },
+      "rust-toolchain.toml": {
+        "bytes": 85,
+        "sha256": "d39fffb4c6fb77eaf404241cf0f43748f3056e551cb94510188b29201ea38088"
+      },
+      "src/modules/pricing/.forklaunch/contracts/Cargo.toml": {
+        "bytes": 380,
+        "sha256": "a40321c9543f778e4844684985acb63a7944dac8ae9ce1f03405b91ce2e896d2"
+      },
+      "src/modules/pricing/.forklaunch/contracts/lib.rs": {
+        "bytes": 1276,
+        "sha256": "c69c478307a118fe95dc222c1c6f57b008c0d82c1484b43c3f44e9c80a86d8c4"
+      },
+      "src/modules/pricing/Cargo.toml": {
+        "bytes": 1459,
+        "sha256": "5f533bd1e0119ed7e336025f73d06402f71b3084afddc2dfb39096d93d220156"
+      },
+      "src/modules/pricing/api/controllers/estimates.rs": {
+        "bytes": 2259,
+        "sha256": "7e1e29842585d79b0245363c20eb627026aa85a6571a62a29296340b46748ff5"
+      },
+      "src/modules/pricing/api/controllers/health.rs": {
+        "bytes": 880,
+        "sha256": "f3f2be2e7cb58203d13d6a0c70bf7ee054181934f316918ba1af26c7377f0e3d"
+      },
+      "src/modules/pricing/api/controllers/mod.rs": {
+        "bytes": 187,
+        "sha256": "29ac900ada609f8c96570bb02223a91bd449ef9ea56be228d89caf338e4f0ed4"
+      },
+      "src/modules/pricing/api/mod.rs": {
+        "bytes": 204,
+        "sha256": "35d82e6e944a9d76ccd8f9cc916ef414a798f21ccb7222364fa074bb9c7c735f"
+      },
+      "src/modules/pricing/api/policy.rs": {
+        "bytes": 1612,
+        "sha256": "0beabf824416c63fb54ec9afdf903529a474c39db35dad1ed6b7efd9f444a7ac"
+      },
+      "src/modules/pricing/api/routes/estimates.rs": {
+        "bytes": 733,
+        "sha256": "923445d5d8b161cf857b4ba81002f36ed5e62db591d49a16d31857b230380c50"
+      },
+      "src/modules/pricing/api/routes/health.rs": {
+        "bytes": 530,
+        "sha256": "6a362765806b33f1647d86a0f5460d5e2d79f537ca3d396c21c615dcad557a94"
+      },
+      "src/modules/pricing/api/routes/mod.rs": {
+        "bytes": 356,
+        "sha256": "bee5e408d86ec58cbf9f93bdf20c86427167082a7b2b237b27ac6187c6768af9"
+      },
+      "src/modules/pricing/application.rs": {
+        "bytes": 1291,
+        "sha256": "489d742b4481a843bde17e378025d9d8fd69ab9fb6a621fcffb7f909da9bd43c"
+      },
+      "src/modules/pricing/bootstrapper.rs": {
+        "bytes": 1723,
+        "sha256": "d02d4036fee5958b7bcf3b7b15afd88373089eb2de07ca2a8881b1453983db79"
+      },
+      "src/modules/pricing/build.rs": {
+        "bytes": 1735,
+        "sha256": "0c90540bb216e6f409ac36a0c034da1d604db98b4d4bfa57be76d1eb85e35451"
+      },
+      "src/modules/pricing/build_assets.rs": {
+        "bytes": 1042,
+        "sha256": "5f7f39ed743b7ff21a2e82e80157b1eff2a1c47e69db3d99920ca9232bde278f"
+      },
+      "src/modules/pricing/domain/mod.rs": {
+        "bytes": 197,
+        "sha256": "3a6936d5d78ef81ac338b67d5c351865c21476909415b3ac6caa40e352279b8f"
+      },
+      "src/modules/pricing/domain/schemas/estimates.rs": {
+        "bytes": 1581,
+        "sha256": "d1361d707ef5d29258208b8d585a92fc76bd92cc18311912fdd7e61416ae0433"
+      },
+      "src/modules/pricing/domain/schemas/mod.rs": {
+        "bytes": 444,
+        "sha256": "8275c7dd31799b364c5192e3154cadcd19c5ebe59ad5f10bc0634e4f80ac3388"
+      },
+      "src/modules/pricing/domain/services/estimate.rs": {
+        "bytes": 2163,
+        "sha256": "42f03ffa9a5e25b00566ca387f54158aca37dfe20987ab228e7711948de5d1ce"
+      },
+      "src/modules/pricing/domain/services/health.rs": {
+        "bytes": 777,
+        "sha256": "da2ba6ab09b8f8c23a8c78fff6a59069667a493cdbf4f8da7970626cfe0df457"
+      },
+      "src/modules/pricing/domain/services/mod.rs": {
+        "bytes": 212,
+        "sha256": "f2657721a50006b9003e4ca1c441a52a640ef3be9617a7bea53d20653f514561"
+      },
+      "src/modules/pricing/lib.rs": {
+        "bytes": 385,
+        "sha256": "ddf923cc35cf7a0bcf722f30e2a88ed8a6a1b2479fa520bb515eb8d1c3287781"
+      },
+      "src/modules/pricing/main.rs": {
+        "bytes": 280,
+        "sha256": "ba9918d06fd26908e40782b59934e4817c52e5cbe556b4c3424c39f45a7014c2"
+      },
+      "src/modules/pricing/persistence/compliance_schema.rs": {
+        "bytes": 532,
+        "sha256": "9c260646606751436774333a79fd9c371b1b379ed5da4f9021c9728f8f9dda72"
+      },
+      "src/modules/pricing/persistence/database.rs": {
+        "bytes": 3194,
+        "sha256": "7b83392644da37a7c2de73cf9dcef0561913f74245caa692a76b8c9611591d50"
+      },
+      "src/modules/pricing/persistence/entities/mod.rs": {
+        "bytes": 196,
+        "sha256": "d3ec9a8ab35c5a134f0e0db9bac6205166e76f75467efe0700df066e9accfe6b"
+      },
+      "src/modules/pricing/persistence/entities/stored_fee.rs": {
+        "bytes": 867,
+        "sha256": "ef6911d9120bc136ed508a2b90548487e5e3cf28afc54d3eaf8aa5c4f7ac8491"
+      },
+      "src/modules/pricing/persistence/mod.rs": {
+        "bytes": 270,
+        "sha256": "ea5ddeb38f2ac22caf945009e35f58f46bf61d9ca474b28e89ff2583f1f44b72"
+      },
+      "src/modules/pricing/persistence/repository.rs": {
+        "bytes": 4274,
+        "sha256": "694ee4a8b8da665dca0f089fa7d4495dfc84008db64908866a0948a908229990"
+      },
+      "src/modules/pricing/registrations.rs": {
+        "bytes": 1370,
+        "sha256": "3757493a3c17f096db71ba495658ec93d7f88544db645ed001547d634ccbff56"
+      },
+      "src/modules/pricing/server.rs": {
+        "bytes": 694,
+        "sha256": "64da85e84f3b802078c64b9a1997b86980051f400a454d4ea3bf89c35afe0809"
+      }
+    },
+    "absent": [
+      "rust-toolchain",
+      "src/core",
+      "src/domain",
+      "src/modules/pricing/consumer",
+      "src/modules/pricing/index.rs",
+      "src/modules/pricing/registrations",
+      "src/modules/pricing/sdk.rs",
+      "src/modules/pricing/signals.rs",
+      "src/modules/pricing/worker.rs"
+    ]
+  },
+  "outputPaths": {
+    "contract": "src/modules/pricing/sdk/typescript/contract.json",
+    "typescript": "src/modules/pricing/sdk/typescript/index.ts",
+    "rust": "src/modules/pricing/sdk/rust/generated.rs",
+    "additional": [
+      "src/modules/pricing/sdk/typescript/openapi.json",
+      "src/modules/pricing/sdk/typescript/bindings.json"
+    ]
+  },
+  "outputs": {
+    "src/modules/pricing/sdk/rust/generated.rs": {
+      "bytes": 177,
+      "sha256": "780873c2f890fb57cc7582c99ffd04ac7e34badace59b5aaddd4dc0dc592e54f"
+    },
+    "src/modules/pricing/sdk/rust/generated/client.rs": {
+      "bytes": 22836,
+      "sha256": "21cf2b4d6d7ece3c8f63896b9a26d2a4e537d54133319e16a830144cd958749a"
+    },
+    "src/modules/pricing/sdk/rust/generated/models.rs": {
+      "bytes": 8570,
+      "sha256": "dfbb0d7707d9463a16a53c4a0b22fb85f368e9b780fb59eebe2469548febf786"
+    },
+    "src/modules/pricing/sdk/rust/generated/schemas.rs": {
+      "bytes": 3237,
+      "sha256": "9e6ddada23d3a92d8534007348512e2642004aeee7479dad1dfbd396209f9395"
+    },
+    "src/modules/pricing/sdk/typescript/bindings.json": {
+      "bytes": 45712,
+      "sha256": "4b610ef8c280c509437c1e0cceb42f7b4c2b5fbc91dee30ff218aa763d313201"
+    },
+    "src/modules/pricing/sdk/typescript/contract.json": {
+      "bytes": 20353,
+      "sha256": "fe72411ba03a543612bb78ddceb1adca4bdd79d9903e62f0934589b2308f99c4"
+    },
+    "src/modules/pricing/sdk/typescript/index.ts": {
+      "bytes": 31,
+      "sha256": "24534d0c1d94e30ffc78a0fe1f2b241a15b05c63382c2c29a27b9294aae561e9"
+    },
+    "src/modules/pricing/sdk/typescript/openapi.json": {
+      "bytes": 25366,
+      "sha256": "2f1ff2ed3869f6b955f90cdbad695527ed59ab52182c89cef00a914e8b2c89a9"
+    },
+    "src/modules/pricing/sdk/typescript/sdk.ts": {
+      "bytes": 3153,
+      "sha256": "aa27ceb391a709cccdc78b99d160e43e971bd50595c6227034d0a27c0458f65a"
+    }
+  },
+  "graph": {
+    "canonicalSha256": "5fbc8a177d062f0406e06d858e0bf390560b33a4e2f5e01a0bdf376bdd30d86b",
+    "operations": 3,
+    "sdkTargets": [
+      "rust",
+      "typescript"
+    ],
+    "bindings": "not-checked",
+    "runtimeSecurity": "not-checked"
+  }
+}

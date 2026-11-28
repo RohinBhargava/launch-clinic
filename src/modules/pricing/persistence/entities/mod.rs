@@ -4,4 +4,4 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-pub use super::compliance_schema::StoredRecord;
+pub use super::compliance_schema::StoredFee;

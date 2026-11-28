@@ -4,44 +4,193 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { handlers, bindRuntimeAuth, schemaValidator } from '@launch-clinic/core';
+import { bindRuntimeAuth, handlers, schemaValidator } from '@launch-clinic/core';
 import { visitsContract } from '../contracts/visits.contract';
 import { ci, tokens } from '../../bootstrapper';
+import { ClinicError } from '../../domain/utils/clinicError.util';
 
 //! resolve the dependencies
-//! scopeFactory creates a new dependency injection scope for the service
-const scopeFactory = () => ci.createScope();
-// serviceFactory returns a new service instance on demand
+// serviceFactory returns a new service instance on demand. The `tenantId` it is
+// given binds that instance's entity manager to one clinic.
 const serviceFactory = ci.scopedResolver(tokens.VisitsService);
+const forClinic = (organizationId: string) =>
+  serviceFactory({ context: { tenantId: organizationId } });
 
 //! resolve the JWKS public key URL
 const JWKS_PUBLIC_KEY_URL = ci.resolve(tokens.JWKS_PUBLIC_KEY_URL);
 
-  // GET endpoint handler that returns a simple message
-export const visitsGet = handlers.get(
+export const listVisits = handlers.get(
   schemaValidator,
-  visitsContract.get.path,
-  bindRuntimeAuth(visitsContract.get.details, { jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL }),
+  visitsContract.listVisits.path,
+  bindRuntimeAuth(visitsContract.listVisits.details, {
+    jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL
+  }),
   async (req, res) => {
-    res.status(200).json({
-      message: 'Visits'
-    });
+    try {
+      res
+        .status(200)
+        .json(
+          await forClinic(req.session.activeOrganizationId).listVisits(req.query)
+        );
+    } catch (error) {
+      if (!(error instanceof ClinicError)) throw error;
+      res.status(error.status).send(error.message);
+    }
   }
 );
 
-// POST endpoint handler that processes request body and returns response from service
-export const visitsPost = handlers.post(
+export const getVisit = handlers.get(
   schemaValidator,
-  visitsContract.post.path,
-  bindRuntimeAuth(visitsContract.post.details, { jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL }),
+  visitsContract.getVisit.path,
+  bindRuntimeAuth(visitsContract.getVisit.details, {
+    jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL
+  }),
   async (req, res) => {
-    res
-      .status(200)
-      .json(
-        // constructs a new service instance using the scopeFactory and calls the visitsPost method
-        await serviceFactory(
-          { scope: scopeFactory() }
-        ).visitsPost(req.body)
+    try {
+      res
+        .status(200)
+        .json(
+          await forClinic(req.session.activeOrganizationId).getVisit(
+            req.params.id
+          )
+        );
+    } catch (error) {
+      if (!(error instanceof ClinicError)) throw error;
+      res.status(error.status).send(error.message);
+    }
+  }
+);
+
+export const createVisit = handlers.post(
+  schemaValidator,
+  visitsContract.createVisit.path,
+  bindRuntimeAuth(visitsContract.createVisit.details, {
+    jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL
+  }),
+  async (req, res) => {
+    const organizationId = req.session.activeOrganizationId;
+    try {
+      res
+        .status(201)
+        .json(
+          await forClinic(organizationId).createVisit(organizationId, req.body)
+        );
+    } catch (error) {
+      if (!(error instanceof ClinicError)) throw error;
+      res.status(error.status).send(error.message);
+    }
+  }
+);
+
+export const cancelVisit = handlers.post(
+  schemaValidator,
+  visitsContract.cancelVisit.path,
+  bindRuntimeAuth(visitsContract.cancelVisit.details, {
+    jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL
+  }),
+  async (req, res) => {
+    try {
+      res
+        .status(200)
+        .json(
+          await forClinic(req.session.activeOrganizationId).cancelVisit(
+            req.params.id
+          )
+        );
+    } catch (error) {
+      if (!(error instanceof ClinicError)) throw error;
+      res.status(error.status).send(error.message);
+    }
+  }
+);
+
+export const sendVisitReminder = handlers.post(
+  schemaValidator,
+  visitsContract.sendVisitReminder.path,
+  bindRuntimeAuth(visitsContract.sendVisitReminder.details, {
+    jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL
+  }),
+  async (req, res) => {
+    try {
+      res
+        .status(200)
+        .json(
+          await forClinic(req.session.activeOrganizationId).sendVisitReminder(
+            req.params.id
+          )
+        );
+    } catch (error) {
+      if (!(error instanceof ClinicError)) throw error;
+      res.status(error.status).send(error.message);
+    }
+  }
+);
+
+export const completeVisit = handlers.post(
+  schemaValidator,
+  visitsContract.completeVisit.path,
+  bindRuntimeAuth(visitsContract.completeVisit.details, {
+    jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL
+  }),
+  async (req, res) => {
+    try {
+      res
+        .status(200)
+        .json(
+          await forClinic(req.session.activeOrganizationId).completeVisit(
+            req.params.id,
+            req.body
+          )
+        );
+    } catch (error) {
+      if (!(error instanceof ClinicError)) throw error;
+      res.status(error.status).send(error.message);
+    }
+  }
+);
+
+export const estimateVisit = handlers.post(
+  schemaValidator,
+  visitsContract.estimateVisit.path,
+  bindRuntimeAuth(visitsContract.estimateVisit.details, {
+    jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL
+  }),
+  async (req, res) => {
+    try {
+      res.status(200).json(
+        await forClinic(req.session.activeOrganizationId).estimateVisit(
+          req.params.id,
+          req.body,
+          // The pricing service checks the same sign-in: the user's own token
+          // is passed on, not a service credential.
+          String(req.headers.authorization ?? '')
+        )
       );
+    } catch (error) {
+      if (!(error instanceof ClinicError)) throw error;
+      res.status(error.status).send(error.message);
+    }
+  }
+);
+
+export const summarizeVisit = handlers.post(
+  schemaValidator,
+  visitsContract.summarizeVisit.path,
+  bindRuntimeAuth(visitsContract.summarizeVisit.details, {
+    jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL
+  }),
+  async (req, res) => {
+    try {
+      res
+        .status(200)
+        .json(
+          await forClinic(req.session.activeOrganizationId).summarizeVisit(
+            req.params.id
+          )
+        );
+    } catch (error) {
+      if (!(error instanceof ClinicError)) throw error;
+      res.status(error.status).send(error.message);
+    }
   }
 );

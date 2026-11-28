@@ -6,10 +6,18 @@
 
 import { Schema } from '@forklaunch/validator';
 import { SchemaValidator } from '@launch-clinic/core';
-import { RemindersRequestSchema, RemindersResponseSchema } from '../schemas/reminders.schema';
+import {
+  EnqueueReminderRequestSchema,
+  EnqueueReminderResponseSchema,
+  ReminderJobSchema
+} from '../schemas/reminders.schema';
 
-// Exported type that matches the request schema
-export type RemindersRequestDto = Schema<typeof RemindersRequestSchema, SchemaValidator>;
-
-// Exported type that matches the response schema
-export type RemindersResponseDto = Schema<typeof RemindersResponseSchema, SchemaValidator>;
+export type EnqueueReminderRequestDto = Schema<
+  typeof EnqueueReminderRequestSchema,
+  SchemaValidator
+>;
+export type EnqueueReminderResponseDto = Schema<
+  typeof EnqueueReminderResponseSchema,
+  SchemaValidator
+>;
+export type ReminderJobDto = Schema<typeof ReminderJobSchema, SchemaValidator>;

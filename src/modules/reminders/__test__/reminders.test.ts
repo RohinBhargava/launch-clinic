@@ -5,119 +5,187 @@
  */
 
 import {
+  createEmailClient,
+  createSmsClient,
+  generateHmacAuthHeaders
+} from '@forklaunch/core/http';
+import {
+  appUrl,
   cleanupTestDatabase,
   clearDatabase,
+  GATEWAY_KEY,
+  gatewayUrl,
+  mockReminderContact,
   mockRemindersData,
-  setupTestData,
+  sentEmails,
+  sentTexts,
   setupTestDatabase,
+  startTestApp,
   TestSetupResult
 } from './test-utils';
 
 describe('Reminders Routes E2E Tests', () => {
   let orm: TestSetupResult['orm'];
-  
+
+  const request = async (
+    method: 'GET' | 'POST',
+    body?: unknown,
+    signed = true
+  ) => {
+    const init: RequestInit = {
+      method,
+      headers: {
+        ...(signed
+          ? generateHmacAuthHeaders({
+              secretKey: process.env.HMAC_SECRET_KEY as string,
+              method,
+              path: '/reminders',
+              body
+            })
+          : {}),
+        ...(body ? { 'content-type': 'application/json' } : {})
+      }
+    };
+    if (body) init.body = JSON.stringify(body);
+    const response = await fetch(`${appUrl}/reminders`, init);
+    const text = await response.text();
+    let parsed: any = text; // eslint-disable-line @typescript-eslint/no-explicit-any
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      // a plain-text answer
+    }
+    return { status: response.status, body: parsed };
+  };
 
   beforeAll(async () => {
     const setup = await setupTestDatabase();
     orm = setup.orm;
-    
+    await startTestApp();
   });
 
   beforeEach(async () => {
     await clearDatabase({ orm });
-    if (!orm) throw new Error('ORM not initialized');
-    const em = orm.em.fork();
-    await setupTestData(em);
   });
 
   afterAll(async () => {
     await cleanupTestDatabase();
   });
 
-  describe('GET /reminders - remindersGet', () => {
-    it('should handle reminders get request successfully', async () => {
-      const { remindersGetRoute } = await import(
-        '../api/routes/reminders.routes'
-      );
-
-      const response = await remindersGetRoute.sdk.remindersGet({ 
-        headers: {
-          authorization: `Bearer test-token`
-        }
-      });
-
-      expect(response.code).toBe(200);
-      expect(response.response).toBeDefined();
-    });
-  });
-
-  describe('POST /reminders - remindersPost', () => {
-    it('should handle reminders request successfully', async () => {
-      const { remindersPostRoute } = await import(
-        '../api/routes/reminders.routes'
-      );
-
-      const response = await remindersPostRoute.sdk.remindersPost({
-        body: mockRemindersData,
-        headers: {
-          authorization: `Bearer test-token`
-        }
-      });
-
-      expect(response.code).toBe(200);
-      expect(response.response).toBeDefined();
-      if (response.code === 200) {
-        expect(response.response.message).toBeDefined();
-      }
+  describe('POST /reminders - enqueueReminder', () => {
+    it('refuses a call not signed with the service key', async () => {
+      const response = await request('POST', mockRemindersData, false);
+      expect([401, 403]).toContain(response.status);
     });
 
-    it('should handle validation errors', async () => {
-      const { remindersPostRoute } = await import(
-        '../api/routes/reminders.routes'
-      );
-
-      const invalidData = {
-        message: ''
-      };
-
-      try {
-        await remindersPostRoute.sdk.remindersPost({
-          body: invalidData,
-          headers: {
-            authorization: `Bearer test-token`
-          }
-        });
-        expect(true).toBe(false);
-      } catch (error: unknown) {
-        expect(error).toBeDefined();
-      }
-    });
-    
-
-    it('should persist data to database', async () => {
-      const { remindersPostRoute } = await import(
-        '../api/routes/reminders.routes'
-      );
-
-      await remindersPostRoute.sdk.remindersPost({
-        body: mockRemindersData,
-        headers: {
-          authorization: `Bearer test-token`
-        }
+    it('queues a job that holds ids and nothing else', async () => {
+      const response = await request('POST', mockRemindersData);
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({
+        visitId: mockRemindersData.visitId,
+        queued: true
       });
 
       if (!orm) throw new Error('ORM not initialized');
-      const em = orm.em.fork();
-      const { RemindersEventRecord } = await import(
-        '../persistence/entities/remindersEventRecord.entity'
-      );
-
-      const records = await em.find(RemindersEventRecord, {
-        message: mockRemindersData.message
+      const rows = await orm.em
+        .getConnection()
+        .execute('select * from reminders_event_record');
+      expect(rows).toHaveLength(1);
+      expect(Object.keys(rows[0]).sort()).toEqual([
+        'created_at',
+        'id',
+        'organization_id',
+        'processed',
+        'retention_anonymized_at',
+        'retry_count',
+        'updated_at',
+        'visit_id'
+      ]);
+      expect(rows[0]).toMatchObject({
+        visit_id: mockRemindersData.visitId,
+        organization_id: mockRemindersData.organizationId,
+        processed: false,
+        retry_count: 0
       });
-
-      expect(records.length).toBeGreaterThan(0);
     });
-    
+
+    it('does not queue a visit twice while its reminder is waiting', async () => {
+      await request('POST', mockRemindersData);
+      const again = await request('POST', mockRemindersData);
+      expect(again.body.queued).toBe(false);
+
+      const jobs = await request('GET');
+      expect(jobs.status).toBe(200);
+      expect(jobs.body).toHaveLength(1);
+    });
+  });
+
+  describe('the worker delivering a reminder', () => {
+    const job = mockRemindersData;
+
+    const delivery = async (
+      contact: typeof mockReminderContact | undefined,
+      gateway = gatewayUrl
+    ) => {
+      const { ReminderDeliveryService } =
+        await import('../domain/services/reminderDelivery.service');
+      const { ci, tokens } = await import('../bootstrapper');
+      // The visits service is another module; here it is a stand-in.
+      const visits = {
+        getReminderContact: vi.fn().mockResolvedValue(contact),
+        markReminderSent: vi.fn().mockResolvedValue(undefined)
+      };
+      const settings = {
+        gatewayUrl: gateway,
+        instanceId: 'local-instance',
+        hmacKey: GATEWAY_KEY
+      };
+      const service = new ReminderDeliveryService(
+        visits,
+        () => createEmailClient(settings),
+        createSmsClient(settings),
+        ci.resolve(tokens.OtelCollector)
+      );
+      return { service, visits };
+    };
+
+    it('emails and texts the patient, then tells visits it was sent', async () => {
+      const { service, visits } = await delivery(mockReminderContact);
+      expect(await service.deliver(job)).toBe('sent');
+
+      const emails = await sentEmails();
+      const texts = await sentTexts();
+      expect(emails).toHaveLength(1);
+      expect(texts).toHaveLength(1);
+      const everything = JSON.stringify([emails, texts]);
+      expect(JSON.stringify(emails)).toContain('Hi Juniper');
+      expect(texts[0].body).not.toContain('Juniper');
+      expect(everything).toContain('Maple Street Clinic');
+      // 15:30 UTC is 9:30 in the clinic's own time zone.
+      expect(everything).toContain('9:30');
+      expect(visits.getReminderContact).toHaveBeenCalledWith(job);
+      expect(visits.markReminderSent).toHaveBeenCalledWith(job);
+    });
+
+    it.each([
+      ['was already reminded', { ...mockReminderContact, alreadySent: true }],
+      ['was cancelled', { ...mockReminderContact, status: 'cancelled' }],
+      ['no longer exists', undefined]
+    ])('sends nothing when the visit %s', async (_case, contact) => {
+      const { service, visits } = await delivery(contact);
+      expect(await service.deliver(job)).toBe('skipped');
+      expect(await sentEmails()).toHaveLength(0);
+      expect(await sentTexts()).toHaveLength(0);
+      expect(visits.markReminderSent).not.toHaveBeenCalled();
+    });
+
+    it('fails the job, for a retry, when neither message can be sent', async () => {
+      const { service, visits } = await delivery(
+        mockReminderContact,
+        'http://127.0.0.1:9'
+      );
+      await expect(service.deliver(job)).rejects.toThrow(/could not be sent/);
+      expect(visits.markReminderSent).not.toHaveBeenCalled();
+    });
   });
 });

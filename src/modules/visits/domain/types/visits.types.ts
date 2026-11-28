@@ -6,10 +6,49 @@
 
 import { Schema } from '@forklaunch/validator';
 import { SchemaValidator } from '@launch-clinic/core';
-import { VisitsRequestSchema, VisitsResponseSchema } from '../schemas/visits.schema';
+import {
+  CompleteVisitRequestSchema,
+  CreateVisitRequestSchema,
+  EstimateVisitRequestSchema,
+  ListVisitsQuerySchema,
+  VisitEstimateResponseSchema,
+  VisitReminderResponseSchema,
+  VisitResponseSchema,
+  VisitSummarySchema
+} from '../schemas/visits.schema';
 
-// Exported type that matches the request schema
-export type VisitsRequestDto = Schema<typeof VisitsRequestSchema, SchemaValidator>;
+// A suggested medical code, as the coding service describes it.
+export type VisitCode = { code: string; description: string };
 
-// Exported type that matches the response schema
-export type VisitsResponseDto = Schema<typeof VisitsResponseSchema, SchemaValidator>;
+export type CreateVisitRequestDto = Schema<
+  typeof CreateVisitRequestSchema,
+  SchemaValidator
+>;
+export type ListVisitsQueryDto = Schema<
+  typeof ListVisitsQuerySchema,
+  SchemaValidator
+>;
+export type CompleteVisitRequestDto = Schema<
+  typeof CompleteVisitRequestSchema,
+  SchemaValidator
+>;
+export type EstimateVisitRequestDto = Schema<
+  typeof EstimateVisitRequestSchema,
+  SchemaValidator
+>;
+export type VisitSummaryDto = Schema<
+  typeof VisitSummarySchema,
+  SchemaValidator
+>;
+export type VisitResponseDto = Schema<
+  typeof VisitResponseSchema,
+  SchemaValidator
+>;
+export type VisitEstimateResponseDto = Schema<
+  typeof VisitEstimateResponseSchema,
+  SchemaValidator
+>;
+export type VisitReminderResponseDto = Schema<
+  typeof VisitReminderResponseSchema,
+  SchemaValidator
+>;

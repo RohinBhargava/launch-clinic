@@ -6,9 +6,17 @@
 
 import { visitsContract } from '../contracts/visits.contract';
 import { forklaunchRouter, schemaValidator } from '@launch-clinic/core';
-import { visitsGet, visitsPost } from '../controllers/visits.controller';
+import {
+  listVisits,
+  getVisit,
+  createVisit,
+  cancelVisit,
+  sendVisitReminder,
+  completeVisit,
+  estimateVisit,
+  summarizeVisit
+} from '../controllers/visits.controller';
 import { ci, tokens } from '../../bootstrapper';
-
 
 // resolve the dependencies
 const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
@@ -16,10 +24,40 @@ const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
 // defines the router for the visits routes
 export const visitsRouter = forklaunchRouter(
   visitsContract.basePath,
-  schemaValidator, 
+  schemaValidator,
   openTelemetryCollector
 );
 
 // mount the routes
-export const visitsGetRoute = visitsRouter.get(visitsContract.get.path, visitsGet);
-export const visitsPostRoute = visitsRouter.post(visitsContract.post.path, visitsPost);
+export const listVisitsRoute = visitsRouter.get(
+  visitsContract.listVisits.path,
+  listVisits
+);
+export const getVisitRoute = visitsRouter.get(
+  visitsContract.getVisit.path,
+  getVisit
+);
+export const createVisitRoute = visitsRouter.post(
+  visitsContract.createVisit.path,
+  createVisit
+);
+export const cancelVisitRoute = visitsRouter.post(
+  visitsContract.cancelVisit.path,
+  cancelVisit
+);
+export const sendVisitReminderRoute = visitsRouter.post(
+  visitsContract.sendVisitReminder.path,
+  sendVisitReminder
+);
+export const completeVisitRoute = visitsRouter.post(
+  visitsContract.completeVisit.path,
+  completeVisit
+);
+export const estimateVisitRoute = visitsRouter.post(
+  visitsContract.estimateVisit.path,
+  estimateVisit
+);
+export const summarizeVisitRoute = visitsRouter.post(
+  visitsContract.summarizeVisit.path,
+  summarizeVisit
+);

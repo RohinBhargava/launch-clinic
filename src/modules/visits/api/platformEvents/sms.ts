@@ -1,10 +1,4 @@
-import type {
-  PlatformEvent,
-  SmsDeliveredData,
-  SmsFailedData,
-  SmsOptedOutData,
-  SmsReceivedData
-} from '@forklaunch/core/http';
+import type { PlatformEvent } from '@forklaunch/core/http';
 
 /**
  * SMS events from the ForkLaunch platform (AWS End User Messaging SMS),
@@ -16,29 +10,21 @@ import type {
 export async function handle(event: PlatformEvent): Promise<void> {
   switch (event.type) {
     case 'sms.delivered': {
-      const data = event.data as unknown as SmsDeliveredData;
-      // The carrier confirmed delivery of data.messageId.
-      void data;
+      // event.data is a SmsDeliveredData. The carrier confirmed delivery of event.data.messageId.
       return;
     }
     case 'sms.failed': {
-      const data = event.data as unknown as SmsFailedData;
-      // data.messageId was not delivered (data.reason); fall back to email?
-      void data;
+      // event.data is a SmsFailedData. event.data.messageId was not delivered (event.data.reason); fall back to email?
       return;
     }
     case 'sms.received': {
-      const data = event.data as unknown as SmsReceivedData;
-      // A reply from data.from. STOP/HELP are handled by the platform and the
-      // carrier; data.keyword says when the text was one.
-      void data;
+      // event.data is a SmsReceivedData. A reply from event.data.from. STOP/HELP are handled by the platform and the
+      // carrier; event.data.keyword says when the text was one.
       return;
     }
     case 'sms.opted_out': {
-      const data = event.data as unknown as SmsOptedOutData;
-      // data.phone texted STOP: the platform now refuses sends to it (422).
+      // event.data is a SmsOptedOutData. event.data.phone texted STOP: the platform now refuses sends to it (422).
       // Record it so the product stops offering texts to that person.
-      void data;
       return;
     }
     default:

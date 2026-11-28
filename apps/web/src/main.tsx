@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { HashRouter, Routes, Route, NavLink } from 'react-router-dom';
 import { auth } from './auth';
 import { productName } from './product';
+import { Landing } from './landing';
 import './styles.css';
 
 function Account() {
@@ -19,7 +20,7 @@ function Account() {
   </form>;
 }
 function App() {
-  return <HashRouter><a className="skip" href="#main">Skip to content</a><header><strong>{productName}</strong><nav aria-label="Main navigation"><NavLink to="/">Home</NavLink><NavLink to="/account">Account</NavLink></nav></header><main id="main"><Routes><Route path="/" element={<section><h1>{productName}</h1><p>Your app is ready to take shape.</p></section>}/><Route path="/account" element={<Account/>}/><Route path="*" element={<section><h1>Page not found</h1><NavLink to="/">Go home</NavLink></section>}/></Routes></main></HashRouter>;
+  return <HashRouter><a className="skip" href="#main">Skip to content</a><header><strong>{productName}</strong><nav aria-label="Main navigation"><NavLink to="/" end>Home</NavLink><NavLink to="/account">Account</NavLink></nav></header><main id="main"><Routes><Route path="/" element={<Landing/>}/><Route path="/account" element={<Account/>}/><Route path="*" element={<section><h1>Page not found</h1><NavLink to="/">Go home</NavLink></section>}/></Routes></main></HashRouter>;
 }
 document.title = productName;
 createRoot(document.getElementById('root')!).render(<React.StrictMode><App/></React.StrictMode>);

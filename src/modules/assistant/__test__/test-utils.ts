@@ -40,7 +40,9 @@ export const setupTestDatabase = async (): Promise<TestSetupResult> => {
     migrationsPath: path.join(__dirname, getEnvVar("MIGRATIONS_PATH")),
     needsRedis: true,
     customEnvVars: {
-      IAM_URL: 'http://localhost:8000'
+      IAM_URL: 'http://localhost:8000',
+      // registrations.ts requires PROTOCOL and the harness does not set it.
+      PROTOCOL: 'http'
     }
   });
 

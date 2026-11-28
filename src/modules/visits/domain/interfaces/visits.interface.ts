@@ -4,20 +4,35 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { Schema } from '@forklaunch/validator';
-import { SchemaValidator } from '@launch-clinic/core';
 import {
-  VisitsRequestSchema,
-  VisitsResponseSchema
-} from '../schemas/visits.schema';
-
-// When not using mappers, work directly with schema-validated types
-type VisitsRequest = Schema<typeof VisitsRequestSchema, SchemaValidator>;
-type VisitsResponse = Schema<typeof VisitsResponseSchema, SchemaValidator>;
+  CompleteVisitRequestDto,
+  CreateVisitRequestDto,
+  EstimateVisitRequestDto,
+  ListVisitsQueryDto,
+  VisitEstimateResponseDto,
+  VisitReminderResponseDto,
+  VisitResponseDto,
+  VisitSummaryDto
+} from '../types/visits.types';
 
 // Interface that defines the methods that the VisitsService must implement
 export interface VisitsService {
-  visitsPost: (
-    data: VisitsRequest
-  ) => Promise<VisitsResponse>;
+  listVisits: (query: ListVisitsQueryDto) => Promise<VisitSummaryDto[]>;
+  getVisit: (id: string) => Promise<VisitResponseDto>;
+  createVisit: (
+    organizationId: string,
+    data: CreateVisitRequestDto
+  ) => Promise<VisitResponseDto>;
+  cancelVisit: (id: string) => Promise<VisitResponseDto>;
+  sendVisitReminder: (id: string) => Promise<VisitReminderResponseDto>;
+  completeVisit: (
+    id: string,
+    data: CompleteVisitRequestDto
+  ) => Promise<VisitResponseDto>;
+  estimateVisit: (
+    id: string,
+    data: EstimateVisitRequestDto,
+    authorization: string
+  ) => Promise<VisitEstimateResponseDto>;
+  summarizeVisit: (id: string) => Promise<VisitResponseDto>;
 }

@@ -4,35 +4,42 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { RemindersRequestSchema, RemindersResponseSchema } from '../../domain/schemas/reminders.schema';
+import { string } from '@forklaunch/validator/zod';
+import {
+  EnqueueReminderRequestSchema,
+  EnqueueReminderResponseSchema,
+  ReminderJobListResponseSchema
+} from '../../domain/schemas/reminders.schema';
 
 // Shared by runtime handlers and the build-time exporter. Keep this module free
 // of registrations, environment access, database connections and server imports.
+// Both routes are for this app's other services only (signed with the shared
+// service key), never for a browser.
 export const remindersContract = {
   basePath: '/reminders',
-  get: {
+  listReminderJobs: {
     method: 'get',
     path: '/',
-    operationId: 'reminders.remindersGet',
+    operationId: 'reminders.listReminderJobs',
     details: {
-      name: 'Reminders Get',
-      summary: 'Gets Reminders',
-      access: 'protected',
-      auth: { scheme: 'jwt', allowedRoles: ['admin'] },
-      responses: { 200: RemindersResponseSchema }
+      name: 'List Reminder Jobs',
+      summary: 'Lists the most recent reminder jobs and whether each was sent',
+      access: 'internal',
+      auth: { scheme: 'hmac' },
+      responses: { 200: ReminderJobListResponseSchema, 401: string }
     }
   },
-  post: {
+  enqueueReminder: {
     method: 'post',
     path: '/',
-    operationId: 'reminders.remindersPost',
+    operationId: 'reminders.enqueueReminder',
     details: {
-      name: 'Reminders Post',
-      summary: 'Posts Reminders',
-      access: 'protected',
-      auth: { scheme: 'jwt', allowedRoles: ['admin'] },
-      body: RemindersRequestSchema,
-      responses: { 200: RemindersResponseSchema }
+      name: 'Enqueue Reminder',
+      summary: 'Queues a reminder for one visit, unless one is already waiting',
+      access: 'internal',
+      auth: { scheme: 'hmac' },
+      body: EnqueueReminderRequestSchema,
+      responses: { 200: EnqueueReminderResponseSchema, 401: string }
     }
   }
 } as const;

@@ -13,17 +13,70 @@ import {
   TEST_TOKENS,
   TestSetupResult
 } from '@forklaunch/testing';
-import { EntityManager } from '@mikro-orm/core';
+import { ChildProcess, spawn } from 'child_process';
 import dotenv from 'dotenv';
+import { createRequire } from 'module';
+import { createServer, Server } from 'net';
 import * as path from 'path';
 
 export { TEST_TOKENS, TestSetupResult };
 
 let harness: BlueprintTestHarness;
+let gatewayMock: ChildProcess | undefined;
+let appServer: { close?: (callback?: () => void) => void } | undefined;
 
 dotenv.config({ path: path.join(__dirname, '../.env.test') });
 
+export const GATEWAY_KEY = 'local-dev-instance-key';
+export const CLINIC_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+
+const freePort = () =>
+  new Promise<number>((resolve, reject) => {
+    const server: Server = createServer();
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      const port = typeof address === 'object' && address ? address.port : 0;
+      server.close(() => resolve(port));
+    });
+  });
+
+// The gateway mock that ships with the framework stands in for the platform:
+// it checks request signatures and records every email and text.
+async function startGatewayMock(): Promise<string> {
+  const port = await freePort();
+  const core = path.dirname(
+    createRequire(__filename).resolve('@forklaunch/core/http')
+  );
+  gatewayMock = spawn(
+    process.execPath,
+    [path.join(core, '../../bin/gateway-mock/server.mjs')],
+    {
+      env: {
+        ...process.env,
+        PORT: String(port),
+        MOCK_INSTANCE_HMAC_KEY: GATEWAY_KEY
+      },
+      stdio: 'ignore'
+    }
+  );
+  const url = `http://127.0.0.1:${port}`;
+  for (let attempt = 0; attempt < 100; attempt++) {
+    try {
+      if ((await fetch(`${url}/health`)).ok) return url;
+    } catch {
+      // not listening yet
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error('The gateway mock did not start');
+}
+
+export let gatewayUrl = '';
+export let appUrl = '';
+
 export const setupTestDatabase = async (): Promise<TestSetupResult> => {
+  gatewayUrl = await startGatewayMock();
   harness = new BlueprintTestHarness({
     getConfig: async () => {
       const { default: config } = await import('../mikro-orm.config');
@@ -36,7 +89,8 @@ export const setupTestDatabase = async (): Promise<TestSetupResult> => {
       return { ...config, discovery: { ...config.discovery } };
     },
     databaseType: getEnvVar('DATABASE_TYPE') as DatabaseType,
-    useMigrations: false,
+    useMigrations: true,
+    migrationsPath: path.join(__dirname, getEnvVar('MIGRATIONS_PATH')),
     needsRedis: true,
     customEnvVars: {
       PROTOCOL: 'http',
@@ -48,14 +102,41 @@ export const setupTestDatabase = async (): Promise<TestSetupResult> => {
       OTEL_LEVEL: 'info',
       OTEL_EXPORTER_OTLP_ENDPOINT: 'http://localhost:4318',
       QUEUE_NAME: 'test-queue',
-      IAM_URL: 'http://localhost:8000'
+      IAM_URL: 'http://localhost:8000',
+      PLATFORM_GATEWAY_URL: gatewayUrl,
+      INSTANCE_ID: 'local-instance',
+      INSTANCE_HMAC_KEY: GATEWAY_KEY
     }
   });
 
   return await harness.setup();
 };
 
+// Serves the worker's routes over HTTP as server.ts does.
+export const startTestApp = async (): Promise<string> => {
+  const { forklaunchExpress, SchemaValidator } =
+    await import('@launch-clinic/core');
+  const { ci, tokens } = await import('../bootstrapper');
+  const { remindersRouter } = await import('../api/routes/reminders.routes');
+
+  const app = forklaunchExpress(
+    SchemaValidator(),
+    ci.resolve(tokens.OtelCollector),
+    { cors: 'environment' }
+  );
+  app.use(remindersRouter);
+
+  const port = await freePort();
+  await new Promise<void>((resolve) => {
+    appServer = app.listen(port, '127.0.0.1', () => resolve()) as typeof appServer;
+  });
+  appUrl = `http://127.0.0.1:${port}`;
+  return appUrl;
+};
+
 export const cleanupTestDatabase = async (): Promise<void> => {
+  appServer?.close?.();
+  gatewayMock?.kill();
   if (harness) {
     await harness.cleanup();
   }
@@ -66,25 +147,28 @@ export const clearDatabase = async (options?: {
   redis?: TestSetupResult['redis'];
 }): Promise<void> => {
   await clearTestDatabase(options);
+  await fetch(`${gatewayUrl}/__mock/reset`, { method: 'POST' });
 };
 
+export const sentEmails = async (): Promise<Record<string, unknown>[]> =>
+  (await fetch(`${gatewayUrl}/__mock/email/messages`)).json();
 
-export const setupTestData = async (em: EntityManager) => {
-  const { RemindersEventRecord } = await import(
-    '../persistence/entities/remindersEventRecord.entity'
-  );
-
-  em.create(RemindersEventRecord, {
-    id: '123e4567-e89b-12d3-a456-426614174000',
-    message: 'Test message',
-    processed: false,
-    retryCount: 0
-  });
-
-  await em.flush();
-};
-
+export const sentTexts = async (): Promise<Record<string, unknown>[]> =>
+  (await fetch(`${gatewayUrl}/__mock/sms/messages`)).json();
 
 export const mockRemindersData = {
-  message: 'New test message'
+  visitId: '5a000000-0000-4000-8000-000000000002',
+  organizationId: CLINIC_A
+};
+
+export const mockReminderContact = {
+  visitId: mockRemindersData.visitId,
+  status: 'scheduled',
+  alreadySent: false,
+  firstName: 'Juniper',
+  email: 'juniper.fakewell@example.com',
+  phone: '+13125550101',
+  scheduledAt: '2026-12-01T15:30:00.000Z',
+  clinicName: 'Maple Street Clinic',
+  timezone: 'America/Chicago'
 };

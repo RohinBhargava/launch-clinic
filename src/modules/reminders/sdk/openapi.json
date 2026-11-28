@@ -1,0 +1,738 @@
+{
+  "": {
+    "openapi": "3.1.0",
+    "info": {
+      "title": "API Definition",
+      "version": "latest"
+    },
+    "components": {
+      "securitySchemes": {
+        "Authorization": {
+          "type": "http",
+          "scheme": "bearer",
+          "bearerFormat": "JWT"
+        },
+        "ForkLaunchHmac-Authorization": {
+          "type": "apiKey",
+          "in": "header",
+          "name": "Authorization",
+          "description": "ForkLaunch HMAC authentication"
+        }
+      }
+    },
+    "tags": [
+      {
+        "name": "reminders",
+        "description": "Reminders Operations"
+      },
+      {
+        "name": "platform-events",
+        "description": "Platform-events Operations"
+      },
+      {
+        "name": "compliance",
+        "description": "Compliance Operations"
+      }
+    ],
+    "servers": [],
+    "paths": {
+      "/reminders": {
+        "get": {
+          "tags": [
+            "reminders"
+          ],
+          "summary": "List Reminder Jobs: Lists the most recent reminder jobs and whether each was sent",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "array"
+                    ],
+                    "items": {
+                      "type": [
+                        "object"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        },
+                        "visitId": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        },
+                        "organizationId": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        },
+                        "processed": {
+                          "type": [
+                            "boolean"
+                          ],
+                          "title": "Boolean",
+                          "example": true
+                        },
+                        "retryCount": {
+                          "type": [
+                            "number"
+                          ],
+                          "title": "Number",
+                          "example": 123
+                        },
+                        "createdAt": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "visitId",
+                        "organizationId",
+                        "processed",
+                        "retryCount",
+                        "createdAt"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "reminders.listReminderJobs",
+          "security": [
+            {
+              "ForkLaunchHmac-Authorization": []
+            }
+          ],
+          "x-forklaunch-auth": {
+            "scheme": "hmac"
+          }
+        },
+        "post": {
+          "tags": [
+            "reminders"
+          ],
+          "summary": "Enqueue Reminder: Queues a reminder for one visit, unless one is already waiting",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "visitId": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "queued": {
+                        "type": [
+                          "boolean"
+                        ],
+                        "title": "Boolean",
+                        "example": true
+                      }
+                    },
+                    "required": [
+                      "visitId",
+                      "queued"
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "reminders.enqueueReminder",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": [
+                    "object"
+                  ],
+                  "properties": {
+                    "visitId": {
+                      "type": [
+                        "string"
+                      ],
+                      "title": "String",
+                      "example": "a string"
+                    },
+                    "organizationId": {
+                      "type": [
+                        "string"
+                      ],
+                      "title": "String",
+                      "example": "a string"
+                    }
+                  },
+                  "required": [
+                    "visitId",
+                    "organizationId"
+                  ]
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "ForkLaunchHmac-Authorization": []
+            }
+          ],
+          "x-forklaunch-auth": {
+            "scheme": "hmac"
+          }
+        }
+      },
+      "/platform-events/{feature}": {
+        "post": {
+          "tags": [
+            "platform-events"
+          ],
+          "summary": "ReceivePlatformEvent: Receives a signed event from the ForkLaunch platform",
+          "parameters": [
+            {
+              "name": "feature",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": [
+                  "string"
+                ],
+                "title": "String",
+                "example": "a string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "platformEvents.receivePlatformEvent",
+          "requestBody": {
+            "required": false,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Unknown",
+                  "example": "unknown"
+                }
+              }
+            }
+          }
+        }
+      },
+      "/compliance/erase/{userId}": {
+        "delete": {
+          "tags": [
+            "compliance"
+          ],
+          "summary": "EraseUserData: Erases all PII/PHI/PCI data for a user (GDPR Art. 17)",
+          "parameters": [
+            {
+              "name": "userId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": [
+                  "string"
+                ],
+                "title": "String",
+                "example": "a string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "entitiesAffected": {
+                        "type": [
+                          "array"
+                        ],
+                        "items": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        }
+                      },
+                      "recordsDeleted": {
+                        "type": [
+                          "number"
+                        ],
+                        "title": "Number",
+                        "example": 123
+                      }
+                    },
+                    "required": [
+                      "entitiesAffected",
+                      "recordsDeleted"
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "compliance.eraseUserData",
+          "security": [
+            {
+              "Authorization": []
+            }
+          ],
+          "x-forklaunch-auth": {
+            "scheme": "jwt",
+            "allowedRoles": [
+              "system"
+            ]
+          }
+        }
+      },
+      "/compliance/export/{userId}": {
+        "get": {
+          "tags": [
+            "compliance"
+          ],
+          "summary": "ExportUserData: Exports all PII/PHI/PCI data for a user (GDPR Art. 20)",
+          "parameters": [
+            {
+              "name": "userId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": [
+                  "string"
+                ],
+                "title": "String",
+                "example": "a string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "userId": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "entities": {
+                        "type": [
+                          "object"
+                        ],
+                        "additionalProperties": {}
+                      }
+                    },
+                    "required": [
+                      "userId",
+                      "entities"
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "compliance.exportUserData",
+          "security": [
+            {
+              "Authorization": []
+            }
+          ],
+          "x-forklaunch-auth": {
+            "scheme": "jwt",
+            "allowedRoles": [
+              "system"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

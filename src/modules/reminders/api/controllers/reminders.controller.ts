@@ -9,45 +9,30 @@ import { remindersContract } from '../contracts/reminders.contract';
 import { ci, tokens } from '../../bootstrapper';
 
 //! resolve the dependencies
-//! scopeFactory creates a new dependency injection scope for the service
-const scopeFactory = () => ci.createScope();
 // serviceFactory returns a new service instance on demand
-const serviceFactory = (context?: Record<string, unknown>) =>
-  scopeFactory().resolve(tokens.RemindersService, context);
+const serviceFactory = ci.scopedResolver(tokens.RemindersService);
 
-//! resolve the JWKS public key URL
-const JWKS_PUBLIC_KEY_URL = ci.resolve(tokens.JWKS_PUBLIC_KEY_URL);
+//! the key this app's services sign their calls to each other with
+const HMAC_SECRET_KEY = ci.resolve(tokens.HMAC_SECRET_KEY);
 
-  // GET endpoint handler that returns a simple message
-export const remindersGet = handlers.get(
+export const listReminderJobs = handlers.get(
   schemaValidator,
-  remindersContract.get.path,
-  bindRuntimeAuth(remindersContract.get.details, { jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL }),
-  async (req, res) => {
-    res.status(200).json({
-      message: 'Reminders',
-      processed: false,
-      retryCount: 0
-      
-    });
+  remindersContract.listReminderJobs.path,
+  bindRuntimeAuth(remindersContract.listReminderJobs.details, {
+    secretKeys: { default: HMAC_SECRET_KEY }
+  }),
+  async (_req, res) => {
+    res.status(200).json(await serviceFactory().listReminderJobs());
   }
 );
 
-// POST endpoint handler that processes request body and returns response from service
-export const remindersPost = handlers.post(
+export const enqueueReminder = handlers.post(
   schemaValidator,
-  remindersContract.post.path,
-  bindRuntimeAuth(remindersContract.post.details, { jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL }),
+  remindersContract.enqueueReminder.path,
+  bindRuntimeAuth(remindersContract.enqueueReminder.details, {
+    secretKeys: { default: HMAC_SECRET_KEY }
+  }),
   async (req, res) => {
-    res
-      .status(200)
-      .json(
-        // constructs a new service instance using the scopeFactory and calls the remindersPost method
-        await serviceFactory(
-          // core 3 rejects '' as a tenant; with no organization the EM stays
-          // unscoped, as it does for a service.
-          { tenantId: req.session?.organizationId }
-        ).remindersPost(req.body)
-      );
+    res.status(200).json(await serviceFactory().enqueueReminder(req.body));
   }
 );

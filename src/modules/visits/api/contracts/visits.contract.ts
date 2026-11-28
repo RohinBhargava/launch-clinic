@@ -4,35 +4,135 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { VisitsRequestSchema, VisitsResponseSchema } from '../../domain/schemas/visits.schema';
+import { uuid } from '@forklaunch/validator/zod';
+import {
+  CompleteVisitRequestSchema,
+  CreateVisitRequestSchema,
+  EstimateVisitRequestSchema,
+  ListVisitsQuerySchema,
+  VisitEstimateResponseSchema,
+  VisitListResponseSchema,
+  VisitReminderResponseSchema,
+  VisitResponseSchema
+} from '../../domain/schemas/visits.schema';
+import { failures, staffRead, staffWrite } from './session.contract';
+
+const visitParams = { id: uuid };
 
 // Shared by runtime handlers and the build-time exporter. Keep this module free
 // of registrations, environment access, database connections and server imports.
 export const visitsContract = {
   basePath: '/visits',
-  get: {
+  listVisits: {
     method: 'get',
     path: '/',
-    operationId: 'visits.visitsGet',
+    operationId: 'visits.listVisits',
     details: {
-      name: 'Visits Get',
-      summary: 'Gets Visits',
+      name: 'List Visits',
+      summary:
+        'Lists the clinic’s visits (who, when, type and status), optionally by status, patient or time range',
       access: 'protected',
-      auth: { scheme: 'jwt', allowedRoles: ['admin'] },
-      responses: { 200: VisitsResponseSchema }
+      auth: staffRead,
+      query: ListVisitsQuerySchema,
+      responses: { 200: VisitListResponseSchema, ...failures }
     }
   },
-  post: {
+  getVisit: {
+    method: 'get',
+    path: '/:id',
+    operationId: 'visits.getVisit',
+    details: {
+      name: 'Get Visit',
+      summary:
+        'Reads one visit with its reason, clinician note, suggested codes, estimate and summary',
+      access: 'protected',
+      auth: staffRead,
+      params: visitParams,
+      responses: { 200: VisitResponseSchema, ...failures }
+    }
+  },
+  createVisit: {
     method: 'post',
     path: '/',
-    operationId: 'visits.visitsPost',
+    operationId: 'visits.createVisit',
     details: {
-      name: 'Visits Post',
-      summary: 'Posts Visits',
+      name: 'Create Visit',
+      summary: 'Schedules a visit for one of the clinic’s patients',
       access: 'protected',
-      auth: { scheme: 'jwt', allowedRoles: ['admin'] },
-      body: VisitsRequestSchema,
-      responses: { 200: VisitsResponseSchema }
+      auth: staffWrite,
+      body: CreateVisitRequestSchema,
+      responses: { 201: VisitResponseSchema, ...failures }
+    }
+  },
+  cancelVisit: {
+    method: 'post',
+    path: '/:id/cancel',
+    operationId: 'visits.cancelVisit',
+    details: {
+      name: 'Cancel Visit',
+      summary: 'Cancels a scheduled visit',
+      access: 'protected',
+      auth: staffWrite,
+      params: visitParams,
+      responses: { 200: VisitResponseSchema, ...failures }
+    }
+  },
+  sendVisitReminder: {
+    method: 'post',
+    path: '/:id/remind',
+    operationId: 'visits.sendVisitReminder',
+    details: {
+      name: 'Send Visit Reminder',
+      summary:
+        'Emails and texts the patient a reminder of a scheduled visit: the date, time and clinic name only, never the reason',
+      access: 'protected',
+      auth: staffWrite,
+      params: visitParams,
+      responses: { 200: VisitReminderResponseSchema, ...failures }
+    }
+  },
+  completeVisit: {
+    method: 'post',
+    path: '/:id/complete',
+    operationId: 'visits.completeVisit',
+    details: {
+      name: 'Complete Visit',
+      summary:
+        'Marks a visit completed with the clinician’s note and stores the medical codes suggested for it',
+      access: 'protected',
+      auth: staffWrite,
+      params: visitParams,
+      body: CompleteVisitRequestSchema,
+      responses: { 200: VisitResponseSchema, ...failures }
+    }
+  },
+  estimateVisit: {
+    method: 'post',
+    path: '/:id/estimate',
+    operationId: 'visits.estimateVisit',
+    details: {
+      name: 'Estimate Visit',
+      summary:
+        'Prices a visit from the fee schedule and stores the estimate on it',
+      access: 'protected',
+      auth: staffWrite,
+      params: visitParams,
+      body: EstimateVisitRequestSchema,
+      responses: { 200: VisitEstimateResponseSchema, ...failures }
+    }
+  },
+  summarizeVisit: {
+    method: 'post',
+    path: '/:id/summary',
+    operationId: 'visits.summarizeVisit',
+    details: {
+      name: 'Summarize Visit',
+      summary:
+        'Writes a two-sentence plain-language summary of a visit and stores it',
+      access: 'protected',
+      auth: staffWrite,
+      params: visitParams,
+      responses: { 200: VisitResponseSchema, ...failures }
     }
   }
 } as const;

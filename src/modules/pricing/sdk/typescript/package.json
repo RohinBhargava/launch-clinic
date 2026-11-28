@@ -9,7 +9,8 @@
     },
     "./sdk": {
       "types": "./sdk.ts"
-    }
+    },
+    "./openapi.json": "./openapi.json"
   },
   "scripts": {
     "build": "tsc --noEmit"

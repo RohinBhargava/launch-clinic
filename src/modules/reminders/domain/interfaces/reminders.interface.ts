@@ -4,20 +4,16 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { Schema } from '@forklaunch/validator';
-import { SchemaValidator } from '@launch-clinic/core';
 import {
-  RemindersRequestSchema,
-  RemindersResponseSchema
-} from '../schemas/reminders.schema';
-
-// When not using mappers, work directly with schema-validated types
-type RemindersRequest = Schema<typeof RemindersRequestSchema, SchemaValidator>;
-type RemindersResponse = Schema<typeof RemindersResponseSchema, SchemaValidator>;
+  EnqueueReminderRequestDto,
+  EnqueueReminderResponseDto,
+  ReminderJobDto
+} from '../types/reminders.types';
 
 // Interface that defines the methods that the RemindersService must implement
 export interface RemindersService {
-  remindersPost: (
-    data: RemindersRequest
-  ) => Promise<RemindersResponse>;
+  enqueueReminder: (
+    data: EnqueueReminderRequestDto
+  ) => Promise<EnqueueReminderResponseDto>;
+  listReminderJobs: () => Promise<ReminderJobDto[]>;
 }

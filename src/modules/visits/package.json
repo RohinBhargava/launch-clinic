@@ -33,6 +33,8 @@
     "@launch-clinic/core": "workspace:*",
     "@launch-clinic/monitoring": "workspace:*",
     "@launch-clinic/iam": "workspace:*",
+    "@launch-clinic/cac": "workspace:*",
+    "@launch-clinic/pricing": "workspace:*",
     "@forklaunch/common": "~1.2.32",
     "@forklaunch/core": "~4.1.0",
     "@forklaunch/express": "~2.2.0",
@@ -73,6 +75,12 @@
     ]
   },
   "dependenciesMeta": {
+    "@launch-clinic/cac": {
+      "injected": false
+    },
+    "@launch-clinic/pricing": {
+      "injected": false
+    },
     "@launch-clinic/core": {
       "injected": false
     },

@@ -4,27 +4,14 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-#[forklaunch_core::contract::schema]
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Record {
-    pub id: String,
-    pub name: String,
-}
-
-#[forklaunch_core::contract::schema]
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RecordSummary {
-    pub service: String,
-    #[field(max = 9007199254740991)]
-    pub total: usize,
-}
-
 #[forklaunch_core::contract::schema(rename_all = "camelCase")]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HealthResponse {
     pub service: String,
     pub status: String,
     #[field(max = 9007199254740991)]
-    pub record_count: usize,
+    pub fee_count: usize,
     pub routes: Vec<String>,
 }
+
+pub mod estimates;

@@ -6,7 +6,9 @@
 
 import type { WorkerEventEntity } from '@forklaunch/interfaces-worker/types';
 
+// One reminder to send. Ids only: no name, address, number or health detail
+// ever sits in the queue.
 export interface RemindersEventRecord extends WorkerEventEntity {
-  message: string;
+  visitId: string;
+  organizationId: string;
 }
-

@@ -3,10 +3,198 @@
  * File: seed.data.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
+import { getEnvVar } from '@forklaunch/common';
+import { VisitStatus } from '../domain/enum/visitStatus.enum';
+import { VisitType } from '../domain/enum/visitType.enum';
 
-import { VisitsRecord } from './entities/visitsRecord.entity';
-import { InferEntity, RequiredEntityData } from '@mikro-orm/core';
 //! Begin seed data
-export const visitsRecordData = {
-  message: 'Hello, world!'
-} satisfies RequiredEntityData<InferEntity<typeof VisitsRecord>>;
+// Everything here is made up: invented people, example.com addresses and
+// 555-01xx phone numbers, which are reserved for fiction.
+
+const HOUR = 60 * 60 * 1000;
+const fromNow = (hours: number) => new Date(Date.now() + hours * HOUR);
+
+type SeedPatient = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  dateOfBirth: Date;
+  notes: string | null;
+};
+
+type SeedVisit = {
+  id: string;
+  patientId: string;
+  scheduledAt: Date;
+  visitType: VisitType;
+  durationMinutes: number;
+  status: VisitStatus;
+  reason: string;
+  clinicianNote?: string;
+  codes?: { code: string; description: string }[];
+  summary?: string;
+  estimateCents?: number;
+  reminderSentAt?: Date;
+};
+
+export type SeedClinic = {
+  // The IAM organization this clinic is. Set SEED_MAPLE_ORG_ID /
+  // SEED_HARBOR_ORG_ID to seed the sample data into organizations you created.
+  organizationId: string;
+  name: string;
+  timezone: string;
+  patients: SeedPatient[];
+  visits: SeedVisit[];
+};
+
+export const seedClinics: SeedClinic[] = [
+  {
+    organizationId:
+      getEnvVar('SEED_MAPLE_ORG_ID') || '11111111-1111-4111-8111-111111111111',
+    name: 'Maple Street Clinic',
+    timezone: 'America/Chicago',
+    patients: [
+      {
+        id: '1a000000-0000-4000-8000-000000000001',
+        name: 'Juniper Fakewell',
+        email: 'juniper.fakewell@example.com',
+        phone: '+13125550101',
+        dateOfBirth: new Date('1984-03-12T00:00:00Z'),
+        notes: 'Prefers morning appointments. Allergic to penicillin.'
+      },
+      {
+        id: '1a000000-0000-4000-8000-000000000002',
+        name: 'Orson Samplewright',
+        email: 'orson.samplewright@example.com',
+        phone: '+13125550102',
+        dateOfBirth: new Date('1971-11-02T00:00:00Z'),
+        notes: null
+      },
+      {
+        id: '1a000000-0000-4000-8000-000000000003',
+        name: 'Marigold Testerson',
+        email: 'marigold.testerson@example.com',
+        phone: '+13125550103',
+        dateOfBirth: new Date('1996-07-25T00:00:00Z'),
+        notes: 'Needs an interpreter (Spanish).'
+      }
+    ],
+    visits: [
+      {
+        id: '5a000000-0000-4000-8000-000000000001',
+        patientId: '1a000000-0000-4000-8000-000000000001',
+        scheduledAt: fromNow(-72),
+        visitType: VisitType.FOLLOW_UP,
+        durationMinutes: 30,
+        status: VisitStatus.COMPLETED,
+        reason: 'Follow-up on blood pressure medication',
+        clinicianNote:
+          'Follow-up visit. Blood pressure 128/82, improved. Continue current dose; ordered a lab panel.',
+        codes: [
+          { code: 'PROC-001', description: 'Office Visit' },
+          { code: 'PROC-003', description: 'Diagnostic Lab Panel' }
+        ],
+        summary:
+          'Your blood pressure has improved on your current medicine, so nothing changes for now. We ordered routine blood tests to keep an eye on things.',
+        estimateCents: 9500,
+        reminderSentAt: fromNow(-96)
+      },
+      {
+        id: '5a000000-0000-4000-8000-000000000002',
+        patientId: '1a000000-0000-4000-8000-000000000002',
+        scheduledAt: fromNow(20),
+        visitType: VisitType.NEW_PATIENT,
+        durationMinutes: 45,
+        status: VisitStatus.SCHEDULED,
+        reason: 'New patient intake; recurring knee pain'
+      },
+      {
+        id: '5a000000-0000-4000-8000-000000000003',
+        patientId: '1a000000-0000-4000-8000-000000000003',
+        scheduledAt: fromNow(24 * 6),
+        visitType: VisitType.TELEHEALTH,
+        durationMinutes: 20,
+        status: VisitStatus.SCHEDULED,
+        reason: 'Review of migraine diary'
+      },
+      {
+        id: '5a000000-0000-4000-8000-000000000004',
+        patientId: '1a000000-0000-4000-8000-000000000001',
+        scheduledAt: fromNow(24 * 3),
+        visitType: VisitType.PROCEDURE,
+        durationMinutes: 60,
+        status: VisitStatus.CANCELLED,
+        reason: 'Mole removal'
+      }
+    ]
+  },
+  {
+    organizationId:
+      getEnvVar('SEED_HARBOR_ORG_ID') || '22222222-2222-4222-8222-222222222222',
+    name: 'Harbor Family Practice',
+    timezone: 'America/Los_Angeles',
+    patients: [
+      {
+        id: '2b000000-0000-4000-8000-000000000001',
+        name: 'Caspian Mockridge',
+        email: 'caspian.mockridge@example.com',
+        phone: '+12065550111',
+        dateOfBirth: new Date('1962-01-30T00:00:00Z'),
+        notes: 'Type 2 diabetes; brings glucose log to each visit.'
+      },
+      {
+        id: '2b000000-0000-4000-8000-000000000002',
+        name: 'Wren Placeholder',
+        email: 'wren.placeholder@example.com',
+        phone: '+12065550112',
+        dateOfBirth: new Date('2001-09-14T00:00:00Z'),
+        notes: null
+      },
+      {
+        id: '2b000000-0000-4000-8000-000000000003',
+        name: 'Thaddeus Demoson',
+        email: 'thaddeus.demoson@example.com',
+        phone: '+12065550113',
+        dateOfBirth: new Date('1978-05-08T00:00:00Z'),
+        notes: 'Prefers text reminders.'
+      }
+    ],
+    visits: [
+      {
+        id: '5b000000-0000-4000-8000-000000000001',
+        patientId: '2b000000-0000-4000-8000-000000000001',
+        scheduledAt: fromNow(6),
+        visitType: VisitType.FOLLOW_UP,
+        durationMinutes: 30,
+        status: VisitStatus.SCHEDULED,
+        reason: 'Quarterly diabetes check'
+      },
+      {
+        id: '5b000000-0000-4000-8000-000000000002',
+        patientId: '2b000000-0000-4000-8000-000000000002',
+        scheduledAt: fromNow(-24 * 10),
+        visitType: VisitType.NEW_PATIENT,
+        durationMinutes: 45,
+        status: VisitStatus.COMPLETED,
+        reason: 'Annual physical for a new job',
+        clinicianNote:
+          'Annual physical exam. All findings normal. Cleared for work.',
+        codes: [
+          { code: 'PROC-001', description: 'Office Visit' },
+          { code: 'PROC-002', description: 'Annual Physical Exam' }
+        ],
+        estimateCents: 18000
+      },
+      {
+        id: '5b000000-0000-4000-8000-000000000003',
+        patientId: '2b000000-0000-4000-8000-000000000003',
+        scheduledAt: fromNow(24 * 4),
+        visitType: VisitType.TELEHEALTH,
+        durationMinutes: 15,
+        status: VisitStatus.SCHEDULED,
+        reason: 'Discuss sleep study results'
+      }
+    ]
+  }
+];

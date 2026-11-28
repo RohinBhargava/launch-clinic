@@ -3,5 +3,4 @@
  * File: index.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
-
-export { VisitsRecordSeeder } from "./visitsRecord.seeder";
+export { ClinicsSeeder } from './clinics.seeder';

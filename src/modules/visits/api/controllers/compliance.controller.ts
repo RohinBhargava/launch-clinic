@@ -4,7 +4,11 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { handlers, bindRuntimeAuth, schemaValidator } from '@launch-clinic/core';
+import {
+  handlers,
+  bindRuntimeAuth,
+  schemaValidator
+} from '@launch-clinic/core';
 import { complianceContract } from '../contracts/compliance.contract';
 import { ci, tokens } from '../../bootstrapper';
 
@@ -14,7 +18,9 @@ const JWKS_PUBLIC_KEY_URL = ci.resolve(tokens.JWKS_PUBLIC_KEY_URL);
 export const eraseUserData = handlers.delete(
   schemaValidator,
   complianceContract.delete.path,
-  bindRuntimeAuth(complianceContract.delete.details, { jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL }),
+  bindRuntimeAuth(complianceContract.delete.details, {
+    jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL
+  }),
   async (req, res) => {
     const { userId } = req.params;
     const result = await complianceDataService.erase(userId);
@@ -31,7 +37,9 @@ export const eraseUserData = handlers.delete(
 export const exportUserData = handlers.get(
   schemaValidator,
   complianceContract.get.path,
-  bindRuntimeAuth(complianceContract.get.details, { jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL }),
+  bindRuntimeAuth(complianceContract.get.details, {
+    jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL
+  }),
   async (req, res) => {
     const { userId } = req.params;
     const result = await complianceDataService.export(userId);

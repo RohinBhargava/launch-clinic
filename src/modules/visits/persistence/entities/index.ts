@@ -3,5 +3,6 @@
  * File: index.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
-
-export * from "./visitsRecord.entity";
+export * from './clinic.entity';
+export * from './patient.entity';
+export * from './visit.entity';

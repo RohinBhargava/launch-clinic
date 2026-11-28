@@ -6,51 +6,74 @@
 
 import { OpenTelemetryCollector } from '@forklaunch/core/http';
 import { WorkerProducer } from '@forklaunch/interfaces-worker/interfaces';
-import type { RemindersEventRecord } from '../types/remindersEventRecord.types';
+import { EntityManager } from '@mikro-orm/core';
 import { v4 } from 'uuid';
-import { Schema } from '@forklaunch/validator';
-import { SchemaValidator } from '@launch-clinic/core';
 import { Metrics } from '@launch-clinic/monitoring';
+import { RemindersEventRecord as RemindersEventRecordEntity } from '../../persistence/entities';
 import { RemindersService } from '../interfaces/reminders.interface';
 import {
-  RemindersRequestSchema,
-  RemindersResponseSchema
-} from '../schemas/reminders.schema';
-
-// When not using mappers, work directly with schema-validated types
-type RemindersRequest = Schema<typeof RemindersRequestSchema, SchemaValidator>;
-type RemindersResponse = Schema<typeof RemindersResponseSchema, SchemaValidator>;
+  EnqueueReminderRequestDto,
+  EnqueueReminderResponseDto,
+  ReminderJobDto
+} from '../types/reminders.types';
+import type { RemindersEventRecord } from '../types/remindersEventRecord.types';
 
 // BaseRemindersService class that implements the RemindersService interface
-export class BaseRemindersService implements RemindersService { 
+export class BaseRemindersService implements RemindersService {
   private workerProducer: WorkerProducer<RemindersEventRecord>;
   private readonly openTelemetryCollector: OpenTelemetryCollector<Metrics>;
+  private readonly entityManager: EntityManager;
 
   constructor(
     workerProducer: WorkerProducer<RemindersEventRecord>,
-    openTelemetryCollector: OpenTelemetryCollector<Metrics>
-  ) { 
+    openTelemetryCollector: OpenTelemetryCollector<Metrics>,
+    entityManager: EntityManager
+  ) {
     this.workerProducer = workerProducer;
     this.openTelemetryCollector = openTelemetryCollector;
+    this.entityManager = entityManager;
   }
 
-  // remindersPost method that implements the RemindersService interface
-  remindersPost = async (
-    data: RemindersRequest
-  ): Promise<RemindersResponse> => {
-    // Map from request data to entity (inline DTO → Entity conversion)
-    const entity: RemindersEventRecord = {
+  enqueueReminder = async (
+    data: EnqueueReminderRequestDto
+  ): Promise<EnqueueReminderResponseDto> => {
+    // The sweep that calls this runs every few minutes; a visit whose
+    // reminder is still waiting is not queued twice.
+    const waiting = await this.entityManager.count(RemindersEventRecordEntity, {
+      visitId: data.visitId,
+      processed: false
+    });
+    if (waiting > 0) return { visitId: data.visitId, queued: false };
+
+    const event: RemindersEventRecord = {
       id: v4(),
-      ...data,
+      visitId: data.visitId,
+      organizationId: data.organizationId,
       processed: false,
       retryCount: 0,
       createdAt: new Date(),
       updatedAt: new Date()
     };
-    await this.workerProducer.enqueueJob(entity);
+    await this.workerProducer.enqueueJob(event);
+    this.openTelemetryCollector.info('Reminder queued', {
+      visitId: data.visitId
+    });
+    return { visitId: data.visitId, queued: true };
+  };
 
-    // Map from entity to response (inline Entity → DTO conversion)
-    const { id: _id, createdAt: _createdAt, updatedAt: _updatedAt, ...response } = entity;
-    return response as RemindersResponse;
+  listReminderJobs = async (): Promise<ReminderJobDto[]> => {
+    const jobs = await this.entityManager.find(
+      RemindersEventRecordEntity,
+      {},
+      { orderBy: { createdAt: 'DESC' }, limit: 50 }
+    );
+    return jobs.map((job) => ({
+      id: job.id,
+      visitId: job.visitId,
+      organizationId: job.organizationId,
+      processed: job.processed,
+      retryCount: job.retryCount,
+      createdAt: job.createdAt.toISOString()
+    }));
   };
 }

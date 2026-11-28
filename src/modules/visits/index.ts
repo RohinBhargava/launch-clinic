@@ -4,4 +4,4 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-export type { VisitsSdkClient } from "./sdk";
+export type { VisitsSdkClient } from './sdk';

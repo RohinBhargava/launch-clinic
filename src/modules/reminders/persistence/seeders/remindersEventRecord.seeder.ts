@@ -4,14 +4,13 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { EntityManager } from "@mikro-orm/core";
-import { Seeder } from "@mikro-orm/seeder";
-import { remindersEventRecordData } from "../seed.data";
-import { RemindersEventRecord } from "../entities/remindersEventRecord.entity";
+import { EntityManager } from '@mikro-orm/core';
+import { Seeder } from '@mikro-orm/seeder';
+import { remindersEventRecordData } from '../seed.data';
+import { RemindersEventRecord } from '../entities/remindersEventRecord.entity';
 
 export class RemindersEventRecordSeeder extends Seeder {
   async run(em: EntityManager): Promise<void> {
-    em.setFilterParams('tenant', { tenantId: 'seed' });
     const record = em.create(RemindersEventRecord, remindersEventRecordData);
     await em.persist(record).flush();
   }

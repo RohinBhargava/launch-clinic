@@ -3,34 +3,89 @@
  * File: sdk.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
-
-import { SchemaValidator } from "@launch-clinic/core";
+import { SchemaValidator } from '@launch-clinic/core';
 import { MapToSdk } from '@forklaunch/core/http';
-import { visitsGet, visitsPost, eraseUserData, exportUserData } from "./api/controllers";
-
+import {
+  eraseUserData,
+  exportUserData,
+  listPatients,
+  getPatient,
+  createPatient,
+  listVisits,
+  getVisit,
+  createVisit,
+  cancelVisit,
+  sendVisitReminder,
+  completeVisit,
+  estimateVisit,
+  summarizeVisit,
+  getClinic,
+  setClinic,
+  sweepReminders,
+  getReminderContact,
+  markReminderSent
+} from './api/controllers';
 //! defines the sdk type for deep linking with types
 export type VisitsSdk = {
+  patients: {
+    listPatients: typeof listPatients;
+    getPatient: typeof getPatient;
+    createPatient: typeof createPatient;
+  };
   visits: {
-    visitsGet: typeof visitsGet;
-    visitsPost: typeof visitsPost;
+    listVisits: typeof listVisits;
+    getVisit: typeof getVisit;
+    createVisit: typeof createVisit;
+    cancelVisit: typeof cancelVisit;
+    sendVisitReminder: typeof sendVisitReminder;
+    completeVisit: typeof completeVisit;
+    estimateVisit: typeof estimateVisit;
+    summarizeVisit: typeof summarizeVisit;
+  };
+  clinicProfile: {
+    getClinic: typeof getClinic;
+    setClinic: typeof setClinic;
+  };
+  internal: {
+    sweepReminders: typeof sweepReminders;
+    getReminderContact: typeof getReminderContact;
+    markReminderSent: typeof markReminderSent;
   };
   compliance: {
     eraseUserData: typeof eraseUserData;
     exportUserData: typeof exportUserData;
   };
 };
-
 //! creates an instance of the sdkClient
 export const visitsSdkClient = {
+  patients: {
+    listPatients,
+    getPatient,
+    createPatient
+  },
   visits: {
-    visitsGet: visitsGet,
-    visitsPost: visitsPost
+    listVisits,
+    getVisit,
+    createVisit,
+    cancelVisit,
+    sendVisitReminder,
+    completeVisit,
+    estimateVisit,
+    summarizeVisit
+  },
+  clinicProfile: {
+    getClinic,
+    setClinic
+  },
+  internal: {
+    sweepReminders,
+    getReminderContact,
+    markReminderSent
   },
   compliance: {
     eraseUserData,
     exportUserData
   }
 } satisfies VisitsSdk;
-
 //! exports the universally friendly sdk typings
 export type VisitsSdkClient = MapToSdk<SchemaValidator, VisitsSdk>;

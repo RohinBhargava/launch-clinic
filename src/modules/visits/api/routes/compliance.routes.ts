@@ -6,7 +6,10 @@
 
 import { complianceContract } from '../contracts/compliance.contract';
 import { forklaunchRouter, schemaValidator } from '@launch-clinic/core';
-import { eraseUserData, exportUserData } from '../controllers/compliance.controller';
+import {
+  eraseUserData,
+  exportUserData
+} from '../controllers/compliance.controller';
 import { ci, tokens } from '../../bootstrapper';
 
 const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
@@ -17,5 +20,11 @@ export const complianceRouter = forklaunchRouter(
   openTelemetryCollector
 );
 
-export const eraseUserDataRoute = complianceRouter.delete(complianceContract.delete.path, eraseUserData);
-export const exportUserDataRoute = complianceRouter.get(complianceContract.get.path, exportUserData);
+export const eraseUserDataRoute = complianceRouter.delete(
+  complianceContract.delete.path,
+  eraseUserData
+);
+export const exportUserDataRoute = complianceRouter.get(
+  complianceContract.get.path,
+  exportUserData
+);

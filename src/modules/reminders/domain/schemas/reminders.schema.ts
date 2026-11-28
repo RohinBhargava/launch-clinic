@@ -4,16 +4,28 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { string, boolean, number } from '@forklaunch/validator/zod';
+import { array, boolean, number, string } from '@forklaunch/validator/zod';
 
-// idiomatic validator schema defines the request schema. This should extend the request type
-export const RemindersRequestSchema = { 
-    message: string
+// A reminder job names a visit and its clinic. It carries no patient data:
+// the worker asks the visits service for what the message needs when it runs.
+export const EnqueueReminderRequestSchema = {
+  visitId: string,
+  organizationId: string
 };
 
-// idiomatic validator schema defines the response schema. This should extend the response type
-export const RemindersResponseSchema = {
-    message: string,
-    processed: boolean,
-    retryCount: number
+export const EnqueueReminderResponseSchema = {
+  visitId: string,
+  // false when a reminder for this visit was already waiting
+  queued: boolean
 };
+
+export const ReminderJobSchema = {
+  id: string,
+  visitId: string,
+  organizationId: string,
+  processed: boolean,
+  retryCount: number,
+  createdAt: string
+};
+
+export const ReminderJobListResponseSchema = array(ReminderJobSchema);

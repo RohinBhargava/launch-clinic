@@ -2,17 +2,8 @@
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
     "outDir": "dist",
-    "types": [
-      "node",
-      "vitest/globals",
-      "express",
-      "qs"
-    ]
+    "resolveJsonModule": true,
+    "types": ["node", "vitest/globals", "express", "qs"]
   },
-  "exclude": [
-    "node_modules",
-    "dist",
-    "eslint.config.mjs",
-    "production"
-  ]
+  "exclude": ["node_modules", "dist", "eslint.config.mjs", "production"]
 }

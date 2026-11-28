@@ -1,4 +1,4 @@
-import type { EmailEventData, PlatformEvent } from '@forklaunch/core/http';
+import type { PlatformEvent } from '@forklaunch/core/http';
 
 /**
  * Email delivery events from the ForkLaunch platform (Amazon SES), verified
@@ -20,15 +20,13 @@ export async function handle(event: PlatformEvent): Promise<void> {
   seen.add(event.id);
   if (seen.size > 10_000) seen.delete(seen.values().next().value as string);
 
-  const data = event.data as unknown as EmailEventData;
   switch (event.type) {
     case 'email.delivered':
       break;
     case 'email.bounced':
     case 'email.complained':
-      // TODO: mark data.recipients undeliverable (for example on the user
+      // TODO: mark event.data.recipients (an EmailEventData) undeliverable (for example on the user
       // record) so the app stops sending to them and can ask for a new address.
-      void data.recipients;
       break;
     default:
       break;

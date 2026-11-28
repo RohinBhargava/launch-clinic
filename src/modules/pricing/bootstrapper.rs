@@ -11,7 +11,8 @@ use std::env;
 use tokio::net::TcpListener;
 
 pub async fn run() -> ApplicationResult {
-    // Migrations need only MIGRATION_DATABASE_URL, not runtime settings such as RUST_LOG.
+    // Migrations need only MIGRATION_DATABASE_URL and TENANT_ID (the fee schedule is
+    // loaded for that tenant), not runtime settings such as RUST_LOG.
     if env::args().skip(1).eq(["--migrate"]) {
         return Ok(crate::persistence::database::migrate().await?);
     }

@@ -7,8 +7,11 @@
 import { RemindersEventRecord } from './entities/remindersEventRecord.entity';
 import { InferEntity, RequiredEntityData } from '@mikro-orm/core';
 //! Begin seed data
+// An already-sent reminder for a sample visit of Maple Street Clinic (the ids
+// match the visits service's seed data). Processed, so the worker leaves it be.
 export const remindersEventRecordData = {
-  message: 'Hello, world!',
-  processed: false,
+  visitId: '5a000000-0000-4000-8000-000000000001',
+  organizationId: '11111111-1111-4111-8111-111111111111',
+  processed: true,
   retryCount: 0
 } satisfies RequiredEntityData<InferEntity<typeof RemindersEventRecord>>;

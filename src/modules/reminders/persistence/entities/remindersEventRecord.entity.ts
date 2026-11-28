@@ -13,13 +13,15 @@ export const RemindersEventRecord = defineComplianceEntity({
   name: 'RemindersEventRecord',
   properties: {
     ...sqlBaseProperties,
-    message: fp.string().compliance('none'),
+    visitId: fp.string().index().compliance('none'),
+    organizationId: fp.string().index().compliance('none'),
     processed: fp.boolean().compliance('none'),
-    retryCount: fp.integer().compliance('none'),
-  },
+    retryCount: fp.integer().compliance('none')
+  }
 });
 
 export type RemindersEventRecord = InferEntity<typeof RemindersEventRecord>;
 
 // Compile-time check: entity type must extend the event record interface
-type _AssertEntityExtendsInterface = RemindersEventRecord extends RemindersEventRecordInterface ? true : never;
+type _AssertEntityExtendsInterface =
+  RemindersEventRecord extends RemindersEventRecordInterface ? true : never;

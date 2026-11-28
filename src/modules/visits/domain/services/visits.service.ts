@@ -4,47 +4,342 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { OpenTelemetryCollector } from '@forklaunch/core/http';
-import { EntityManager } from '@mikro-orm/core';
+import {
+  type EmailClient,
+  type ModelGatewayClient,
+  OpenTelemetryCollector,
+  SmsClient
+} from '@forklaunch/core/http';
+import { EntityManager, FilterQuery } from '@mikro-orm/core';
 
-import { Schema } from '@forklaunch/validator';
-import { SchemaValidator } from '@launch-clinic/core';
 import { Metrics } from '@launch-clinic/monitoring';
+import { VisitStatus } from '../enum/visitStatus.enum';
 import { VisitsService } from '../interfaces/visits.interface';
 import {
-  VisitsRequestSchema,
-  VisitsResponseSchema
-} from '../schemas/visits.schema';
-import { VisitsRecord } from '../../persistence/entities';
+  CompleteVisitRequestDto,
+  CreateVisitRequestDto,
+  EstimateVisitRequestDto,
+  ListVisitsQueryDto,
+  VisitEstimateResponseDto,
+  VisitReminderResponseDto,
+  VisitResponseDto,
+  VisitSummaryDto
+} from '../types/visits.types';
+import { loadClinic } from '../utils/clinic.util';
+import { ClinicError, parseDateTime } from '../utils/clinicError.util';
+import type { CodingClient } from '../utils/codingClient.util';
+import type { PricingClient } from '../utils/pricingClient.util';
+import {
+  firstNameOf,
+  reminderEmail,
+  reminderText
+} from '../utils/reminderMessage.util';
+import { Patient, Visit } from '../../persistence/entities';
 
-// When not using mappers, work directly with schema-validated types
-type VisitsRequest = Schema<typeof VisitsRequestSchema, SchemaValidator>;
-type VisitsResponse = Schema<typeof VisitsResponseSchema, SchemaValidator>;
+// The clients this service reaches other systems through. Email and models
+// are built only when a route needs them, so the service still runs where the
+// managed gateway is not configured.
+export type VisitsServiceClients = {
+  email: () => EmailClient;
+  sms: SmsClient;
+  models: () => ModelGatewayClient;
+  coding: CodingClient;
+  pricing: PricingClient;
+  summaryModel: string;
+};
 
-// BaseVisitsService class that implements the VisitsService interface
-export class BaseVisitsService implements VisitsService { 
+type ChannelResult = { sent: boolean; messageId?: string; error?: string };
+
+function toSummaryDto(visit: Visit): VisitSummaryDto {
+  return {
+    id: visit.id,
+    patientId: visit.patient.id,
+    patientName: visit.patient.name.deanon,
+    scheduledAt: visit.scheduledAt.toISOString(),
+    visitType: visit.visitType,
+    durationMinutes: visit.durationMinutes,
+    status: visit.status,
+    estimateCents: visit.estimateCents ?? undefined,
+    reminderSentAt: visit.reminderSentAt?.toISOString()
+  };
+}
+
+// The full visit: every protected field is read with `.deanon`, on purpose.
+function toVisitDto(visit: Visit): VisitResponseDto {
+  return {
+    ...toSummaryDto(visit),
+    reason: visit.reason.deanon,
+    clinicianNote: visit.clinicianNote?.deanon ?? undefined,
+    codes: visit.codes?.deanon ?? [],
+    summary: visit.summary?.deanon ?? undefined
+  };
+}
+
+// BaseVisitsService class that implements the VisitsService interface.
+// Its entity manager is bound to the signed-in user's clinic, so every query
+// here only ever sees that clinic's visits and patients.
+export class BaseVisitsService implements VisitsService {
   private entityManager: EntityManager;
   private readonly openTelemetryCollector: OpenTelemetryCollector<Metrics>;
+  private readonly clients: VisitsServiceClients;
 
   constructor(
     entityManager: EntityManager,
-    openTelemetryCollector: OpenTelemetryCollector<Metrics>
-  ) { 
+    openTelemetryCollector: OpenTelemetryCollector<Metrics>,
+    clients: VisitsServiceClients
+  ) {
     this.entityManager = entityManager;
     this.openTelemetryCollector = openTelemetryCollector;
+    this.clients = clients;
   }
 
-  // visitsPost method that implements the VisitsService interface
-  visitsPost = async (
-    data: VisitsRequest
-  ): Promise<VisitsResponse> => {
-    // Map from request data to entity (inline DTO → Entity conversion)
-    const entity = this.entityManager.create(VisitsRecord, {
-      ...data
-    });
-    await this.entityManager.persist(entity).flush();
+  private async requireVisit(id: string): Promise<Visit> {
+    const visit = await this.entityManager.findOne(
+      Visit,
+      { id },
+      { populate: ['patient'] }
+    );
+    if (!visit) throw new ClinicError(404, 'Visit not found');
+    return visit;
+  }
 
-    // Map from entity to response (inline Entity → DTO conversion)
-    return entity;
+  listVisits = async (query: ListVisitsQueryDto): Promise<VisitSummaryDto[]> => {
+    const where: FilterQuery<Visit> = {};
+    if (query.status) where.status = query.status;
+    if (query.patientId) where.patient = query.patientId;
+    if (query.from || query.to)
+      where.scheduledAt = {
+        ...(query.from ? { $gte: parseDateTime(query.from, 'from') } : {}),
+        ...(query.to ? { $lte: parseDateTime(query.to, 'to') } : {})
+      };
+    const visits = await this.entityManager.find(Visit, where, {
+      populate: ['patient'],
+      orderBy: { scheduledAt: 'ASC' }
+    });
+    return visits.map(toSummaryDto);
+  };
+
+  getVisit = async (id: string): Promise<VisitResponseDto> =>
+    toVisitDto(await this.requireVisit(id));
+
+  createVisit = async (
+    organizationId: string,
+    data: CreateVisitRequestDto
+  ): Promise<VisitResponseDto> => {
+    const scheduledAt = parseDateTime(data.scheduledAt, 'scheduledAt');
+    if (
+      !Number.isInteger(data.durationMinutes) ||
+      data.durationMinutes < 5 ||
+      data.durationMinutes > 480
+    )
+      throw new ClinicError(
+        400,
+        'durationMinutes must be a whole number from 5 to 480.'
+      );
+    // Another clinic's patient is not found here: the lookup is scoped to the
+    // signed-in user's clinic like every other query.
+    const patient = await this.entityManager.findOne(Patient, {
+      id: data.patientId
+    });
+    if (!patient) throw new ClinicError(404, 'Patient not found');
+
+    const visit = this.entityManager.create(Visit, {
+      organizationId,
+      patient,
+      scheduledAt,
+      visitType: data.visitType,
+      durationMinutes: data.durationMinutes,
+      status: VisitStatus.SCHEDULED,
+      reason: data.reason
+    });
+    await this.entityManager.persist(visit).flush();
+    this.openTelemetryCollector.info('Visit scheduled', { id: visit.id });
+    return toVisitDto(visit);
+  };
+
+  cancelVisit = async (id: string): Promise<VisitResponseDto> => {
+    const visit = await this.requireVisit(id);
+    if (visit.status !== VisitStatus.SCHEDULED)
+      throw new ClinicError(409, `A ${visit.status} visit cannot be cancelled.`);
+    this.entityManager.assign(visit, { status: VisitStatus.CANCELLED });
+    await this.entityManager.flush();
+    this.openTelemetryCollector.info('Visit cancelled', { id: visit.id });
+    return toVisitDto(visit);
+  };
+
+  sendVisitReminder = async (id: string): Promise<VisitReminderResponseDto> => {
+    const visit = await this.requireVisit(id);
+    if (visit.status !== VisitStatus.SCHEDULED)
+      throw new ClinicError(
+        409,
+        `A ${visit.status} visit does not get a reminder.`
+      );
+    const clinic = await loadClinic(this.entityManager);
+    // When and where. Nothing about why, and no name in the text message.
+    const when = {
+      clinicName: clinic.name,
+      scheduledAt: visit.scheduledAt,
+      timezone: clinic.timezone
+    };
+    const message = reminderEmail({
+      ...when,
+      firstName: firstNameOf(visit.patient.name.deanon)
+    });
+    const text = reminderText(when);
+
+    const attempt = async (
+      send: () => Promise<{ messageId: string }>
+    ): Promise<ChannelResult> => {
+      try {
+        return { sent: true, messageId: (await send()).messageId };
+      } catch (error) {
+        return {
+          sent: false,
+          error: error instanceof Error ? error.message : 'failed'
+        };
+      }
+    };
+    const email = await attempt(() =>
+      this.clients.email().send({
+        to: visit.patient.email.deanon,
+        subject: message.subject,
+        text: message.text,
+        tags: { kind: 'visit-reminder' }
+      })
+    );
+    const sms = await attempt(() =>
+      this.clients.sms.send({
+        to: visit.patient.phone.deanon,
+        body: text,
+        purpose: 'transactional'
+      })
+    );
+    if (!email.sent && !sms.sent)
+      throw new ClinicError(
+        502,
+        `The reminder could not be sent. Email: ${email.error}. Text: ${sms.error}.`
+      );
+
+    const reminderSentAt = new Date();
+    this.entityManager.assign(visit, { reminderSentAt });
+    await this.entityManager.flush();
+    this.openTelemetryCollector.info('Visit reminder sent', {
+      id: visit.id,
+      email: email.sent,
+      sms: sms.sent
+    });
+    return {
+      visitId: visit.id,
+      reminderSentAt: reminderSentAt.toISOString(),
+      email,
+      sms
+    };
+  };
+
+  completeVisit = async (
+    id: string,
+    data: CompleteVisitRequestDto
+  ): Promise<VisitResponseDto> => {
+    const visit = await this.requireVisit(id);
+    if (visit.status === VisitStatus.CANCELLED)
+      throw new ClinicError(409, 'A cancelled visit cannot be completed.');
+    const clinicianNote = data.clinicianNote.trim();
+    if (!clinicianNote)
+      throw new ClinicError(400, 'clinicianNote must not be empty.');
+
+    // The note is stored first, so it is kept even if coding is unavailable.
+    this.entityManager.assign(visit, {
+      clinicianNote,
+      status: VisitStatus.COMPLETED
+    });
+    await this.entityManager.flush();
+
+    let codes;
+    try {
+      codes = await this.clients.coding.suggestCodes(clinicianNote);
+    } catch (error) {
+      this.openTelemetryCollector.error('Code suggestion failed', {
+        id: visit.id,
+        error: error instanceof Error ? error.message : 'failed'
+      });
+      throw new ClinicError(
+        502,
+        'The visit was completed and the note saved, but the coding service did not answer. Complete it again to fetch the suggested codes.'
+      );
+    }
+    this.entityManager.assign(visit, { codes });
+    await this.entityManager.flush();
+    this.openTelemetryCollector.info('Visit completed', {
+      id: visit.id,
+      codes: codes.length
+    });
+    return toVisitDto(visit);
+  };
+
+  estimateVisit = async (
+    id: string,
+    data: EstimateVisitRequestDto,
+    authorization: string
+  ): Promise<VisitEstimateResponseDto> => {
+    const visit = await this.requireVisit(id);
+    let estimate;
+    try {
+      estimate = await this.clients.pricing.estimate(
+        {
+          visitType: visit.visitType,
+          durationMinutes: visit.durationMinutes,
+          insured: data.insured
+        },
+        authorization
+      );
+    } catch (error) {
+      this.openTelemetryCollector.error('Estimate failed', {
+        id: visit.id,
+        error: error instanceof Error ? error.message : 'failed'
+      });
+      throw new ClinicError(502, 'The pricing service did not give an estimate.');
+    }
+    this.entityManager.assign(visit, { estimateCents: estimate.totalCents });
+    await this.entityManager.flush();
+    return {
+      visitId: visit.id,
+      estimateCents: estimate.totalCents,
+      lines: estimate.lines
+    };
+  };
+
+  summarizeVisit = async (id: string): Promise<VisitResponseDto> => {
+    const visit = await this.requireVisit(id);
+    const note = visit.clinicianNote?.deanon;
+    let summary: string | null | undefined;
+    try {
+      // The managed model gateway: no provider key in this service, and for a
+      // health app only models covered by the platform's agreement.
+      const reply = await this.clients.models().chat.completions.create({
+        model: this.clients.summaryModel,
+        messages: [
+          {
+            role: 'system',
+            content:
+              'You write visit summaries for patients. Answer with exactly two sentences in plain language a patient can follow. No medical jargon, no advice beyond what the note says.'
+          },
+          {
+            role: 'user',
+            content: `Visit type: ${visit.visitType}\nReason for visit: ${visit.reason.deanon}\nClinician's note: ${note ?? 'none yet'}`
+          }
+        ]
+      });
+      summary = reply.choices[0]?.message.content?.trim();
+    } catch (error) {
+      this.openTelemetryCollector.error('Summary failed', {
+        id: visit.id,
+        error: error instanceof Error ? error.message : 'failed'
+      });
+    }
+    if (!summary)
+      throw new ClinicError(502, 'The summary could not be written.');
+    this.entityManager.assign(visit, { summary });
+    await this.entityManager.flush();
+    return toVisitDto(visit);
   };
 }

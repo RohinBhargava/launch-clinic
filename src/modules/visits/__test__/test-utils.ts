@@ -10,20 +10,78 @@ import {
   BlueprintTestHarness,
   clearTestDatabase,
   DatabaseType,
+  surfaceFromTestClaims,
   TEST_TOKENS,
   TestSetupResult
 } from '@forklaunch/testing';
-import { EntityManager } from '@mikro-orm/core';
+import { ChildProcess, spawn } from 'child_process';
 import dotenv from 'dotenv';
+import { createRequire } from 'module';
+import { createServer, Server } from 'net';
 import * as path from 'path';
 
 export { TEST_TOKENS, TestSetupResult };
 
 let harness: BlueprintTestHarness;
+let gatewayMock: ChildProcess | undefined;
+let appServer: { close?: (callback?: () => void) => void } | undefined;
 
 dotenv.config({ path: path.join(__dirname, '../.env.test') });
 
+// Two clinics (IAM organizations) and a member of each.
+export const CLINIC_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+export const CLINIC_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+export const SCHEDULE_SECRET = 'test-schedule-secret';
+const GATEWAY_KEY = 'local-dev-instance-key';
+
+const freePort = () =>
+  new Promise<number>((resolve, reject) => {
+    const server: Server = createServer();
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      const port = typeof address === 'object' && address ? address.port : 0;
+      server.close(() => resolve(port));
+    });
+  });
+
+// The gateway mock that ships with the framework stands in for the platform:
+// it checks request signatures, records every email and text, and answers
+// model calls. Nothing leaves the machine.
+async function startGatewayMock(): Promise<string> {
+  const port = await freePort();
+  const core = path.dirname(
+    createRequire(__filename).resolve('@forklaunch/core/http')
+  );
+  gatewayMock = spawn(
+    process.execPath,
+    [path.join(core, '../../bin/gateway-mock/server.mjs')],
+    {
+      env: {
+        ...process.env,
+        PORT: String(port),
+        MOCK_INSTANCE_HMAC_KEY: GATEWAY_KEY
+      },
+      stdio: 'ignore'
+    }
+  );
+  const url = `http://127.0.0.1:${port}`;
+  for (let attempt = 0; attempt < 100; attempt++) {
+    try {
+      if ((await fetch(`${url}/health`)).ok) return url;
+    } catch {
+      // not listening yet
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error('The gateway mock did not start');
+}
+
+export let gatewayUrl = '';
+export let appUrl = '';
+
 export const setupTestDatabase = async (): Promise<TestSetupResult> => {
+  gatewayUrl = await startGatewayMock();
   harness = new BlueprintTestHarness({
     getConfig: async () => {
       const { default: config } = await import('../mikro-orm.config');
@@ -37,17 +95,60 @@ export const setupTestDatabase = async (): Promise<TestSetupResult> => {
     },
     databaseType: getEnvVar('DATABASE_TYPE') as DatabaseType,
     useMigrations: true,
-    migrationsPath: path.join(__dirname, getEnvVar("MIGRATIONS_PATH")),
+    migrationsPath: path.join(__dirname, getEnvVar('MIGRATIONS_PATH')),
     needsRedis: true,
+    // A local issuer of signed session tokens, so routes check real tokens.
+    jwt: true,
     customEnvVars: {
-      IAM_URL: 'http://localhost:8000'
+      PROTOCOL: 'http',
+      IAM_URL: 'http://localhost:8000',
+      PLATFORM_GATEWAY_URL: gatewayUrl,
+      INSTANCE_ID: 'local-instance',
+      INSTANCE_HMAC_KEY: GATEWAY_KEY,
+      FORKLAUNCH_SCHEDULE_SECRET: SCHEDULE_SECRET
     }
   });
 
   return await harness.setup();
 };
 
+// Serves the service's routers over HTTP exactly as server.ts does, with the
+// same tenant filter, so tests go through sign-in, roles and the clinic walls.
+// Roles are read from the test token instead of asking IAM.
+export const startTestApp = async (): Promise<string> => {
+  const { forklaunchExpress, SchemaValidator } =
+    await import('@launch-clinic/core');
+  const { setupTenantFilter } = await import('@forklaunch/core/persistence');
+  const { ci, tokens } = await import('../bootstrapper');
+  const { visitsRouter } = await import('../api/routes/visits.routes');
+  const { patientsRouter } = await import('../api/routes/patients.routes');
+  const { internalRouter } = await import('../api/routes/internal.routes');
+  const { clinicProfileRouter } =
+    await import('../api/routes/clinicProfile.routes');
+
+  const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
+  setupTenantFilter(ci.resolve(tokens.Orm), { logger: openTelemetryCollector });
+
+  const app = forklaunchExpress(SchemaValidator(), openTelemetryCollector, {
+    cors: 'environment',
+    auth: surfaceFromTestClaims
+  });
+  app.use(visitsRouter);
+  app.use(patientsRouter);
+  app.use(internalRouter);
+  app.use(clinicProfileRouter);
+
+  const port = await freePort();
+  await new Promise<void>((resolve) => {
+    appServer = app.listen(port, '127.0.0.1', () => resolve()) as typeof appServer;
+  });
+  appUrl = `http://127.0.0.1:${port}`;
+  return appUrl;
+};
+
 export const cleanupTestDatabase = async (): Promise<void> => {
+  appServer?.close?.();
+  gatewayMock?.kill();
   if (harness) {
     await harness.cleanup();
   }
@@ -58,23 +159,69 @@ export const clearDatabase = async (options?: {
   redis?: TestSetupResult['redis'];
 }): Promise<void> => {
   await clearTestDatabase(options);
+  await fetch(`${gatewayUrl}/__mock/reset`, { method: 'POST' });
 };
 
-
-export const setupTestData = async (em: EntityManager) => {
-  const { VisitsRecord } = await import(
-    '../persistence/entities/visitsRecord.entity'
-  );
-
-  em.create(VisitsRecord, {
-    id: '123e4567-e89b-12d3-a456-426614174000',
-    message: 'Test message'
+// A session token for a member of a clinic, as IAM would issue it.
+export const signIn = async (
+  setup: TestSetupResult,
+  organizationId: string,
+  role: 'viewer' | 'editor' | 'admin' | 'owner' = 'owner'
+): Promise<string> => {
+  if (!setup.jwt) throw new Error('JWT issuer not started');
+  return setup.jwt.bearer({
+    sub: crypto.randomUUID(),
+    sessionId: crypto.randomUUID(),
+    activeOrganizationId: organizationId,
+    roles: [role]
   });
-
-  await em.flush();
 };
 
-
-export const mockVisitsData = {
-  message: 'New test message'
+// Calls the running test app and returns the status and the parsed body.
+export const call = async <T = any>( // eslint-disable-line @typescript-eslint/no-explicit-any
+  method: string,
+  route: string,
+  options: { authorization?: string; body?: unknown; headers?: Record<string, string> } = {}
+): Promise<{ status: number; body: T }> => {
+  const response = await fetch(`${appUrl}${route}`, {
+    method,
+    headers: {
+      ...(options.authorization ? { authorization: options.authorization } : {}),
+      ...(options.body !== undefined
+        ? { 'content-type': 'application/json' }
+        : {}),
+      ...options.headers
+    },
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined
+  });
+  const text = await response.text();
+  let body: unknown = text;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    // a plain-text answer
+  }
+  return { status: response.status, body: body as T };
 };
+
+export const sentEmails = async (): Promise<Record<string, unknown>[]> =>
+  (await fetch(`${gatewayUrl}/__mock/email/messages`)).json();
+
+export const sentTexts = async (): Promise<Record<string, unknown>[]> =>
+  (await fetch(`${gatewayUrl}/__mock/sms/messages`)).json();
+
+export const mockPatientData = {
+  name: 'Juniper Fakewell',
+  email: 'juniper.fakewell@example.com',
+  phone: '+13125550101',
+  dateOfBirth: '1984-03-12',
+  notes: 'Allergic to penicillin.'
+};
+
+export const mockVisitData = (patientId: string, hoursFromNow = 20) => ({
+  patientId,
+  scheduledAt: new Date(Date.now() + hoursFromNow * 3600_000).toISOString(),
+  visitType: 'follow-up' as const,
+  durationMinutes: 30,
+  reason: 'Follow-up on blood pressure medication'
+});

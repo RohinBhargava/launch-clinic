@@ -19,8 +19,8 @@ name = "http"
 path = "__test__/http.rs"
 
 [[test]]
-name = "persistence"
-path = "__test__/persistence.rs"
+name = "estimates"
+path = "__test__/estimates.rs"
 
 [dependencies]
 contracts = { package = "pricing-contracts", path = ".forklaunch/contracts" }

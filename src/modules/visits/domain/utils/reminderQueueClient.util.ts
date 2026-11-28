@@ -1,0 +1,64 @@
+import { generateHmacAuthHeaders } from '@forklaunch/core/http';
+import { universalSdk } from '@forklaunch/universal-sdk';
+
+// The one route of the reminders worker this service calls (its
+// `enqueueReminder`, see src/modules/reminders/api/contracts). Declared here
+// rather than imported: reminders already depends on this module's client to
+// read who to remind, and two modules cannot each depend on the other.
+type RemindersSdkClient = {
+  reminders: {
+    enqueueReminder: (request: {
+      body: { visitId: string; organizationId: string };
+      headers: { authorization: string };
+    }) => Promise<
+      | { code: 200; response: { visitId: string; queued: boolean } }
+      | { code: 400 | 401 | 403 | 404 | 500; response: string }
+    >;
+  };
+};
+
+export interface ReminderQueueClient {
+  /**
+   * Hands one visit to the reminders worker. The job carries ids only, never
+   * patient data. Answers false when that visit is already waiting.
+   */
+  enqueue(job: { visitId: string; organizationId: string }): Promise<boolean>;
+}
+
+export function createReminderQueueClient(options: {
+  remindersUrl: string | undefined;
+  hmacSecretKey: string;
+}): ReminderQueueClient {
+  let sdk: Promise<RemindersSdkClient> | undefined;
+  const client = () => {
+    if (!options.remindersUrl)
+      throw new Error('Set REMINDERS_URL to reach the reminders worker.');
+    // Built on first use, and again after a failure (the other service may
+    // simply not be up yet).
+    sdk ??= universalSdk<RemindersSdkClient>({
+      host: options.remindersUrl,
+      registryOptions: { path: 'api/v1/openapi' }
+    }).catch((error: unknown) => {
+      sdk = undefined;
+      throw error;
+    });
+    return sdk;
+  };
+  return {
+    async enqueue(job) {
+      const reminders = await client();
+      const response = await reminders.reminders.enqueueReminder({
+        body: job,
+        headers: generateHmacAuthHeaders({
+          secretKey: options.hmacSecretKey,
+          method: 'POST',
+          path: '/reminders',
+          body: job
+        })
+      });
+      if (response.code !== 200)
+        throw new Error(`The reminders worker answered ${response.code}.`);
+      return response.response.queued;
+    }
+  };
+}
