@@ -59,9 +59,19 @@ const isSignedDemoCall = (req: SignedRequest) => {
     originalUrl: req.originalUrl,
     headers: req.headers as Record<string, string | string[] | undefined>
   };
+  // A person's call uses x-demo-seed* headers: the platform's router removes
+  // x-forklaunch-schedule* headers from any request that comes from outside.
+  const byHand = {
+    ...call,
+    headers: {
+      'x-forklaunch-schedule': call.headers['x-demo-seed'],
+      'x-forklaunch-schedule-timestamp': call.headers['x-demo-seed-timestamp'],
+      'x-forklaunch-schedule-signature': call.headers['x-demo-seed-signature']
+    }
+  };
   return (
     isScheduledCall(call, SCHEDULE_SECRET) ||
-    isScheduledCall(call, DEMO_SEED_SECRET)
+    isScheduledCall(byHand, DEMO_SEED_SECRET)
   );
 };
 

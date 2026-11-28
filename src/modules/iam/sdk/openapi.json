@@ -11,12 +11,6 @@
           "type": "http",
           "scheme": "bearer",
           "bearerFormat": "JWT"
-        },
-        "ForkLaunchHmac-Authorization": {
-          "type": "apiKey",
-          "in": "header",
-          "name": "Authorization",
-          "description": "ForkLaunch HMAC authentication"
         }
       }
     },
@@ -199,8 +193,7 @@
                 }
               }
             }
-          },
-          "operationId": "discovery.getAuthMethods"
+          }
         }
       },
       "/user/{id}/surface-roles": {
@@ -327,11 +320,91 @@
           "operationId": "user.surfaceRoles",
           "security": [
             {
-              "ForkLaunchHmac-Authorization": []
+              "Authorization": []
             }
           ],
-          "x-forklaunch-auth": {
-            "scheme": "hmac"
+          "x-forklaunch-operation": {
+            "clientPath": [
+              "user",
+              "userSurfaceRoles"
+            ],
+            "format": "forklaunch.sdk-operation.v1",
+            "method": "GET",
+            "operation": "userSurfaceRoles",
+            "path": "/user/{id}/surface-roles",
+            "requestContentType": "application/json",
+            "requestKind": "json",
+            "requestSchema": true,
+            "responseHeaders": {},
+            "responseKinds": {
+              "200:application/json": "json",
+              "400:text/plain": "text",
+              "401:text/plain": "text",
+              "403:text/plain": "text",
+              "404:text/plain": "text",
+              "500:text/plain": "text"
+            },
+            "responseSchemas": {
+              "200:application/json": {
+                "items": {
+                  "properties": {
+                    "name": {
+                      "example": "a string",
+                      "title": "String",
+                      "type": [
+                        "string"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "type": [
+                    "object"
+                  ]
+                },
+                "type": [
+                  "array"
+                ]
+              },
+              "400:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "401:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "403:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "404:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "500:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              }
+            },
+            "router": "user",
+            "service": "iam"
           }
         }
       },
@@ -459,11 +532,91 @@
           "operationId": "user.surfacePermissions",
           "security": [
             {
-              "ForkLaunchHmac-Authorization": []
+              "Authorization": []
             }
           ],
-          "x-forklaunch-auth": {
-            "scheme": "hmac"
+          "x-forklaunch-operation": {
+            "clientPath": [
+              "user",
+              "userSurfacePermissions"
+            ],
+            "format": "forklaunch.sdk-operation.v1",
+            "method": "GET",
+            "operation": "userSurfacePermissions",
+            "path": "/user/{id}/surface-permissions",
+            "requestContentType": "application/json",
+            "requestKind": "json",
+            "requestSchema": true,
+            "responseHeaders": {},
+            "responseKinds": {
+              "200:application/json": "json",
+              "400:text/plain": "text",
+              "401:text/plain": "text",
+              "403:text/plain": "text",
+              "404:text/plain": "text",
+              "500:text/plain": "text"
+            },
+            "responseSchemas": {
+              "200:application/json": {
+                "items": {
+                  "properties": {
+                    "slug": {
+                      "example": "a string",
+                      "title": "String",
+                      "type": [
+                        "string"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "slug"
+                  ],
+                  "type": [
+                    "object"
+                  ]
+                },
+                "type": [
+                  "array"
+                ]
+              },
+              "400:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "401:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "403:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "404:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "500:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              }
+            },
+            "router": "user",
+            "service": "iam"
           }
         }
       },
@@ -615,11 +768,91 @@
           "operationId": "user.surfaceScopedRoles",
           "security": [
             {
-              "ForkLaunchHmac-Authorization": []
+              "Authorization": []
             }
           ],
-          "x-forklaunch-auth": {
-            "scheme": "hmac"
+          "x-forklaunch-operation": {
+            "clientPath": [
+              "user",
+              "userSurfaceScopedRoles"
+            ],
+            "format": "forklaunch.sdk-operation.v1",
+            "method": "GET",
+            "operation": "userSurfaceScopedRoles",
+            "path": "/user/{id}/organizations/{organizationId}/sessions/{sessionId}/surface-roles",
+            "requestContentType": "application/json",
+            "requestKind": "json",
+            "requestSchema": true,
+            "responseHeaders": {},
+            "responseKinds": {
+              "200:application/json": "json",
+              "400:text/plain": "text",
+              "401:text/plain": "text",
+              "403:text/plain": "text",
+              "404:text/plain": "text",
+              "500:text/plain": "text"
+            },
+            "responseSchemas": {
+              "200:application/json": {
+                "items": {
+                  "properties": {
+                    "name": {
+                      "example": "a string",
+                      "title": "String",
+                      "type": [
+                        "string"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "type": [
+                    "object"
+                  ]
+                },
+                "type": [
+                  "array"
+                ]
+              },
+              "400:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "401:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "403:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "404:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "500:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              }
+            },
+            "router": "user",
+            "service": "iam"
           }
         }
       },
@@ -771,11 +1004,91 @@
           "operationId": "user.surfaceScopedPermissions",
           "security": [
             {
-              "ForkLaunchHmac-Authorization": []
+              "Authorization": []
             }
           ],
-          "x-forklaunch-auth": {
-            "scheme": "hmac"
+          "x-forklaunch-operation": {
+            "clientPath": [
+              "user",
+              "userSurfaceScopedPermissions"
+            ],
+            "format": "forklaunch.sdk-operation.v1",
+            "method": "GET",
+            "operation": "userSurfaceScopedPermissions",
+            "path": "/user/{id}/organizations/{organizationId}/sessions/{sessionId}/surface-permissions",
+            "requestContentType": "application/json",
+            "requestKind": "json",
+            "requestSchema": true,
+            "responseHeaders": {},
+            "responseKinds": {
+              "200:application/json": "json",
+              "400:text/plain": "text",
+              "401:text/plain": "text",
+              "403:text/plain": "text",
+              "404:text/plain": "text",
+              "500:text/plain": "text"
+            },
+            "responseSchemas": {
+              "200:application/json": {
+                "items": {
+                  "properties": {
+                    "slug": {
+                      "example": "a string",
+                      "title": "String",
+                      "type": [
+                        "string"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "slug"
+                  ],
+                  "type": [
+                    "object"
+                  ]
+                },
+                "type": [
+                  "array"
+                ]
+              },
+              "400:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "401:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "403:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "404:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "500:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              }
+            },
+            "router": "user",
+            "service": "iam"
           }
         }
       },
@@ -914,11 +1227,96 @@
               "Authorization": []
             }
           ],
-          "x-forklaunch-auth": {
-            "scheme": "jwt",
-            "allowedRoles": [
-              "system"
-            ]
+          "x-forklaunch-operation": {
+            "clientPath": [
+              "compliance",
+              "complianceEraseUserData"
+            ],
+            "format": "forklaunch.sdk-operation.v1",
+            "method": "DELETE",
+            "operation": "complianceEraseUserData",
+            "path": "/compliance/erase/{userId}",
+            "requestContentType": "application/json",
+            "requestKind": "json",
+            "requestSchema": true,
+            "responseHeaders": {},
+            "responseKinds": {
+              "200:application/json": "json",
+              "400:text/plain": "text",
+              "401:text/plain": "text",
+              "403:text/plain": "text",
+              "404:text/plain": "text",
+              "500:text/plain": "text"
+            },
+            "responseSchemas": {
+              "200:application/json": {
+                "properties": {
+                  "entitiesAffected": {
+                    "items": {
+                      "example": "a string",
+                      "title": "String",
+                      "type": [
+                        "string"
+                      ]
+                    },
+                    "type": [
+                      "array"
+                    ]
+                  },
+                  "recordsDeleted": {
+                    "example": 123,
+                    "title": "Number",
+                    "type": [
+                      "number"
+                    ]
+                  }
+                },
+                "required": [
+                  "entitiesAffected",
+                  "recordsDeleted"
+                ],
+                "type": [
+                  "object"
+                ]
+              },
+              "400:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "401:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "403:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "404:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "500:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              }
+            },
+            "router": "compliance",
+            "service": "iam"
           }
         }
       },
@@ -1051,11 +1449,90 @@
               "Authorization": []
             }
           ],
-          "x-forklaunch-auth": {
-            "scheme": "jwt",
-            "allowedRoles": [
-              "system"
-            ]
+          "x-forklaunch-operation": {
+            "clientPath": [
+              "compliance",
+              "complianceExportUserData"
+            ],
+            "format": "forklaunch.sdk-operation.v1",
+            "method": "GET",
+            "operation": "complianceExportUserData",
+            "path": "/compliance/export/{userId}",
+            "requestContentType": "application/json",
+            "requestKind": "json",
+            "requestSchema": true,
+            "responseHeaders": {},
+            "responseKinds": {
+              "200:application/json": "json",
+              "400:text/plain": "text",
+              "401:text/plain": "text",
+              "403:text/plain": "text",
+              "404:text/plain": "text",
+              "500:text/plain": "text"
+            },
+            "responseSchemas": {
+              "200:application/json": {
+                "properties": {
+                  "entities": {
+                    "additionalProperties": {},
+                    "type": [
+                      "object"
+                    ]
+                  },
+                  "userId": {
+                    "example": "a string",
+                    "title": "String",
+                    "type": [
+                      "string"
+                    ]
+                  }
+                },
+                "required": [
+                  "userId",
+                  "entities"
+                ],
+                "type": [
+                  "object"
+                ]
+              },
+              "400:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "401:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "403:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "404:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "500:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              }
+            },
+            "router": "compliance",
+            "service": "iam"
           }
         }
       },
@@ -1274,33 +1751,184 @@
           },
           "security": [
             {
-              "ForkLaunchHmac-Authorization": []
+              "Authorization": []
             }
           ],
-          "x-forklaunch-auth": {
-            "scheme": "hmac"
+          "x-forklaunch-operation": {
+            "clientPath": [
+              "internal",
+              "demoSeedDemo"
+            ],
+            "format": "forklaunch.sdk-operation.v1",
+            "method": "POST",
+            "operation": "demoSeedDemo",
+            "path": "/internal/demo/seed",
+            "requestContentType": "application/json",
+            "requestKind": "json",
+            "requestSchema": {
+              "properties": {
+                "restore": {
+                  "example": true,
+                  "title": "Boolean",
+                  "type": [
+                    "boolean"
+                  ]
+                }
+              },
+              "type": [
+                "object"
+              ]
+            },
+            "responseHeaders": {},
+            "responseKinds": {
+              "200:application/json": "json",
+              "400:text/plain": "text",
+              "401:text/plain": "text",
+              "403:text/plain": "text",
+              "404:text/plain": "text",
+              "409:text/plain": "text",
+              "500:text/plain": "text"
+            },
+            "responseSchemas": {
+              "200:application/json": {
+                "properties": {
+                  "clinicsCreated": {
+                    "example": 123,
+                    "title": "Number",
+                    "type": [
+                      "number"
+                    ]
+                  },
+                  "invitationsRemoved": {
+                    "example": 123,
+                    "title": "Number",
+                    "type": [
+                      "number"
+                    ]
+                  },
+                  "membershipsAdded": {
+                    "example": 123,
+                    "title": "Number",
+                    "type": [
+                      "number"
+                    ]
+                  },
+                  "membershipsRemoved": {
+                    "example": 123,
+                    "title": "Number",
+                    "type": [
+                      "number"
+                    ]
+                  },
+                  "organizations": {
+                    "properties": {
+                      "harbor": {
+                        "example": "a string",
+                        "title": "String",
+                        "type": [
+                          "string"
+                        ]
+                      },
+                      "maple": {
+                        "example": "a string",
+                        "title": "String",
+                        "type": [
+                          "string"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "maple",
+                      "harbor"
+                    ],
+                    "type": [
+                      "object"
+                    ]
+                  },
+                  "passwordsRestored": {
+                    "example": 123,
+                    "title": "Number",
+                    "type": [
+                      "number"
+                    ]
+                  },
+                  "usersAlreadyThere": {
+                    "example": 123,
+                    "title": "Number",
+                    "type": [
+                      "number"
+                    ]
+                  },
+                  "usersCreated": {
+                    "example": 123,
+                    "title": "Number",
+                    "type": [
+                      "number"
+                    ]
+                  }
+                },
+                "required": [
+                  "usersCreated",
+                  "usersAlreadyThere",
+                  "passwordsRestored",
+                  "clinicsCreated",
+                  "membershipsAdded",
+                  "membershipsRemoved",
+                  "invitationsRemoved",
+                  "organizations"
+                ],
+                "type": [
+                  "object"
+                ]
+              },
+              "400:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "401:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "403:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "404:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "409:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "500:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              }
+            },
+            "router": "internal",
+            "service": "iam"
           }
         }
       }
-    },
-    "x-forklaunch-delegated-surfaces": [
-      {
-        "id": "better-auth",
-        "provider": "better-auth",
-        "coverage": "provider-owned",
-        "client": {
-          "package": "better-auth/client",
-          "export": "createAuthClient"
-        },
-        "runtime": {
-          "basePath": "runtime-resolved",
-          "openApi": true
-        },
-        "callbacks": [
-          "/test-callback",
-          "/oauth-redirect"
-        ]
-      }
-    ]
+    }
   }
 }

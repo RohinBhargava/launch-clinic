@@ -11,12 +11,6 @@
           "type": "http",
           "scheme": "bearer",
           "bearerFormat": "JWT"
-        },
-        "ForkLaunchHmac-Authorization": {
-          "type": "apiKey",
-          "in": "header",
-          "name": "Authorization",
-          "description": "ForkLaunch HMAC authentication"
         }
       }
     },
@@ -187,11 +181,131 @@
           "operationId": "reminders.listReminderJobs",
           "security": [
             {
-              "ForkLaunchHmac-Authorization": []
+              "Authorization": []
             }
           ],
-          "x-forklaunch-auth": {
-            "scheme": "hmac"
+          "x-forklaunch-operation": {
+            "clientPath": [
+              "reminders",
+              "remindersListReminderJobs"
+            ],
+            "format": "forklaunch.sdk-operation.v1",
+            "method": "GET",
+            "operation": "remindersListReminderJobs",
+            "path": "/reminders",
+            "requestContentType": "application/json",
+            "requestKind": "json",
+            "requestSchema": true,
+            "responseHeaders": {},
+            "responseKinds": {
+              "200:application/json": "json",
+              "400:text/plain": "text",
+              "401:text/plain": "text",
+              "403:text/plain": "text",
+              "404:text/plain": "text",
+              "500:text/plain": "text"
+            },
+            "responseSchemas": {
+              "200:application/json": {
+                "items": {
+                  "properties": {
+                    "createdAt": {
+                      "example": "a string",
+                      "title": "String",
+                      "type": [
+                        "string"
+                      ]
+                    },
+                    "id": {
+                      "example": "a string",
+                      "title": "String",
+                      "type": [
+                        "string"
+                      ]
+                    },
+                    "organizationId": {
+                      "example": "a string",
+                      "title": "String",
+                      "type": [
+                        "string"
+                      ]
+                    },
+                    "processed": {
+                      "example": true,
+                      "title": "Boolean",
+                      "type": [
+                        "boolean"
+                      ]
+                    },
+                    "retryCount": {
+                      "example": 123,
+                      "title": "Number",
+                      "type": [
+                        "number"
+                      ]
+                    },
+                    "visitId": {
+                      "example": "a string",
+                      "title": "String",
+                      "type": [
+                        "string"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "visitId",
+                    "organizationId",
+                    "processed",
+                    "retryCount",
+                    "createdAt"
+                  ],
+                  "type": [
+                    "object"
+                  ]
+                },
+                "type": [
+                  "array"
+                ]
+              },
+              "400:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "401:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "403:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "404:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "500:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              }
+            },
+            "router": "reminders",
+            "service": "reminders"
           }
         },
         "post": {
@@ -339,11 +453,118 @@
           },
           "security": [
             {
-              "ForkLaunchHmac-Authorization": []
+              "Authorization": []
             }
           ],
-          "x-forklaunch-auth": {
-            "scheme": "hmac"
+          "x-forklaunch-operation": {
+            "clientPath": [
+              "reminders",
+              "remindersEnqueueReminder"
+            ],
+            "format": "forklaunch.sdk-operation.v1",
+            "method": "POST",
+            "operation": "remindersEnqueueReminder",
+            "path": "/reminders",
+            "requestContentType": "application/json",
+            "requestKind": "json",
+            "requestSchema": {
+              "properties": {
+                "organizationId": {
+                  "example": "a string",
+                  "title": "String",
+                  "type": [
+                    "string"
+                  ]
+                },
+                "visitId": {
+                  "example": "a string",
+                  "title": "String",
+                  "type": [
+                    "string"
+                  ]
+                }
+              },
+              "required": [
+                "visitId",
+                "organizationId"
+              ],
+              "type": [
+                "object"
+              ]
+            },
+            "responseHeaders": {},
+            "responseKinds": {
+              "200:application/json": "json",
+              "400:text/plain": "text",
+              "401:text/plain": "text",
+              "403:text/plain": "text",
+              "404:text/plain": "text",
+              "500:text/plain": "text"
+            },
+            "responseSchemas": {
+              "200:application/json": {
+                "properties": {
+                  "queued": {
+                    "example": true,
+                    "title": "Boolean",
+                    "type": [
+                      "boolean"
+                    ]
+                  },
+                  "visitId": {
+                    "example": "a string",
+                    "title": "String",
+                    "type": [
+                      "string"
+                    ]
+                  }
+                },
+                "required": [
+                  "visitId",
+                  "queued"
+                ],
+                "type": [
+                  "object"
+                ]
+              },
+              "400:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "401:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "403:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "404:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "500:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              }
+            },
+            "router": "reminders",
+            "service": "reminders"
           }
         }
       },
@@ -439,7 +660,6 @@
               }
             }
           },
-          "operationId": "platformEvents.receivePlatformEvent",
           "requestBody": {
             "required": false,
             "content": {
@@ -588,11 +808,96 @@
               "Authorization": []
             }
           ],
-          "x-forklaunch-auth": {
-            "scheme": "jwt",
-            "allowedRoles": [
-              "system"
-            ]
+          "x-forklaunch-operation": {
+            "clientPath": [
+              "compliance",
+              "complianceEraseUserData"
+            ],
+            "format": "forklaunch.sdk-operation.v1",
+            "method": "DELETE",
+            "operation": "complianceEraseUserData",
+            "path": "/compliance/erase/{userId}",
+            "requestContentType": "application/json",
+            "requestKind": "json",
+            "requestSchema": true,
+            "responseHeaders": {},
+            "responseKinds": {
+              "200:application/json": "json",
+              "400:text/plain": "text",
+              "401:text/plain": "text",
+              "403:text/plain": "text",
+              "404:text/plain": "text",
+              "500:text/plain": "text"
+            },
+            "responseSchemas": {
+              "200:application/json": {
+                "properties": {
+                  "entitiesAffected": {
+                    "items": {
+                      "example": "a string",
+                      "title": "String",
+                      "type": [
+                        "string"
+                      ]
+                    },
+                    "type": [
+                      "array"
+                    ]
+                  },
+                  "recordsDeleted": {
+                    "example": 123,
+                    "title": "Number",
+                    "type": [
+                      "number"
+                    ]
+                  }
+                },
+                "required": [
+                  "entitiesAffected",
+                  "recordsDeleted"
+                ],
+                "type": [
+                  "object"
+                ]
+              },
+              "400:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "401:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "403:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "404:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "500:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              }
+            },
+            "router": "compliance",
+            "service": "reminders"
           }
         }
       },
@@ -725,11 +1030,90 @@
               "Authorization": []
             }
           ],
-          "x-forklaunch-auth": {
-            "scheme": "jwt",
-            "allowedRoles": [
-              "system"
-            ]
+          "x-forklaunch-operation": {
+            "clientPath": [
+              "compliance",
+              "complianceExportUserData"
+            ],
+            "format": "forklaunch.sdk-operation.v1",
+            "method": "GET",
+            "operation": "complianceExportUserData",
+            "path": "/compliance/export/{userId}",
+            "requestContentType": "application/json",
+            "requestKind": "json",
+            "requestSchema": true,
+            "responseHeaders": {},
+            "responseKinds": {
+              "200:application/json": "json",
+              "400:text/plain": "text",
+              "401:text/plain": "text",
+              "403:text/plain": "text",
+              "404:text/plain": "text",
+              "500:text/plain": "text"
+            },
+            "responseSchemas": {
+              "200:application/json": {
+                "properties": {
+                  "entities": {
+                    "additionalProperties": {},
+                    "type": [
+                      "object"
+                    ]
+                  },
+                  "userId": {
+                    "example": "a string",
+                    "title": "String",
+                    "type": [
+                      "string"
+                    ]
+                  }
+                },
+                "required": [
+                  "userId",
+                  "entities"
+                ],
+                "type": [
+                  "object"
+                ]
+              },
+              "400:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "401:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "403:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "404:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "500:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              }
+            },
+            "router": "compliance",
+            "service": "reminders"
           }
         }
       }

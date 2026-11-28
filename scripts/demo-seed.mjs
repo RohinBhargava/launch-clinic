@@ -65,9 +65,9 @@ try {
   response = await fetch(`${visitsUrl}${path}`, {
     method,
     headers: {
-      'x-forklaunch-schedule': name,
-      'x-forklaunch-schedule-timestamp': timestamp,
-      'x-forklaunch-schedule-signature': signature
+      'x-demo-seed': name,
+      'x-demo-seed-timestamp': timestamp,
+      'x-demo-seed-signature': signature
     }
   });
 } catch (error) {

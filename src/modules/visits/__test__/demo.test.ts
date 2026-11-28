@@ -30,10 +30,13 @@ const DEMO_SEED_SECRET = 'test-demo-seed-secret';
 const signed = (path: string, secret: string, ageSeconds = 0) => {
   const name = 'demo';
   const timestamp = String(Math.floor(Date.now() / 1000) - ageSeconds);
+  // A hand-run call uses x-demo-seed* headers; the platform's own use x-forklaunch-schedule*.
+  const prefix =
+    secret === DEMO_SEED_SECRET ? 'x-demo-seed' : 'x-forklaunch-schedule';
   return {
-    'x-forklaunch-schedule': name,
-    'x-forklaunch-schedule-timestamp': timestamp,
-    'x-forklaunch-schedule-signature': createHmac('sha256', secret)
+    [prefix]: name,
+    [`${prefix}-timestamp`]: timestamp,
+    [`${prefix}-signature`]: createHmac('sha256', secret)
       .update(`${timestamp}.POST.${path}.${name}`)
       .digest('hex')
   };

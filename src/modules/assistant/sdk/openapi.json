@@ -1,0 +1,1630 @@
+{
+  "": {
+    "openapi": "3.1.0",
+    "info": {
+      "title": "API Definition",
+      "version": "latest"
+    },
+    "components": {
+      "securitySchemes": {
+        "Authorization": {
+          "type": "http",
+          "scheme": "bearer",
+          "bearerFormat": "JWT"
+        }
+      }
+    },
+    "tags": [
+      {
+        "name": "assistant",
+        "description": "Assistant Operations"
+      },
+      {
+        "name": "api/v1/agent",
+        "description": "Api/v1/agent Operations"
+      },
+      {
+        "name": "compliance",
+        "description": "Compliance Operations"
+      }
+    ],
+    "servers": [],
+    "paths": {
+      "/assistant": {
+        "get": {
+          "tags": [
+            "assistant"
+          ],
+          "summary": "Assistant Get: Gets Assistant",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "message": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      }
+                    },
+                    "required": [
+                      "message"
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "assistant.assistantGet",
+          "security": [
+            {
+              "Authorization": []
+            }
+          ],
+          "x-forklaunch-operation": {
+            "clientPath": [
+              "assistant",
+              "assistantAssistantGet"
+            ],
+            "format": "forklaunch.sdk-operation.v1",
+            "method": "GET",
+            "operation": "assistantAssistantGet",
+            "path": "/assistant",
+            "requestContentType": "application/json",
+            "requestKind": "json",
+            "requestSchema": true,
+            "responseHeaders": {},
+            "responseKinds": {
+              "200:application/json": "json",
+              "400:text/plain": "text",
+              "401:text/plain": "text",
+              "403:text/plain": "text",
+              "404:text/plain": "text",
+              "500:text/plain": "text"
+            },
+            "responseSchemas": {
+              "200:application/json": {
+                "properties": {
+                  "message": {
+                    "example": "a string",
+                    "title": "String",
+                    "type": [
+                      "string"
+                    ]
+                  }
+                },
+                "required": [
+                  "message"
+                ],
+                "type": [
+                  "object"
+                ]
+              },
+              "400:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "401:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "403:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "404:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "500:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              }
+            },
+            "router": "assistant",
+            "service": "assistant"
+          }
+        },
+        "post": {
+          "tags": [
+            "assistant"
+          ],
+          "summary": "Assistant Post: Posts Assistant",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "message": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      }
+                    },
+                    "required": [
+                      "message"
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "assistant.assistantPost",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": [
+                    "object"
+                  ],
+                  "properties": {
+                    "message": {
+                      "type": [
+                        "string"
+                      ],
+                      "title": "String",
+                      "example": "a string"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "Authorization": []
+            }
+          ],
+          "x-forklaunch-operation": {
+            "clientPath": [
+              "assistant",
+              "assistantAssistantPost"
+            ],
+            "format": "forklaunch.sdk-operation.v1",
+            "method": "POST",
+            "operation": "assistantAssistantPost",
+            "path": "/assistant",
+            "requestContentType": "application/json",
+            "requestKind": "json",
+            "requestSchema": {
+              "properties": {
+                "message": {
+                  "example": "a string",
+                  "title": "String",
+                  "type": [
+                    "string"
+                  ]
+                }
+              },
+              "required": [
+                "message"
+              ],
+              "type": [
+                "object"
+              ]
+            },
+            "responseHeaders": {},
+            "responseKinds": {
+              "200:application/json": "json",
+              "400:text/plain": "text",
+              "401:text/plain": "text",
+              "403:text/plain": "text",
+              "404:text/plain": "text",
+              "500:text/plain": "text"
+            },
+            "responseSchemas": {
+              "200:application/json": {
+                "properties": {
+                  "message": {
+                    "example": "a string",
+                    "title": "String",
+                    "type": [
+                      "string"
+                    ]
+                  }
+                },
+                "required": [
+                  "message"
+                ],
+                "type": [
+                  "object"
+                ]
+              },
+              "400:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "401:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "403:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "404:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "500:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              }
+            },
+            "router": "assistant",
+            "service": "assistant"
+          }
+        }
+      },
+      "/api/v1/agent/tools": {
+        "get": {
+          "tags": [
+            "api/v1/agent"
+          ],
+          "summary": "ListAgentTools: Lists the tools this agent can use, in the MCP tools/list shape",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "agent": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "model": {
+                        "anyOf": [
+                          {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          },
+                          {
+                            "type": "null",
+                            "enum": [
+                              null
+                            ],
+                            "title": "Null",
+                            "example": null
+                          }
+                        ]
+                      },
+                      "tools": {
+                        "type": [
+                          "array"
+                        ],
+                        "items": {
+                          "type": [
+                            "object"
+                          ],
+                          "properties": {
+                            "name": {
+                              "type": [
+                                "string"
+                              ],
+                              "title": "String",
+                              "example": "a string"
+                            },
+                            "title": {
+                              "type": [
+                                "string"
+                              ],
+                              "title": "String",
+                              "example": "a string"
+                            },
+                            "description": {
+                              "type": [
+                                "string"
+                              ],
+                              "title": "String",
+                              "example": "a string"
+                            },
+                            "inputSchema": {
+                              "type": [
+                                "object"
+                              ],
+                              "additionalProperties": {}
+                            },
+                            "annotations": {
+                              "type": [
+                                "object"
+                              ],
+                              "additionalProperties": {}
+                            },
+                            "source": {
+                              "type": [
+                                "object"
+                              ],
+                              "properties": {
+                                "kind": {
+                                  "type": [
+                                    "string"
+                                  ],
+                                  "title": "String",
+                                  "example": "a string"
+                                },
+                                "name": {
+                                  "type": [
+                                    "string"
+                                  ],
+                                  "title": "String",
+                                  "example": "a string"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "name"
+                              ]
+                            },
+                            "requiresApproval": {
+                              "type": [
+                                "boolean"
+                              ],
+                              "title": "Boolean",
+                              "example": true
+                            },
+                            "available": {
+                              "type": [
+                                "boolean"
+                              ],
+                              "title": "Boolean",
+                              "example": true
+                            },
+                            "unavailableReason": {
+                              "anyOf": [
+                                {
+                                  "type": [
+                                    "string"
+                                  ],
+                                  "title": "String",
+                                  "example": "a string"
+                                },
+                                {
+                                  "type": "null",
+                                  "enum": [
+                                    null
+                                  ],
+                                  "title": "Null",
+                                  "example": null
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "description",
+                            "inputSchema",
+                            "annotations",
+                            "source",
+                            "requiresApproval",
+                            "available",
+                            "unavailableReason"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "agent",
+                      "model",
+                      "tools"
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "Authorization": []
+            }
+          ]
+        }
+      },
+      "/api/v1/agent/tasks": {
+        "post": {
+          "tags": [
+            "api/v1/agent"
+          ],
+          "summary": "RunAgentTask: Runs a task, or resumes one after an approval decision",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "answer": {
+                        "anyOf": [
+                          {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          },
+                          {
+                            "type": "null",
+                            "enum": [
+                              null
+                            ],
+                            "title": "Null",
+                            "example": null
+                          }
+                        ]
+                      },
+                      "model": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "toolCalls": {
+                        "type": [
+                          "array"
+                        ],
+                        "items": {
+                          "type": [
+                            "object"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": [
+                                "string"
+                              ],
+                              "title": "String",
+                              "example": "a string"
+                            },
+                            "name": {
+                              "type": [
+                                "string"
+                              ],
+                              "title": "String",
+                              "example": "a string"
+                            },
+                            "ok": {
+                              "type": [
+                                "boolean"
+                              ],
+                              "title": "Boolean",
+                              "example": true
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name",
+                            "ok"
+                          ]
+                        }
+                      },
+                      "approval": {
+                        "type": [
+                          "object"
+                        ],
+                        "properties": {
+                          "type": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          },
+                          "id": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          },
+                          "name": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          },
+                          "arguments": {
+                            "title": "Unknown",
+                            "example": "unknown"
+                          },
+                          "annotations": {
+                            "type": [
+                              "object"
+                            ],
+                            "additionalProperties": {}
+                          },
+                          "continuation": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "id",
+                          "name",
+                          "annotations",
+                          "continuation"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "answer",
+                      "model",
+                      "toolCalls"
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "429": {
+              "description": "Too Many Requests",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "502": {
+              "description": "Bad Gateway",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "Service Unavailable",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": [
+                    "object"
+                  ],
+                  "properties": {
+                    "task": {
+                      "type": [
+                        "string"
+                      ],
+                      "title": "String",
+                      "example": "a string"
+                    },
+                    "continuation": {
+                      "type": [
+                        "string"
+                      ],
+                      "title": "String",
+                      "example": "a string"
+                    },
+                    "decision": {
+                      "type": [
+                        "string"
+                      ],
+                      "title": "String",
+                      "example": "a string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "Authorization": []
+            }
+          ]
+        }
+      },
+      "/api/v1/agent/tasks/stream": {
+        "post": {
+          "tags": [
+            "api/v1/agent"
+          ],
+          "summary": "StreamAgentTask: Streams a task, or resumes one after an approval decision",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              },
+              "headers": {
+                "Content-Type": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                },
+                "Cache-Control": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                },
+                "X-Accel-Buffering": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              },
+              "headers": {
+                "Content-Type": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                },
+                "Cache-Control": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                },
+                "X-Accel-Buffering": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": [
+                    "object"
+                  ],
+                  "properties": {
+                    "task": {
+                      "type": [
+                        "string"
+                      ],
+                      "title": "String",
+                      "example": "a string"
+                    },
+                    "continuation": {
+                      "type": [
+                        "string"
+                      ],
+                      "title": "String",
+                      "example": "a string"
+                    },
+                    "decision": {
+                      "type": [
+                        "string"
+                      ],
+                      "title": "String",
+                      "example": "a string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "Authorization": []
+            }
+          ]
+        }
+      },
+      "/compliance/erase/{userId}": {
+        "delete": {
+          "tags": [
+            "compliance"
+          ],
+          "summary": "EraseUserData: Erases all PII/PHI/PCI data for a user (GDPR Art. 17)",
+          "parameters": [
+            {
+              "name": "userId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": [
+                  "string"
+                ],
+                "title": "String",
+                "example": "a string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "entitiesAffected": {
+                        "type": [
+                          "array"
+                        ],
+                        "items": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        }
+                      },
+                      "recordsDeleted": {
+                        "type": [
+                          "number"
+                        ],
+                        "title": "Number",
+                        "example": 123
+                      }
+                    },
+                    "required": [
+                      "entitiesAffected",
+                      "recordsDeleted"
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "compliance.eraseUserData",
+          "security": [
+            {
+              "Authorization": []
+            }
+          ],
+          "x-forklaunch-operation": {
+            "clientPath": [
+              "compliance",
+              "complianceEraseUserData"
+            ],
+            "format": "forklaunch.sdk-operation.v1",
+            "method": "DELETE",
+            "operation": "complianceEraseUserData",
+            "path": "/compliance/erase/{userId}",
+            "requestContentType": "application/json",
+            "requestKind": "json",
+            "requestSchema": true,
+            "responseHeaders": {},
+            "responseKinds": {
+              "200:application/json": "json",
+              "400:text/plain": "text",
+              "401:text/plain": "text",
+              "403:text/plain": "text",
+              "404:text/plain": "text",
+              "500:text/plain": "text"
+            },
+            "responseSchemas": {
+              "200:application/json": {
+                "properties": {
+                  "entitiesAffected": {
+                    "items": {
+                      "example": "a string",
+                      "title": "String",
+                      "type": [
+                        "string"
+                      ]
+                    },
+                    "type": [
+                      "array"
+                    ]
+                  },
+                  "recordsDeleted": {
+                    "example": 123,
+                    "title": "Number",
+                    "type": [
+                      "number"
+                    ]
+                  }
+                },
+                "required": [
+                  "entitiesAffected",
+                  "recordsDeleted"
+                ],
+                "type": [
+                  "object"
+                ]
+              },
+              "400:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "401:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "403:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "404:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "500:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              }
+            },
+            "router": "compliance",
+            "service": "assistant"
+          }
+        }
+      },
+      "/compliance/export/{userId}": {
+        "get": {
+          "tags": [
+            "compliance"
+          ],
+          "summary": "ExportUserData: Exports all PII/PHI/PCI data for a user (GDPR Art. 20)",
+          "parameters": [
+            {
+              "name": "userId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": [
+                  "string"
+                ],
+                "title": "String",
+                "example": "a string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "userId": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "entities": {
+                        "type": [
+                          "object"
+                        ],
+                        "additionalProperties": {}
+                      }
+                    },
+                    "required": [
+                      "userId",
+                      "entities"
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "compliance.exportUserData",
+          "security": [
+            {
+              "Authorization": []
+            }
+          ],
+          "x-forklaunch-operation": {
+            "clientPath": [
+              "compliance",
+              "complianceExportUserData"
+            ],
+            "format": "forklaunch.sdk-operation.v1",
+            "method": "GET",
+            "operation": "complianceExportUserData",
+            "path": "/compliance/export/{userId}",
+            "requestContentType": "application/json",
+            "requestKind": "json",
+            "requestSchema": true,
+            "responseHeaders": {},
+            "responseKinds": {
+              "200:application/json": "json",
+              "400:text/plain": "text",
+              "401:text/plain": "text",
+              "403:text/plain": "text",
+              "404:text/plain": "text",
+              "500:text/plain": "text"
+            },
+            "responseSchemas": {
+              "200:application/json": {
+                "properties": {
+                  "entities": {
+                    "additionalProperties": {},
+                    "type": [
+                      "object"
+                    ]
+                  },
+                  "userId": {
+                    "example": "a string",
+                    "title": "String",
+                    "type": [
+                      "string"
+                    ]
+                  }
+                },
+                "required": [
+                  "userId",
+                  "entities"
+                ],
+                "type": [
+                  "object"
+                ]
+              },
+              "400:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "401:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "403:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "404:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "500:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              }
+            },
+            "router": "compliance",
+            "service": "assistant"
+          }
+        }
+      }
+    }
+  }
+}
