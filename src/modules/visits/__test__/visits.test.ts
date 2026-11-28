@@ -219,7 +219,7 @@ describe('Visits Routes E2E Tests', () => {
       expect(row.codes).toMatch(/^v4:/);
     });
 
-    it('keeps the note when the coding service is down, and says so', async () => {
+    it('completes the visit without codes when the coding service is down', async () => {
       stubs.suggestCodes.mockRejectedValue(new Error('connection refused'));
       const visit = await createVisit(-1);
 
@@ -227,7 +227,12 @@ describe('Visits Routes E2E Tests', () => {
         authorization,
         body: { clinicianNote: note }
       });
-      expect(completed.status).toBe(502);
+      expect(completed.status).toBe(200);
+      expect(completed.body).toMatchObject({
+        status: 'completed',
+        clinicianNote: note,
+        codes: []
+      });
 
       const read = await call('GET', `/visits/${visit.id}`, { authorization });
       expect(read.body).toMatchObject({

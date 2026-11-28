@@ -26,6 +26,10 @@ type RawRegistry = Extract<
 // client is built from.
 export function createPricingClient(options: {
   pricingUrl: string | undefined;
+  // The client refuses plain http to anything but this machine. Local
+  // containers reach each other by name over plain http, so Compose turns
+  // this on (PRICING_ALLOW_PLAINTEXT_DEVELOPMENT); a deployment leaves it off.
+  allowPlaintextDevelopment?: boolean;
 }): PricingClient {
   let sdk: Promise<PricingSdkClient> | undefined;
   const client = () => {
@@ -35,7 +39,8 @@ export function createPricingClient(options: {
     // simply not be up yet).
     sdk ??= universalSdk<PricingSdkClient>({
       host: options.pricingUrl,
-      registryOptions: { raw: pricingOpenApi as unknown as RawRegistry }
+      registryOptions: { raw: pricingOpenApi as unknown as RawRegistry },
+      allowPlaintextDevelopment: options.allowPlaintextDevelopment === true
     }).catch((error: unknown) => {
       sdk = undefined;
       throw error;

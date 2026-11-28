@@ -13,3 +13,4 @@ export * from './payment.controller';
 export * from './product.controller';
 export * from './variant.controller';
 export * from './webhook.controller';
+export * from './shop.controller';

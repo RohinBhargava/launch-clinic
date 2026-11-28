@@ -16,23 +16,60 @@ import { OpenTelemetryCollector } from '@forklaunch/core/http';
 import type { AnyMikroORM } from '@forklaunch/core/persistence';
 import { betterAuth, BetterAuthOptions } from 'better-auth';
 import { createAccessControl } from 'better-auth/plugins/access';
+import {
+  adminAc,
+  defaultStatements,
+  memberAc,
+  ownerAc
+} from 'better-auth/plugins/organization/access';
 import { jwt, openAPI, organization } from 'better-auth/plugins';
 
+// Better Auth's own organization permissions (who may invite members, change
+// roles, update or delete the organization) plus this app's platform
+// permissions. Without the defaults a custom access control replaces them, and
+// nobody, not even a clinic's owner, could invite a colleague.
 const statement = {
+  ...defaultStatements,
   platform: [PERMISSIONS.PLATFORM_READ, PERMISSIONS.PLATFORM_WRITE]
 } as const;
 
 const ac = createAccessControl(statement);
 
-const ownerRole = ac.newRole(organizationRoleStatements.owner);
-const adminRole = ac.newRole(organizationRoleStatements[ROLES.ADMIN]);
-const editorRole = ac.newRole(organizationRoleStatements[ROLES.EDITOR]);
-const viewerRole = ac.newRole(organizationRoleStatements[ROLES.VIEWER]);
-const systemRole = ac.newRole(organizationRoleStatements[ROLES.SYSTEM]);
+// Owners and admins manage their organization's members; everyone else has
+// Better Auth's plain member permissions.
+const ownerRole = ac.newRole({
+  ...ownerAc.statements,
+  ...organizationRoleStatements.owner
+});
+const adminRole = ac.newRole({
+  ...adminAc.statements,
+  ...organizationRoleStatements[ROLES.ADMIN]
+});
+const editorRole = ac.newRole({
+  ...memberAc.statements,
+  ...organizationRoleStatements[ROLES.EDITOR]
+});
+const viewerRole = ac.newRole({
+  ...memberAc.statements,
+  ...organizationRoleStatements[ROLES.VIEWER]
+});
+const systemRole = ac.newRole({
+  ...memberAc.statements,
+  ...organizationRoleStatements[ROLES.SYSTEM]
+});
+
+// The `iss` and `aud` of every session token. Services that check them (the
+// Rust services do, through JWT_ISSUER and JWT_AUDIENCE) must be given the same
+// two values, so they are read from the same variables here. Left unset, Better
+// Auth uses this service's own address for both and nothing else should pin them.
+const sessionTokenIssuer = getEnvVar('JWT_ISSUER') || undefined;
+const sessionTokenAudience = getEnvVar('JWT_AUDIENCE') || undefined;
 
 const plugins = [
   jwt({
     jwt: {
+      ...(sessionTokenIssuer ? { issuer: sessionTokenIssuer } : {}),
+      ...(sessionTokenAudience ? { audience: sessionTokenAudience } : {}),
       definePayload: async ({
         user,
         session
@@ -55,6 +92,13 @@ const plugins = [
     creatorRole: 'owner',
     membershipLimit: 100,
     invitationExpiresIn: 48 * 60 * 60, // Better Auth expects seconds.
+    // An invitation is accepted with its id by the invited address, signed in.
+    // Ids here are random UUIDs made by the database (generateId is off
+    // below), which Better Auth cannot see, so it would otherwise also demand
+    // a verified email, and this app has no email verification step: no
+    // invitation could ever be accepted. Turn this back on together with
+    // `emailVerification` if the app starts verifying addresses.
+    requireEmailVerificationOnInvitation: false,
     teams: { enabled: true },
     dynamicAccessControl: { enabled: true },
     ac,

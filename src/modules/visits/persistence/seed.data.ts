@@ -14,6 +14,45 @@ import { VisitType } from '../domain/enum/visitType.enum';
 const HOUR = 60 * 60 * 1000;
 const fromNow = (hours: number) => new Date(Date.now() + hours * HOUR);
 
+// A wall-clock time at a clinic, `days` days from the day the seed runs
+// (0 is today, 1 is tomorrow), in that clinic's own time zone. The seeder
+// moves every visit that is still scheduled to these times each time it runs,
+// so the demo always has visits today and tomorrow.
+function clinicTime(
+  timezone: string,
+  days: number,
+  hour: number,
+  minute = 0
+): Date {
+  const parts = (instant: Date) =>
+    Object.fromEntries(
+      new Intl.DateTimeFormat('en-US', {
+        timeZone: timezone,
+        hourCycle: 'h23',
+        year: 'numeric',
+        month: 'numeric',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: 'numeric'
+      })
+        .formatToParts(instant)
+        .filter((part) => part.type !== 'literal')
+        .map((part) => [part.type, Number(part.value)])
+    );
+  const today = parts(new Date());
+  // The wanted wall-clock time read as if it were UTC, then corrected by the
+  // zone's offset at that moment.
+  const asUtc = Date.UTC(today.year, today.month - 1, today.day + days, hour, minute);
+  const shown = parts(new Date(asUtc));
+  const offset =
+    Date.UTC(shown.year, shown.month - 1, shown.day, shown.hour, shown.minute) -
+    asUtc;
+  return new Date(asUtc - offset);
+}
+
+const MAPLE_TIMEZONE = 'America/Chicago';
+const HARBOR_TIMEZONE = 'America/Los_Angeles';
+
 type SeedPatient = {
   id: string;
   name: string;
@@ -53,7 +92,7 @@ export const seedClinics: SeedClinic[] = [
     organizationId:
       getEnvVar('SEED_MAPLE_ORG_ID') || '11111111-1111-4111-8111-111111111111',
     name: 'Maple Street Clinic',
-    timezone: 'America/Chicago',
+    timezone: MAPLE_TIMEZONE,
     patients: [
       {
         id: '1a000000-0000-4000-8000-000000000001',
@@ -103,11 +142,47 @@ export const seedClinics: SeedClinic[] = [
       {
         id: '5a000000-0000-4000-8000-000000000002',
         patientId: '1a000000-0000-4000-8000-000000000002',
-        scheduledAt: fromNow(20),
+        scheduledAt: clinicTime(MAPLE_TIMEZONE, 1, 9, 30),
         visitType: VisitType.NEW_PATIENT,
         durationMinutes: 45,
         status: VisitStatus.SCHEDULED,
         reason: 'New patient intake; recurring knee pain'
+      },
+      {
+        id: '5a000000-0000-4000-8000-000000000005',
+        patientId: '1a000000-0000-4000-8000-000000000001',
+        scheduledAt: clinicTime(MAPLE_TIMEZONE, 0, 10, 0),
+        visitType: VisitType.FOLLOW_UP,
+        durationMinutes: 30,
+        status: VisitStatus.SCHEDULED,
+        reason: 'Blood pressure re-check and lab results'
+      },
+      {
+        id: '5a000000-0000-4000-8000-000000000006',
+        patientId: '1a000000-0000-4000-8000-000000000003',
+        scheduledAt: clinicTime(MAPLE_TIMEZONE, 0, 14, 30),
+        visitType: VisitType.TELEHEALTH,
+        durationMinutes: 20,
+        status: VisitStatus.SCHEDULED,
+        reason: 'Migraine medication check-in'
+      },
+      {
+        id: '5a000000-0000-4000-8000-000000000007',
+        patientId: '1a000000-0000-4000-8000-000000000002',
+        scheduledAt: clinicTime(MAPLE_TIMEZONE, 0, 16, 15),
+        visitType: VisitType.FOLLOW_UP,
+        durationMinutes: 15,
+        status: VisitStatus.SCHEDULED,
+        reason: 'Knee brace fitting'
+      },
+      {
+        id: '5a000000-0000-4000-8000-000000000008',
+        patientId: '1a000000-0000-4000-8000-000000000003',
+        scheduledAt: clinicTime(MAPLE_TIMEZONE, 1, 13, 0),
+        visitType: VisitType.PROCEDURE,
+        durationMinutes: 60,
+        status: VisitStatus.SCHEDULED,
+        reason: 'Allergy skin test'
       },
       {
         id: '5a000000-0000-4000-8000-000000000003',
@@ -133,7 +208,7 @@ export const seedClinics: SeedClinic[] = [
     organizationId:
       getEnvVar('SEED_HARBOR_ORG_ID') || '22222222-2222-4222-8222-222222222222',
     name: 'Harbor Family Practice',
-    timezone: 'America/Los_Angeles',
+    timezone: HARBOR_TIMEZONE,
     patients: [
       {
         id: '2b000000-0000-4000-8000-000000000001',
@@ -164,11 +239,38 @@ export const seedClinics: SeedClinic[] = [
       {
         id: '5b000000-0000-4000-8000-000000000001',
         patientId: '2b000000-0000-4000-8000-000000000001',
-        scheduledAt: fromNow(6),
+        scheduledAt: clinicTime(HARBOR_TIMEZONE, 0, 11, 0),
         visitType: VisitType.FOLLOW_UP,
         durationMinutes: 30,
         status: VisitStatus.SCHEDULED,
         reason: 'Quarterly diabetes check'
+      },
+      {
+        id: '5b000000-0000-4000-8000-000000000004',
+        patientId: '2b000000-0000-4000-8000-000000000002',
+        scheduledAt: clinicTime(HARBOR_TIMEZONE, 0, 15, 45),
+        visitType: VisitType.FOLLOW_UP,
+        durationMinutes: 20,
+        status: VisitStatus.SCHEDULED,
+        reason: 'Review of annual physical lab results'
+      },
+      {
+        id: '5b000000-0000-4000-8000-000000000005',
+        patientId: '2b000000-0000-4000-8000-000000000003',
+        scheduledAt: clinicTime(HARBOR_TIMEZONE, 1, 9, 0),
+        visitType: VisitType.NEW_PATIENT,
+        durationMinutes: 45,
+        status: VisitStatus.SCHEDULED,
+        reason: 'Sleep clinic intake'
+      },
+      {
+        id: '5b000000-0000-4000-8000-000000000006',
+        patientId: '2b000000-0000-4000-8000-000000000001',
+        scheduledAt: clinicTime(HARBOR_TIMEZONE, 1, 14, 0),
+        visitType: VisitType.TELEHEALTH,
+        durationMinutes: 15,
+        status: VisitStatus.SCHEDULED,
+        reason: 'Glucose log review'
       },
       {
         id: '5b000000-0000-4000-8000-000000000002',

@@ -1,0 +1,426 @@
+import React, { useMemo, useState } from 'react';
+import { NavLink } from 'react-router-dom';
+import { visitsApi, type NewVisit, type Visit, type VisitEstimate, type VisitReminder, type VisitSummary, type VisitType } from '../api';
+import { Empty, Failed, Loading, Note, Pill, dateTimeOf, dayKey, dayOf, money, timeOf, useAction, useLoad, visitTypes } from '../ui';
+
+function StatusPill({ visit }: { visit: VisitSummary }) {
+  if (visit.status === 'completed') return <Pill tone="ok">Completed</Pill>;
+  if (visit.status === 'cancelled') return <Pill tone="bad">Cancelled</Pill>;
+  if (visit.reminderSentAt) return <Pill tone="ok">Reminder sent</Pill>;
+  return <Pill tone="plain">Scheduled</Pill>;
+}
+
+function NewVisitForm({ onDone, onClose }: { onDone: () => void; onClose: () => void }) {
+  const patients = useLoad(() => visitsApi.listPatients(), []);
+  const create = useAction<Visit>();
+  const [form, setForm] = useState({ patientId: '', when: '', visitType: 'follow-up' as VisitType, durationMinutes: 30, reason: '' });
+  return (
+    <form
+      className="mock wide-mock"
+      onSubmit={async event => {
+        event.preventDefault();
+        const body: NewVisit = {
+          patientId: form.patientId,
+          scheduledAt: new Date(form.when).toISOString(),
+          visitType: form.visitType,
+          durationMinutes: form.durationMinutes,
+          reason: form.reason,
+        };
+        if (await create.run(() => visitsApi.createVisit(body))) onDone();
+      }}
+    >
+      <div className="panel-head">
+        <span>New visit</span>
+        <button type="button" className="ghost-btn" onClick={onClose}>
+          Close
+        </button>
+      </div>
+      {patients.loading && <Loading>Loading patients…</Loading>}
+      {patients.error && <Failed message={patients.error} retry={patients.reload} />}
+      {patients.data && patients.data.length === 0 && (
+        <Empty>
+          Add a patient first on the <NavLink className="text-link" to="/patients">Patients</NavLink> screen.
+        </Empty>
+      )}
+      {patients.data && patients.data.length > 0 && (
+        <>
+          <label>
+            Patient
+            <select required value={form.patientId} onChange={event => setForm({ ...form, patientId: event.target.value })}>
+              <option value="">Choose a patient</option>
+              {patients.data.map(patient => (
+                <option key={patient.id} value={patient.id}>
+                  {patient.name} · born {patient.birthYear}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="pair">
+            <label>
+              Day and time (your time)
+              <input type="datetime-local" required value={form.when} onChange={event => setForm({ ...form, when: event.target.value })} />
+            </label>
+            <label>
+              Minutes
+              <input
+                type="number"
+                min={5}
+                max={480}
+                step={5}
+                required
+                value={form.durationMinutes}
+                onChange={event => setForm({ ...form, durationMinutes: Number(event.target.value) })}
+              />
+            </label>
+          </div>
+          <label>
+            Visit type
+            <select value={form.visitType} onChange={event => setForm({ ...form, visitType: event.target.value as VisitType })}>
+              {Object.entries(visitTypes).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Reason
+            <input required value={form.reason} onChange={event => setForm({ ...form, reason: event.target.value })} />
+          </label>
+          <div className="row-actions">
+            <button className="solid-btn" disabled={create.busy}>
+              {create.busy ? 'Booking…' : 'Book visit'}
+            </button>
+          </div>
+          {create.error && <Note tone="bad">{create.error}</Note>}
+        </>
+      )}
+    </form>
+  );
+}
+
+function Detail({ id, timeZone, onChanged, onClose }: { id: string; timeZone?: string; onChanged: () => void; onClose: () => void }) {
+  const loaded = useLoad(() => visitsApi.getVisit(id), [id]);
+  const [fresh, setFresh] = useState<Visit | null>(null);
+  const [insured, setInsured] = useState(true);
+  const [note, setNote] = useState('');
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const estimate = useAction<VisitEstimate>();
+  const reminder = useAction<VisitReminder>();
+  const complete = useAction<Visit>();
+  const summary = useAction<Visit>();
+  const cancel = useAction<Visit>();
+
+  const visit = fresh ?? loaded.data;
+  const updated = (next: Visit | undefined) => {
+    if (!next) return;
+    setFresh(next);
+    onChanged();
+  };
+  const anyBusy = estimate.busy || reminder.busy || complete.busy || summary.busy || cancel.busy;
+
+  return (
+    <aside className="mock wide-mock detail" aria-label="Visit details">
+      <div className="panel-head">
+        <span>{visit ? visit.patientName : 'Visit'}</span>
+        <button type="button" className="ghost-btn" onClick={onClose}>
+          Close
+        </button>
+      </div>
+      {loaded.loading && !visit && <Loading>Loading visit…</Loading>}
+      {loaded.error && !visit && <Failed message={loaded.error} retry={loaded.reload} />}
+      {visit && (
+        <>
+          <div className="mock-row wrap">
+            <span className="mono">{dateTimeOf(visit.scheduledAt, timeZone)}</span>
+            <span className="muted">
+              {visitTypes[visit.visitType] ?? visit.visitType} · {visit.durationMinutes} min
+            </span>
+            <span className="row-end">
+              <StatusPill visit={visit} />
+            </span>
+          </div>
+          <div className="mock-row">
+            <span className="muted">Reason</span>
+            <span>{visit.reason}</span>
+          </div>
+
+          <h3 className="block-title">Estimate</h3>
+          <div className="row-actions">
+            <label className="check">
+              <input type="checkbox" checked={insured} onChange={event => setInsured(event.target.checked)} />
+              Patient has insurance
+            </label>
+            <button
+              type="button"
+              className="ghost-btn"
+              disabled={anyBusy}
+              onClick={async () => {
+                const result = await estimate.run(() => visitsApi.estimateVisit(id, insured));
+                if (result) {
+                  setFresh({ ...visit, estimateCents: result.estimateCents });
+                  onChanged();
+                }
+              }}
+            >
+              {estimate.busy ? 'Pricing…' : 'Get estimate'}
+            </button>
+          </div>
+          {estimate.result && (
+            <>
+              {estimate.result.lines.map((line, index) => (
+                <div className="mock-row" key={index}>
+                  <span className={line.cents < 0 ? 'muted' : ''}>{line.label}</span>
+                  <span className="grow" />
+                  <span className={line.cents < 0 ? 'mono muted' : 'mono'}>{money(line.cents)}</span>
+                </div>
+              ))}
+              <div className="mock-row total">
+                <span>Estimate</span>
+                <span className="grow" />
+                <span className="mono">{money(estimate.result.estimateCents)}</span>
+              </div>
+              <div className="mock-note">Priced by the Rust service · saved on the visit</div>
+            </>
+          )}
+          {!estimate.result && visit.estimateCents !== undefined && (
+            <div className="mock-row total">
+              <span>Saved estimate</span>
+              <span className="grow" />
+              <span className="mono">{money(visit.estimateCents)}</span>
+            </div>
+          )}
+          {estimate.error && <Note tone="bad">Estimate failed. {estimate.error}</Note>}
+
+          {visit.status === 'scheduled' && (
+            <>
+              <h3 className="block-title">Reminder</h3>
+              <div className="row-actions">
+                <span className="muted small">Date, time and clinic name only. Never the reason.</span>
+                <button type="button" className="ghost-btn" disabled={anyBusy} onClick={async () => {
+                  const result = await reminder.run(() => visitsApi.remindVisit(id));
+                  if (result) {
+                    setFresh({ ...visit, reminderSentAt: result.reminderSentAt });
+                    onChanged();
+                  }
+                }}>
+                  {reminder.busy ? 'Sending…' : visit.reminderSentAt ? 'Send again' : 'Send reminder'}
+                </button>
+              </div>
+              {reminder.result && (
+                <>
+                  {(['email', 'sms'] as const).map(channel => {
+                    const outcome = reminder.result![channel];
+                    return (
+                      <div className="mock-row" key={channel}>
+                        <span>{channel === 'email' ? 'Email' : 'Text'}</span>
+                        <span className="muted clip">{outcome.sent ? '' : outcome.error || 'Not sent'}</span>
+                        <span className="row-end">
+                          <Pill tone={outcome.sent ? 'ok' : 'bad'}>{outcome.sent ? 'Sent' : 'Failed'}</Pill>
+                        </span>
+                      </div>
+                    );
+                  })}
+                </>
+              )}
+              {reminder.error && <Note tone="bad">Reminder failed. {reminder.error}</Note>}
+            </>
+          )}
+
+          {visit.status === 'scheduled' && (
+            <form
+              className="stack"
+              onSubmit={async event => {
+                event.preventDefault();
+                updated(await complete.run(() => visitsApi.completeVisit(id, note.trim())));
+              }}
+            >
+              <h3 className="block-title">Complete</h3>
+              <label>
+                Clinician note
+                <textarea
+                  required
+                  rows={3}
+                  placeholder="Sore throat for three days. No fever. Rest and fluids."
+                  value={note}
+                  onChange={event => setNote(event.target.value)}
+                />
+              </label>
+              <div className="row-actions">
+                <span className="muted small">Finishing the visit suggests medical codes.</span>
+                <button className="ghost-btn" disabled={anyBusy}>
+                  {complete.busy ? 'Finishing…' : 'Complete visit'}
+                </button>
+              </div>
+              {complete.error && <Note tone="bad">Could not complete. {complete.error}</Note>}
+            </form>
+          )}
+
+          {visit.status === 'completed' && (
+            <>
+              <h3 className="block-title">Note and codes</h3>
+              {visit.clinicianNote && (
+                <div className="mock-row">
+                  <span>{visit.clinicianNote}</span>
+                </div>
+              )}
+              {visit.codes.map(code => (
+                <div className="mock-row" key={code.code}>
+                  <span className="mono">{code.code}</span>
+                  <span className="muted">{code.description}</span>
+                </div>
+              ))}
+              {visit.codes.length === 0 && <Empty>No codes were suggested for this note.</Empty>}
+              {visit.codes.length > 0 && <div className="mock-note">Suggested · not submitted</div>}
+            </>
+          )}
+
+          <h3 className="block-title">Summary</h3>
+          {visit.summary && (
+            <div className="mock-row">
+              <span>{visit.summary}</span>
+            </div>
+          )}
+          <div className="row-actions">
+            <span className="muted small">Two plain sentences, written by AI.</span>
+            <button type="button" className="ghost-btn" disabled={anyBusy} onClick={async () => updated(await summary.run(() => visitsApi.summarizeVisit(id)))}>
+              {summary.busy ? 'Writing…' : visit.summary ? 'Write again' : 'Write summary'}
+            </button>
+          </div>
+          {summary.error && <Note tone="bad">Summary failed. {summary.error}</Note>}
+
+          {visit.status === 'scheduled' && (
+            <>
+              <h3 className="block-title">Cancel</h3>
+              <div className="row-actions">
+                {confirmCancel ? (
+                  <>
+                    <span className="small">Cancel this visit?</span>
+                    <span className="btn-pair">
+                      <button
+                        type="button"
+                        className="solid-btn"
+                        disabled={anyBusy}
+                        onClick={async () => {
+                          updated(await cancel.run(() => visitsApi.cancelVisit(id)));
+                          setConfirmCancel(false);
+                        }}
+                      >
+                        {cancel.busy ? 'Cancelling…' : 'Yes, cancel'}
+                      </button>
+                      <button type="button" className="ghost-btn" disabled={anyBusy} onClick={() => setConfirmCancel(false)}>
+                        Keep it
+                      </button>
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="muted small">The patient is not told unless you send a message.</span>
+                    <button type="button" className="ghost-btn danger" disabled={anyBusy} onClick={() => setConfirmCancel(true)}>
+                      Cancel visit
+                    </button>
+                  </>
+                )}
+              </div>
+              {cancel.error && <Note tone="bad">Could not cancel. {cancel.error}</Note>}
+            </>
+          )}
+          {cancel.result && <Note tone="ok">Visit cancelled.</Note>}
+          {complete.result && <Note tone="ok">Visit completed.</Note>}
+        </>
+      )}
+    </aside>
+  );
+}
+
+export function Visits() {
+  const [range, setRange] = useState<'upcoming' | 'all'>('upcoming');
+  const [open, setOpen] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const clinic = useLoad(() => visitsApi.getClinic().catch(() => null), []);
+  const timeZone = clinic.data?.timezone;
+  const visits = useLoad(() => {
+    if (range === 'all') return visitsApi.listVisits();
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    return visitsApi.listVisits({ from: start.toISOString() });
+  }, [range]);
+
+  const days = useMemo(() => {
+    const sorted = [...(visits.data ?? [])].sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
+    const today = dayKey(new Date(), timeZone);
+    const groups: { key: string; label: string; rows: VisitSummary[] }[] = [];
+    for (const visit of sorted) {
+      const key = dayKey(visit.scheduledAt, timeZone);
+      const last = groups[groups.length - 1];
+      if (last?.key === key) last.rows.push(visit);
+      else groups.push({ key, label: key === today ? 'Today' : dayOf(visit.scheduledAt, timeZone), rows: [visit] });
+    }
+    return groups;
+  }, [visits.data, timeZone]);
+
+  return (
+    <div className="screen">
+      <div className="screen-head">
+        <div>
+          <h1>Visits</h1>
+          <p className="muted">
+            {range === 'upcoming' ? 'Today and what is coming up.' : 'Every visit, oldest first.'}
+            {timeZone ? ` Times are in the clinic’s time zone (${timeZone.replace(/_/g, ' ')}).` : ''}
+          </p>
+        </div>
+        <div className="btn-pair">
+          <button type="button" className="ghost-btn" onClick={() => setRange(range === 'upcoming' ? 'all' : 'upcoming')}>
+            {range === 'upcoming' ? 'Show past visits' : 'Hide past visits'}
+          </button>
+          <button type="button" className="solid-btn" onClick={() => { setAdding(true); setOpen(null); }}>
+            New visit
+          </button>
+        </div>
+      </div>
+
+      <div className={open || adding ? 'split-view has-side' : 'split-view'}>
+        <div className="window flat">
+          <div className="table">
+            <div className="tr th">
+              <span>Time</span>
+              <span>Patient</span>
+              <span>Visit</span>
+              <span>Length</span>
+              <span>Status</span>
+            </div>
+            {visits.loading && !visits.data && <Loading>Loading visits…</Loading>}
+            {visits.error && <Failed message={visits.error} retry={visits.reload} />}
+            {visits.data && days.length === 0 && (
+              <Empty>{range === 'upcoming' ? 'No visits today or coming up. Book one with “New visit”.' : 'No visits yet.'}</Empty>
+            )}
+            {days.map(day => (
+              <React.Fragment key={day.key}>
+                <div className="day">{day.label}</div>
+                {day.rows.map(visit => (
+                  <button
+                    type="button"
+                    className={visit.id === open ? 'tr row-btn on' : 'tr row-btn'}
+                    key={visit.id}
+                    aria-expanded={visit.id === open}
+                    onClick={() => { setOpen(visit.id === open ? null : visit.id); setAdding(false); }}
+                  >
+                    <span className="mono">{timeOf(visit.scheduledAt, timeZone)}</span>
+                    <span className="clip">{visit.patientName}</span>
+                    <span className="muted">{visitTypes[visit.visitType] ?? visit.visitType}</span>
+                    <span className="mono muted">{visit.durationMinutes} min</span>
+                    <span>
+                      <StatusPill visit={visit} />
+                    </span>
+                  </button>
+                ))}
+              </React.Fragment>
+            ))}
+          </div>
+        </div>
+        {adding && <NewVisitForm onClose={() => setAdding(false)} onDone={() => { setAdding(false); visits.reload(); }} />}
+        {open && !adding && <Detail key={open} id={open} timeZone={timeZone} onChanged={visits.reload} onClose={() => setOpen(null)} />}
+      </div>
+    </div>
+  );
+}

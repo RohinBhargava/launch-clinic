@@ -167,6 +167,12 @@ const environmentConfig = configInjector.chain({
     type: optional(string),
     value: getEnvVar('PRICING_URL')
   },
+  //! local containers only: lets the pricing client use plain http to a service name (never set where traffic leaves the machine)
+  PRICING_ALLOW_PLAINTEXT_DEVELOPMENT: {
+    lifetime: Lifetime.Singleton,
+    type: optional(string),
+    value: getEnvVar('PRICING_ALLOW_PLAINTEXT_DEVELOPMENT')
+  },
   REMINDERS_URL: {
     lifetime: Lifetime.Singleton,
     type: optional(string),
@@ -286,8 +292,11 @@ const runtimeDependencies = environmentConfig.chain({
   PricingClient: {
     lifetime: Lifetime.Singleton,
     type: type<PricingClient>(),
-    factory: ({ PRICING_URL }) =>
-      createPricingClient({ pricingUrl: PRICING_URL })
+    factory: ({ PRICING_URL, PRICING_ALLOW_PLAINTEXT_DEVELOPMENT }) =>
+      createPricingClient({
+        pricingUrl: PRICING_URL,
+        allowPlaintextDevelopment: PRICING_ALLOW_PLAINTEXT_DEVELOPMENT === 'true'
+      })
   },
   ReminderQueueClient: {
     lifetime: Lifetime.Singleton,

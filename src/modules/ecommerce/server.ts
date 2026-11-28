@@ -20,6 +20,7 @@ import { paymentRouter } from './api/routes/payment.routes';
 import { productRouter } from './api/routes/product.routes';
 import { variantRouter } from './api/routes/variant.routes';
 import { webhookRouter } from './api/routes/webhook.routes';
+import { shopRouter } from './api/routes/shop.routes';
 import { ci, tokens } from './bootstrapper';
 import { platformEventsRouter } from './api/routes/platformEvents.routes';
 
@@ -62,6 +63,7 @@ app.use(checkoutRouter);
 app.use(orderRouter);
 app.use(paymentRouter);
 app.use(webhookRouter);
+app.use(shopRouter);
 
 //! starts the server
 // hyper-express returns a Promise from listen; nothing awaits startup here.

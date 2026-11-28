@@ -26,6 +26,7 @@ export {
   number,
   optional,
   PERMISSIONS,
+  PLATFORM_VIEWER_ROLES,
   record,
   ROLES,
   schemaValidator,

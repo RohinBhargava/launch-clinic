@@ -123,6 +123,80 @@ export const deleteProduct = handlers.delete(
 );
 
 /**
+ * Loads one catalog page: products with their variants and stock. Shared by
+ * the service-to-service catalog route below and the browser-facing shop
+ * route (shop.controller.ts), so both list exactly the same thing.
+ */
+export async function loadCatalogPage(query: {
+  ids?: string[];
+  title?: string;
+  limit?: number;
+  offset?: number;
+}) {
+  const { ids, title } = query;
+  const limit = Math.min(
+    Math.max(query.limit ?? CATALOG_DEFAULT_LIMIT, 1),
+    CATALOG_MAX_LIMIT
+  );
+  const offset = Math.max(query.offset ?? 0, 0);
+
+  // The page is taken in SQL, not sliced out of the whole catalog in
+  // memory: the response was already bounded, but reading every product to
+  // return a couple of dozen left the database doing work proportional to
+  // the merchant's catalog rather than to the screen being rendered.
+  const catalogLookup = catalogLookupServiceFactory();
+  const { ids: pageIds, total } = await catalogLookup.findProductPage({
+    ...(ids ? { ids } : {}),
+    ...(title != null ? { title } : {}),
+    limit,
+    offset
+  });
+  // listProducts does not promise an order, so restore the one the page was
+  // taken in — otherwise page 2 could repeat or skip what page 1 showed.
+  const fetched = pageIds.length
+    ? await serviceFactory().listProducts({ ids: pageIds })
+    : [];
+  const byId = new Map(fetched.map((product) => [product.id, product]));
+  const page = pageIds
+    .map((id) => byId.get(id))
+    .filter(
+      (product): product is NonNullable<typeof product> => product != null
+    );
+  const variantIds = await catalogLookup.findVariantIdsByProductIds(
+    page.map((product) => product.id)
+  );
+  const [variants, stock] = await Promise.all([
+    variantIds.length
+      ? variantServiceFactory().listVariants({ ids: variantIds })
+      : Promise.resolve([]),
+    catalogLookup.findStockByVariantIds(variantIds)
+  ]);
+
+  const variantsByProduct = new Map<string, typeof variants>();
+  for (const variant of variants) {
+    const bucket = variantsByProduct.get(variant.productId);
+    if (bucket) {
+      bucket.push(variant);
+    } else {
+      variantsByProduct.set(variant.productId, [variant]);
+    }
+  }
+
+  return {
+    products: page.map((product) => ({
+      ...product,
+      variants: (variantsByProduct.get(product.id) ?? []).map((variant) => ({
+        ...variant,
+        stock: stock[variant.id]
+      }))
+    })),
+    total,
+    limit,
+    offset
+  };
+}
+
+/**
  * Catalog search/filter. `ids`/`title` are product-level and
  * resolved directly by the product service. `minPriceCents`/`maxPriceCents`/
  * `inStock`/`optionName`+`optionValue` are variant-level — Product itself
@@ -167,67 +241,7 @@ export const listCatalog = handlers.get(
     responses: { 200: CatalogPageSchema }
   },
   async (req, res) => {
-    const { ids, title } = req.query;
-    const limit = Math.min(
-      Math.max(req.query.limit ?? CATALOG_DEFAULT_LIMIT, 1),
-      CATALOG_MAX_LIMIT
-    );
-    const offset = Math.max(req.query.offset ?? 0, 0);
-
-    // The page is taken in SQL, not sliced out of the whole catalog in
-    // memory: the response was already bounded, but reading every product to
-    // return a couple of dozen left the database doing work proportional to
-    // the merchant's catalog rather than to the screen being rendered.
-    const catalogLookup = catalogLookupServiceFactory();
-    const { ids: pageIds, total } = await catalogLookup.findProductPage({
-      ...(ids ? { ids } : {}),
-      ...(title != null ? { title } : {}),
-      limit,
-      offset
-    });
-    // listProducts does not promise an order, so restore the one the page was
-    // taken in — otherwise page 2 could repeat or skip what page 1 showed.
-    const fetched = pageIds.length
-      ? await serviceFactory().listProducts({ ids: pageIds })
-      : [];
-    const byId = new Map(fetched.map((product) => [product.id, product]));
-    const page = pageIds
-      .map((id) => byId.get(id))
-      .filter(
-        (product): product is NonNullable<typeof product> => product != null
-      );
-    const variantIds = await catalogLookup.findVariantIdsByProductIds(
-      page.map((product) => product.id)
-    );
-    const [variants, stock] = await Promise.all([
-      variantIds.length
-        ? variantServiceFactory().listVariants({ ids: variantIds })
-        : Promise.resolve([]),
-      catalogLookup.findStockByVariantIds(variantIds)
-    ]);
-
-    const variantsByProduct = new Map<string, typeof variants>();
-    for (const variant of variants) {
-      const bucket = variantsByProduct.get(variant.productId);
-      if (bucket) {
-        bucket.push(variant);
-      } else {
-        variantsByProduct.set(variant.productId, [variant]);
-      }
-    }
-
-    res.status(200).json({
-      products: page.map((product) => ({
-        ...product,
-        variants: (variantsByProduct.get(product.id) ?? []).map((variant) => ({
-          ...variant,
-          stock: stock[variant.id]
-        }))
-      })),
-      total,
-      limit,
-      offset
-    });
+    res.status(200).json(await loadCatalogPage(req.query));
   }
 );
 

@@ -177,7 +177,7 @@ services:
       POSTGRES_PASSWORD: postgresql
       POSTGRES_HOST_AUTH_METHOD: trust
     ports:
-    - 127.0.0.1:5432:5432
+    - 127.0.0.1:${POSTGRES_PORT:-5432}:5432
     networks:
     - launch-clinic-network
     volumes:
@@ -205,10 +205,10 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       OTEL_SERVICE_NAME: launch-clinic-iam
       ENCRYPTION_KEY: 7BWeNminCrRlLxMpVrObGG9/S/js5Xtw2icdASiPuTY=
-      BETTER_AUTH_SECRET: ''
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set the sign-in secret in .env (./dev.sh env writes it)}
       BETTER_AUTH_BASE_PATH: /api/auth
-      CORS_ORIGINS: http://localhost:3001
-      HMAC_SECRET_KEY: ''
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      HMAC_SECRET_KEY: ${HMAC_SECRET_KEY:?Set the shared service key in .env (./dev.sh env writes it)}
       JWKS_PUBLIC_KEY_URL: http://iam:8000/api/auth/jwks
       REDIS_URL: redis://redis:6379/0
       DB_NAME: launch-clinic-iam-dev
@@ -262,7 +262,7 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       OTEL_SERVICE_NAME: launch-clinic-ecommerce
       ENCRYPTION_KEY: 7BWeNminCrRlLxMpVrObGG9/S/js5Xtw2icdASiPuTY=
-      HMAC_SECRET_KEY: ''
+      HMAC_SECRET_KEY: ${HMAC_SECRET_KEY:?Set the shared service key in .env (./dev.sh env writes it)}
       JWKS_PUBLIC_KEY_URL: http://iam:8000/api/auth/jwks
       REDIS_URL: redis://redis:6379/1
       DB_NAME: launch-clinic-ecommerce-dev
@@ -270,6 +270,14 @@ services:
       DB_USER: ecommerce_app
       DB_PASSWORD: postgresql
       DB_PORT: '5432'
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      ORDER_EVENT_QUEUE: order-events
+      STRIPE_API_KEY: ${STRIPE_API_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      PAYPAL_CLIENT_ID: ${PAYPAL_CLIENT_ID:-replace-with-paypal-client-id}
+      PAYPAL_CLIENT_SECRET: ${PAYPAL_CLIENT_SECRET:-replace-with-paypal-client-secret}
+      PAYPAL_BASE_URL: https://api-m.sandbox.paypal.com
+      PAYPAL_WEBHOOK_ID: replace-with-paypal-webhook-id
       JWT_ISSUER: ${JWT_ISSUER:?Configure the trusted IAM session issuer}
       JWT_AUDIENCE: ${JWT_AUDIENCE:?Configure the trusted IAM session audience}
       PLATFORM_GATEWAY_URL: http://gateway-mock:8080
@@ -321,7 +329,7 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       OTEL_SERVICE_NAME: launch-clinic-ecommerce
       ENCRYPTION_KEY: 7BWeNminCrRlLxMpVrObGG9/S/js5Xtw2icdASiPuTY=
-      HMAC_SECRET_KEY: ''
+      HMAC_SECRET_KEY: ${HMAC_SECRET_KEY:?Set the shared service key in .env (./dev.sh env writes it)}
       JWKS_PUBLIC_KEY_URL: http://iam:8000/api/auth/jwks
       REDIS_URL: redis://redis:6379/1
       DB_NAME: launch-clinic-ecommerce-dev
@@ -329,9 +337,21 @@ services:
       DB_USER: ecommerce_app
       DB_PASSWORD: postgresql
       DB_PORT: '5432'
+      ORDER_EVENT_QUEUE: order-events
+      STRIPE_API_KEY: ${STRIPE_API_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      PAYPAL_CLIENT_ID: ${PAYPAL_CLIENT_ID:-replace-with-paypal-client-id}
+      PAYPAL_CLIENT_SECRET: ${PAYPAL_CLIENT_SECRET:-replace-with-paypal-client-secret}
+      PAYPAL_BASE_URL: https://api-m.sandbox.paypal.com
+      PAYPAL_WEBHOOK_ID: replace-with-paypal-webhook-id
       JWT_ISSUER: ${JWT_ISSUER:?Configure the trusted IAM session issuer}
       JWT_AUDIENCE: ${JWT_AUDIENCE:?Configure the trusted IAM session audience}
+      PLATFORM_GATEWAY_URL: http://gateway-mock:8080
+      INSTANCE_ID: local-instance
+      INSTANCE_HMAC_KEY: local-dev-instance-key
     depends_on:
+      gateway-mock:
+        condition: service_started
       redis:
         condition: service_started
       postgresql:
@@ -365,7 +385,7 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       OTEL_SERVICE_NAME: launch-clinic-cac
       ENCRYPTION_KEY: 7BWeNminCrRlLxMpVrObGG9/S/js5Xtw2icdASiPuTY=
-      HMAC_SECRET_KEY: ''
+      HMAC_SECRET_KEY: ${HMAC_SECRET_KEY:?Set the shared service key in .env (./dev.sh env writes it)}
       JWKS_PUBLIC_KEY_URL: http://iam:8000/api/auth/jwks
       REDIS_URL: redis://redis:6379/2
       DB_NAME: launch-clinic-cac-dev
@@ -417,7 +437,7 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       OTEL_SERVICE_NAME: launch-clinic-cac
       ENCRYPTION_KEY: 7BWeNminCrRlLxMpVrObGG9/S/js5Xtw2icdASiPuTY=
-      HMAC_SECRET_KEY: ''
+      HMAC_SECRET_KEY: ${HMAC_SECRET_KEY:?Set the shared service key in .env (./dev.sh env writes it)}
       JWKS_PUBLIC_KEY_URL: http://iam:8000/api/auth/jwks
       REDIS_URL: redis://redis:6379/2
       DB_NAME: launch-clinic-cac-dev
@@ -455,7 +475,7 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       OTEL_SERVICE_NAME: launch-clinic-ecommerce
       ENCRYPTION_KEY: 7BWeNminCrRlLxMpVrObGG9/S/js5Xtw2icdASiPuTY=
-      HMAC_SECRET_KEY: ''
+      HMAC_SECRET_KEY: ${HMAC_SECRET_KEY:?Set the shared service key in .env (./dev.sh env writes it)}
       JWKS_PUBLIC_KEY_URL: http://iam:8000/api/auth/jwks
       REDIS_URL: redis://redis:6379/1
       DB_NAME: launch-clinic-ecommerce-dev
@@ -463,6 +483,13 @@ services:
       DB_USER: ecommerce_owner
       DB_PASSWORD: postgresql
       DB_PORT: '5432'
+      ORDER_EVENT_QUEUE: order-events
+      STRIPE_API_KEY: ${STRIPE_API_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      PAYPAL_CLIENT_ID: ${PAYPAL_CLIENT_ID:-replace-with-paypal-client-id}
+      PAYPAL_CLIENT_SECRET: ${PAYPAL_CLIENT_SECRET:-replace-with-paypal-client-secret}
+      PAYPAL_BASE_URL: https://api-m.sandbox.paypal.com
+      PAYPAL_WEBHOOK_ID: replace-with-paypal-webhook-id
       JWT_ISSUER: ${JWT_ISSUER:?Configure the trusted IAM session issuer}
       JWT_AUDIENCE: ${JWT_AUDIENCE:?Configure the trusted IAM session audience}
     depends_on:
@@ -493,10 +520,10 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       OTEL_SERVICE_NAME: launch-clinic-iam
       ENCRYPTION_KEY: 7BWeNminCrRlLxMpVrObGG9/S/js5Xtw2icdASiPuTY=
-      BETTER_AUTH_SECRET: ''
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set the sign-in secret in .env (./dev.sh env writes it)}
       BETTER_AUTH_BASE_PATH: /api/auth
-      CORS_ORIGINS: http://localhost:3001
-      HMAC_SECRET_KEY: ''
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      HMAC_SECRET_KEY: ${HMAC_SECRET_KEY:?Set the shared service key in .env (./dev.sh env writes it)}
       JWKS_PUBLIC_KEY_URL: http://iam:8000/api/auth/jwks
       REDIS_URL: redis://redis:6379/0
       DB_NAME: launch-clinic-iam-dev
@@ -536,7 +563,7 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       OTEL_SERVICE_NAME: launch-clinic-visits
       ENCRYPTION_KEY: 7BWeNminCrRlLxMpVrObGG9/S/js5Xtw2icdASiPuTY=
-      HMAC_SECRET_KEY: ''
+      HMAC_SECRET_KEY: ${HMAC_SECRET_KEY:?Set the shared service key in .env (./dev.sh env writes it)}
       JWKS_PUBLIC_KEY_URL: http://iam:8000/api/auth/jwks
       REDIS_URL: redis://redis:6379/3
       DB_NAME: launch-clinic-visits-dev
@@ -550,8 +577,9 @@ services:
       IAM_URL: http://iam:8000
       CAC_URL: http://cac:8002
       PRICING_URL: http://pricing:8004
-      REMINDERS_URL: http://reminders:8005
-      FORKLAUNCH_SCHEDULE_SECRET: ${FORKLAUNCH_SCHEDULE_SECRET:-local-dev-schedule-secret}
+      PRICING_ALLOW_PLAINTEXT_DEVELOPMENT: ${PRICING_ALLOW_PLAINTEXT_DEVELOPMENT:-false}
+      REMINDERS_URL: http://reminders-server:8005
+      FORKLAUNCH_SCHEDULE_SECRET: ${FORKLAUNCH_SCHEDULE_SECRET:-}
       PLATFORM_GATEWAY_URL: http://gateway-mock:8080
       INSTANCE_ID: local-instance
       INSTANCE_HMAC_KEY: local-dev-instance-key
@@ -599,7 +627,7 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       OTEL_SERVICE_NAME: launch-clinic-visits
       ENCRYPTION_KEY: 7BWeNminCrRlLxMpVrObGG9/S/js5Xtw2icdASiPuTY=
-      HMAC_SECRET_KEY: ''
+      HMAC_SECRET_KEY: ${HMAC_SECRET_KEY:?Set the shared service key in .env (./dev.sh env writes it)}
       JWKS_PUBLIC_KEY_URL: http://iam:8000/api/auth/jwks
       REDIS_URL: redis://redis:6379/3
       DB_NAME: launch-clinic-visits-dev
@@ -837,7 +865,8 @@ services:
       DB_USER: reminders_server_app
       DB_PASSWORD: postgresql
       DB_PORT: '5432'
-      HMAC_SECRET_KEY: ''
+      REDIS_URL: redis://redis:6379/5
+      HMAC_SECRET_KEY: ${HMAC_SECRET_KEY:?Set the shared service key in .env (./dev.sh env writes it)}
       JWKS_PUBLIC_KEY_URL: http://iam:8000/api/auth/jwks
       IAM_URL: http://iam:8000
       VISITS_URL: http://visits:8003
@@ -847,6 +876,8 @@ services:
       INSTANCE_ID: local-instance
       INSTANCE_HMAC_KEY: local-dev-instance-key
     depends_on:
+      redis:
+        condition: service_healthy
       postgresql:
         condition: service_started
       reminders-migrate:
@@ -896,7 +927,8 @@ services:
       DB_USER: reminders_server_app
       DB_PASSWORD: postgresql
       DB_PORT: '5432'
-      HMAC_SECRET_KEY: ''
+      REDIS_URL: redis://redis:6379/5
+      HMAC_SECRET_KEY: ${HMAC_SECRET_KEY:?Set the shared service key in .env (./dev.sh env writes it)}
       JWKS_PUBLIC_KEY_URL: http://iam:8000/api/auth/jwks
       IAM_URL: http://iam:8000
       VISITS_URL: http://visits:8003
@@ -906,6 +938,8 @@ services:
       INSTANCE_ID: local-instance
       INSTANCE_HMAC_KEY: local-dev-instance-key
     depends_on:
+      redis:
+        condition: service_healthy
       postgresql:
         condition: service_started
       reminders-server:
@@ -940,15 +974,18 @@ services:
       QUEUE_NAME: launch-clinic-reminders-dev
       DB_NAME: launch-clinic-reminders-dev
       DB_HOST: postgresql
-      DB_USER: reminders_server_app
+      DB_USER: reminders_server_owner
       DB_PASSWORD: postgresql
       DB_PORT: '5432'
-      HMAC_SECRET_KEY: ''
+      REDIS_URL: redis://redis:6379/5
+      HMAC_SECRET_KEY: ${HMAC_SECRET_KEY:?Set the shared service key in .env (./dev.sh env writes it)}
       JWKS_PUBLIC_KEY_URL: http://iam:8000/api/auth/jwks
       IAM_URL: http://iam:8000
       JWT_ISSUER: ${JWT_ISSUER:?Configure the trusted IAM session issuer}
       JWT_AUDIENCE: ${JWT_AUDIENCE:?Configure the trusted IAM session audience}
     depends_on:
+      redis:
+        condition: service_healthy
       postgresql:
         condition: service_started
       postgresql-provision:
@@ -979,7 +1016,7 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       OTEL_SERVICE_NAME: launch-clinic-assistant
       ENCRYPTION_KEY: 7BWeNminCrRlLxMpVrObGG9/S/js5Xtw2icdASiPuTY=
-      HMAC_SECRET_KEY: replace-with-hmac-secret
+      HMAC_SECRET_KEY: ${HMAC_SECRET_KEY:?Set the shared service key in .env (./dev.sh env writes it)}
       JWKS_PUBLIC_KEY_URL: http://iam:8000/api/auth/jwks
       REDIS_URL: redis://redis:6379/4
       DB_NAME: launch-clinic-assistant-dev
@@ -989,6 +1026,7 @@ services:
       DB_PORT: '5432'
       VISITS_URL: http://visits:8003
       IAM_URL: http://iam:8000
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
       JWT_ISSUER: ${JWT_ISSUER:?Configure the trusted IAM session issuer}
       JWT_AUDIENCE: ${JWT_AUDIENCE:?Configure the trusted IAM session audience}
       PLATFORM_GATEWAY_URL: http://gateway-mock:8080
@@ -1041,7 +1079,7 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       OTEL_SERVICE_NAME: launch-clinic-assistant
       ENCRYPTION_KEY: 7BWeNminCrRlLxMpVrObGG9/S/js5Xtw2icdASiPuTY=
-      HMAC_SECRET_KEY: replace-with-hmac-secret
+      HMAC_SECRET_KEY: ${HMAC_SECRET_KEY:?Set the shared service key in .env (./dev.sh env writes it)}
       JWKS_PUBLIC_KEY_URL: http://iam:8000/api/auth/jwks
       REDIS_URL: redis://redis:6379/4
       DB_NAME: launch-clinic-assistant-dev
@@ -1074,9 +1112,11 @@ services:
     environment:
       PORT: '8080'
       MOCK_INSTANCE_HMAC_KEY: local-dev-instance-key
-      MOCK_EVENTS_URL_EMAIL: http://visits:8003,http://reminders-server:8005
-      MOCK_EVENTS_URL_SMS: http://visits:8003,http://reminders-server:8005
-      MOCK_EVENTS_URL_PAYMENTS: http://ecommerce:8001
+      MOCK_EVENTS_URL_EMAIL: ${MOCK_EVENTS_URL_EMAIL:-http://visits:8003,http://reminders-server:8005}
+      MOCK_EVENTS_URL_SMS: ${MOCK_EVENTS_URL_SMS:-http://visits:8003,http://reminders-server:8005}
+      MOCK_EVENTS_URL_PAYMENTS: ${MOCK_EVENTS_URL_PAYMENTS:-http://ecommerce:8001}
+    extra_hosts:
+    - host.docker.internal:host-gateway
     ports:
     - 18088:8080
     networks:

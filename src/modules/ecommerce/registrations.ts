@@ -51,6 +51,7 @@ import { WebhookEventService } from './domain/services/webhookEvent.service';
 import { OrderCartLookupService } from './domain/services/orderCartLookup.service';
 import { PaymentOrderLookupService } from './domain/services/paymentOrderLookup.service';
 import { CatalogLookupService } from './domain/services/catalogLookup.service';
+import { ShopCartService } from './domain/services/shopCart.service';
 import { ForkOptions } from '@mikro-orm/core';
 import { EntityManager, MikroORM } from '@mikro-orm/postgresql';
 import Stripe from 'stripe';
@@ -202,6 +203,12 @@ const environmentConfig = configInjector.chain({
     lifetime: Lifetime.Singleton,
     type: string,
     value: getEnvVar('HMAC_SECRET_KEY')
+  },
+  //! where IAM publishes the keys that sign session tokens; the browser-facing shop routes check tokens against it
+  JWKS_PUBLIC_KEY_URL: {
+    lifetime: Lifetime.Singleton,
+    type: string,
+    value: getEnvVar('JWKS_PUBLIC_KEY_URL')
   },
   ENCRYPTION_KEY: {
     lifetime: Lifetime.Singleton,
@@ -532,6 +539,21 @@ const serviceDependencies = runtimeDependencies.chain({
     type: CatalogLookupService,
     factory: ({ EntityManager }, context, resolve) =>
       new CatalogLookupService(
+        context?.entityManagerOptions
+          ? resolve('EntityManager', context)
+          : EntityManager
+      )
+  },
+  /**
+   * Finds (or opens) the signed-in user's own cart for the browser-facing
+   * shop routes — see ShopCartService's doc comment. Registered like the
+   * lookups above.
+   */
+  ShopCartService: {
+    lifetime: Lifetime.Scoped,
+    type: ShopCartService,
+    factory: ({ EntityManager }, context, resolve) =>
+      new ShopCartService(
         context?.entityManagerOptions
           ? resolve('EntityManager', context)
           : EntityManager

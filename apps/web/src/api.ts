@@ -1,0 +1,283 @@
+import { auth } from './auth';
+import { services, type ServiceName } from './config';
+
+/* The one place the app talks to its services. It attaches the sign-in token
+   and turns every failure into a sentence a person can read. */
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export const messageOf = (error: unknown) =>
+  error instanceof Error && error.message ? error.message : 'Something went wrong. Try again.';
+
+// ---- token -----------------------------------------------------------------
+// IAM tokens last 15 minutes. Keep one in memory (never in storage) and get a
+// new one shortly before it runs out, or when the active clinic changes.
+let cached: { token: string; expiresAt: number } | null = null;
+let pending: Promise<string> | null = null;
+
+function expiryOf(token: string) {
+  try {
+    const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const exp = (JSON.parse(atob(part)) as { exp?: number }).exp;
+    if (typeof exp === 'number') return exp * 1000;
+  } catch {
+    /* fall through to a short default */
+  }
+  return Date.now() + 10 * 60 * 1000;
+}
+
+export function forgetToken() {
+  cached = null;
+  pending = null;
+}
+
+export async function getToken(fresh = false): Promise<string> {
+  if (!fresh && cached && cached.expiresAt - Date.now() > 60_000) return cached.token;
+  if (!fresh && pending) return pending;
+  const request = (async () => {
+    let result;
+    try {
+      result = await auth.token();
+    } catch {
+      throw new ApiError(0, 'We can’t reach the sign-in service. Check that it is running, then try again.');
+    }
+    const token = result.data?.token;
+    if (result.error || !token) throw new ApiError(401, 'Your sign-in ran out. Sign in again.');
+    cached = { token, expiresAt: expiryOf(token) };
+    return token;
+  })();
+  pending = request;
+  try {
+    return await request;
+  } finally {
+    if (pending === request) pending = null;
+  }
+}
+
+// ---- requests --------------------------------------------------------------
+type Options = {
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  query?: Record<string, string | number | boolean | undefined>;
+  body?: unknown;
+  /** Send exactly once: no second try after a 401. For calls that must never repeat. */
+  once?: boolean;
+};
+
+function readable(status: number, text: string, service: string) {
+  let detail = text.trim();
+  try {
+    const parsed = JSON.parse(detail) as { message?: unknown; error?: unknown };
+    const inner = parsed.message ?? parsed.error;
+    if (typeof inner === 'string') detail = inner;
+    else if (typeof parsed === 'string') detail = parsed;
+  } catch {
+    /* plain text */
+  }
+  const plain = detail.length > 0 && detail.length <= 240 && !detail.startsWith('<') && !detail.startsWith('{');
+  if (status === 401) return `The ${service} service did not accept your sign-in. Try signing in again.`;
+  if (plain) return detail;
+  if (status === 400) return 'Something in that request was not right. Check what you entered and try again.';
+  if (status === 403) return 'Your role in this clinic does not allow that.';
+  if (status === 404) return 'We could not find that.';
+  if (status === 409) return 'That no longer fits the current state. Refresh and try again.';
+  if (status === 429) return 'Too many requests. Wait a moment and try again.';
+  if (status === 502 || status === 503) return `The ${service} service could not finish that. Try again in a moment.`;
+  return `The ${service} service had a problem (${status}). Try again.`;
+}
+
+export async function request<T>(service: ServiceName, path: string, options: Options = {}): Promise<T> {
+  const { name, url } = services[service];
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(options.query ?? {})) if (value !== undefined) search.set(key, String(value));
+  const target = `${url}${path}${search.size ? `?${search}` : ''}`;
+  const send = async (token: string) => {
+    try {
+      return await fetch(target, {
+        method: options.method ?? 'GET',
+        headers: {
+          authorization: `Bearer ${token}`,
+          ...(options.body !== undefined ? { 'content-type': 'application/json' } : {}),
+        },
+        body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      });
+    } catch {
+      throw new ApiError(0, `We can’t reach the ${name} service. Check that it is running, then try again.`);
+    }
+  };
+  let response = await send(await getToken());
+  if (response.status === 401 && !options.once) response = await send(await getToken(true));
+  const text = await response.text();
+  if (!response.ok) throw new ApiError(response.status, readable(response.status, text, name));
+  if (!text) return undefined as T;
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    return text as T;
+  }
+}
+
+// ---- visits service (shapes copied from src/modules/visits/domain/schemas) ---
+export type VisitStatus = 'scheduled' | 'completed' | 'cancelled';
+export type VisitType = 'new-patient' | 'follow-up' | 'telehealth' | 'procedure';
+export type VisitSummary = {
+  id: string;
+  patientId: string;
+  patientName: string;
+  scheduledAt: string;
+  visitType: VisitType;
+  durationMinutes: number;
+  status: VisitStatus;
+  estimateCents?: number;
+  reminderSentAt?: string;
+};
+export type Visit = VisitSummary & {
+  reason: string;
+  clinicianNote?: string;
+  codes: { code: string; description: string }[];
+  summary?: string;
+};
+export type VisitEstimate = { visitId: string; estimateCents: number; lines: { label: string; cents: number }[] };
+type Channel = { sent: boolean; messageId?: string; error?: string };
+export type VisitReminder = { visitId: string; reminderSentAt: string; email: Channel; sms: Channel };
+export type PatientSummary = { id: string; name: string; birthYear: string; phoneMasked: string };
+export type Patient = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  dateOfBirth: string;
+  notes?: string;
+  createdAt: string;
+};
+export type NewPatient = { name: string; email: string; phone: string; dateOfBirth: string; notes?: string };
+export type NewVisit = {
+  patientId: string;
+  scheduledAt: string;
+  visitType: VisitType;
+  durationMinutes: number;
+  reason: string;
+};
+export type Clinic = { name: string; timezone: string; configured: boolean };
+
+export const visitsApi = {
+  listPatients: () => request<PatientSummary[]>('visits', '/patients'),
+  /** The full record. The visits service records every call as a reveal. */
+  revealPatient: (id: string) => request<Patient>('visits', `/patients/${id}`),
+  createPatient: (body: NewPatient) => request<Patient>('visits', '/patients', { method: 'POST', body }),
+  listVisits: (query: { status?: VisitStatus; patientId?: string; from?: string; to?: string } = {}) =>
+    request<VisitSummary[]>('visits', '/visits', { query }),
+  getVisit: (id: string) => request<Visit>('visits', `/visits/${id}`),
+  createVisit: (body: NewVisit) => request<Visit>('visits', '/visits', { method: 'POST', body }),
+  cancelVisit: (id: string) => request<Visit>('visits', `/visits/${id}/cancel`, { method: 'POST' }),
+  remindVisit: (id: string) => request<VisitReminder>('visits', `/visits/${id}/remind`, { method: 'POST' }),
+  completeVisit: (id: string, clinicianNote: string) =>
+    request<Visit>('visits', `/visits/${id}/complete`, { method: 'POST', body: { clinicianNote } }),
+  estimateVisit: (id: string, insured: boolean) =>
+    request<VisitEstimate>('visits', `/visits/${id}/estimate`, { method: 'POST', body: { insured } }),
+  summarizeVisit: (id: string) => request<Visit>('visits', `/visits/${id}/summary`, { method: 'POST' }),
+  getClinic: () => request<Clinic>('visits', '/clinic'),
+  setClinic: (body: { name: string; timezone: string }) => request<Clinic>('visits', '/clinic', { method: 'PUT', body }),
+};
+
+// ---- assistant (shapes from src/modules/assistant/api/controllers/agent.controller.ts)
+export type AgentTool = {
+  name: string;
+  title?: string;
+  description: string;
+  requiresApproval: boolean;
+  available: boolean;
+  unavailableReason: string | null;
+};
+export type Approval = {
+  type: string;
+  id: string;
+  name: string;
+  arguments: unknown;
+  annotations: Record<string, unknown>;
+  continuation: string;
+};
+export type TaskResult = {
+  answer: string | null;
+  model: string;
+  toolCalls: { id: string; name: string; ok: boolean }[];
+  approval?: Approval;
+};
+
+export const assistantApi = {
+  tools: () => request<{ agent: string; model: string | null; tools: AgentTool[] }>('assistant', '/api/v1/agent/tools'),
+  ask: (task: string) => request<TaskResult>('assistant', '/api/v1/agent/tasks', { method: 'POST', body: { task } }),
+  /** Sent exactly once. Replaying a continuation would run the action twice. */
+  decide: (continuation: string, decision: 'approve' | 'deny') =>
+    request<TaskResult>('assistant', '/api/v1/agent/tasks', {
+      method: 'POST',
+      body: { continuation, decision },
+      once: true,
+    }),
+};
+
+// ---- shop (routes from src/modules/ecommerce/api/routes, shapes from its schemas)
+export type Variant = {
+  id: string;
+  productId: string;
+  title: string;
+  sku?: string;
+  priceCents: number;
+  compareAtPriceCents?: number;
+  stock?: number;
+};
+export type Product = {
+  id: string;
+  handle: string;
+  title: string;
+  descriptionHtml?: string;
+  vendor?: string;
+  productType?: string;
+  images?: { src: string; position: number }[];
+  variants: Variant[];
+};
+export type Cart = { id: string; status: string; items: { variantId: string; quantity: number }[] };
+export type ShippingAddress = {
+  name: string;
+  line1: string;
+  line2?: string;
+  city: string;
+  state: string;
+  postalCode: string;
+  country: string;
+};
+export type Order = {
+  id: string;
+  status: 'pending' | 'paid' | 'fulfilled' | 'shipped' | 'delivered' | 'cancelled';
+  items: { variantId: string; quantity: number; unitPriceCents: number }[];
+  subtotalCents: number;
+  discountCents: number;
+  taxCents: number;
+  shippingCents: number;
+  totalCents: number;
+};
+export type CheckoutResult = {
+  order: Order;
+  payment: { id: string; orderId: string; amountCents: number; currency: string; status: 'pending' | 'succeeded' | 'failed' };
+};
+
+export const shopApi = {
+  catalog: () =>
+    request<{ products: Product[]; total: number; limit: number; offset: number }>('shop', '/product/catalog', {
+      query: { limit: 48 },
+    }),
+  createCart: () => request<Cart>('shop', '/cart', { method: 'POST', body: {} }),
+  getCart: (id: string) => request<Cart>('shop', `/cart/${id}`),
+  addItem: (cartId: string, variantId: string, quantity: number) =>
+    request<Cart>('shop', '/cart/items', { method: 'POST', body: { cartId, variantId, quantity } }),
+  removeItem: (cartId: string, variantId: string) =>
+    request<Cart>('shop', `/cart/${cartId}/items/${variantId}`, { method: 'DELETE' }),
+  checkout: (cartId: string, shippingAddress: ShippingAddress) =>
+    request<CheckoutResult>('shop', '/checkout', { method: 'POST', body: { cartId, shippingAddress }, once: true }),
+};

@@ -50,6 +50,21 @@ export type VisitsServiceClients = {
 
 type ChannelResult = { sent: boolean; messageId?: string; error?: string };
 
+// How long completing a visit waits for the coding service before going on
+// without suggested codes.
+const CODING_TIMEOUT_MS = 5000;
+
+function withTimeout<T>(work: Promise<T>, milliseconds: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`no answer within ${milliseconds} ms`)),
+      milliseconds
+    );
+  });
+  return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
+}
+
 function toSummaryDto(visit: Visit): VisitSummaryDto {
   return {
     id: visit.id,
@@ -254,18 +269,25 @@ export class BaseVisitsService implements VisitsService {
     });
     await this.entityManager.flush();
 
+    // Suggested codes are an extra. When the coding service is down, slow or
+    // not deployed, the visit is still completed: the note is already saved
+    // and the visit keeps the codes it had (none, the first time). Completing
+    // it again later fetches them.
     let codes;
     try {
-      codes = await this.clients.coding.suggestCodes(clinicianNote);
-    } catch (error) {
-      this.openTelemetryCollector.error('Code suggestion failed', {
-        id: visit.id,
-        error: error instanceof Error ? error.message : 'failed'
-      });
-      throw new ClinicError(
-        502,
-        'The visit was completed and the note saved, but the coding service did not answer. Complete it again to fetch the suggested codes.'
+      codes = await withTimeout(
+        this.clients.coding.suggestCodes(clinicianNote),
+        CODING_TIMEOUT_MS
       );
+    } catch (error) {
+      this.openTelemetryCollector.warn(
+        'Visit completed without suggested codes: the coding service did not answer',
+        {
+          id: visit.id,
+          error: error instanceof Error ? error.message : 'failed'
+        }
+      );
+      return toVisitDto(visit);
     }
     this.entityManager.assign(visit, { codes });
     await this.entityManager.flush();

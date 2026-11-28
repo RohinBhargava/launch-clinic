@@ -20,7 +20,7 @@ overrides:
   '@forklaunch/implementation-iam-base': 2.0.0
   '@forklaunch/implementation-messaging-base': 2.0.0
   '@forklaunch/implementation-messaging-twilio': 2.0.0
-  '@forklaunch/implementation-cac-base': 0.3.0
+  '@forklaunch/implementation-cac-base': 0.3.1
   '@forklaunch/implementation-worker-bullmq': 2.0.0
   '@forklaunch/implementation-worker-redis': 2.0.0
   '@forklaunch/implementation-worker-database': 2.0.0
@@ -204,8 +204,8 @@ importers:
         specifier: 2.2.0
         version: 2.2.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(jose@6.2.18)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)(zod@4.6.7)
       '@forklaunch/implementation-cac-base':
-        specifier: 0.3.0
-        version: 0.3.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
+        specifier: 0.3.1
+        version: 0.3.1(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
       '@forklaunch/infrastructure-redis':
         specifier: 1.5.0
         version: 1.5.0(@opentelemetry/api@1.10.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
@@ -1409,8 +1409,8 @@ packages:
   '@forklaunch/express@2.2.0':
     resolution: {integrity: sha512-RhGZ9clo61FDexzKDn4iiL5N4TZjxkjS/5eSnTWx13tmUuNrN1taujudMli2qrwJZSZwmuvM6fEj7aM5/1XjyQ==}
 
-  '@forklaunch/implementation-cac-base@0.3.0':
-    resolution: {integrity: sha512-rqyvM6TCiAVeXKSNIhRrH1aA8LI9fRoS5rkIrFkWjrxKhAkMr801Kw4k9ohgVZ4CfV1ShA6VxotsFWRrpnlrxA==}
+  '@forklaunch/implementation-cac-base@0.3.1':
+    resolution: {integrity: sha512-r0jc/n6zqBySDnkYuKUxxBfM50nJB1PzM1VT4IRaqHpq1e0Z9oWcQ0NkkbTaL+tGEy8WadNdFHJDn6PeQhE6aQ==}
 
   '@forklaunch/implementation-ecommerce-base@2.0.0':
     resolution: {integrity: sha512-bHGH37fy5Au2zFG86ff2e8iBgXd/vB4b35cNPxudE3JfaQbvc/I9t+U3jKFcDO4rBI99rSuXLvr/Lki82yGYNg==}
@@ -5804,7 +5804,7 @@ snapshots:
       - sury
       - zod
 
-  '@forklaunch/implementation-cac-base@0.3.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)':
+  '@forklaunch/implementation-cac-base@0.3.1(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)':
     dependencies:
       '@forklaunch/common': 1.2.32
       '@forklaunch/core': 4.1.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)

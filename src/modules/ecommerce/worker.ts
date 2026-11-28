@@ -8,11 +8,17 @@ import {
   WorkerFailureHandler,
   WorkerProcessFunction
 } from '@forklaunch/interfaces-worker/types';
+import { setupRls, setupTenantFilter } from '@forklaunch/core/persistence';
 import { ci, tokens } from './bootstrapper';
 import { OrderStatus } from '@forklaunch/interfaces-ecommerce/types';
 import type { OrderEventRecord } from './persistence/entities/orderEvent.entity';
 
 const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
+// The same tenant filter and row-level security wiring as the server, so the
+// worker's queries are held to the same rules.
+const orm = ci.resolve(tokens.Orm);
+setupTenantFilter(orm, { logger: openTelemetryCollector });
+setupRls(orm, { logger: openTelemetryCollector });
 const inventoryServiceFactory = ci.scopedResolver(tokens.InventoryService);
 
 /**

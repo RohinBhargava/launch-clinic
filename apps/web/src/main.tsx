@@ -1,26 +1,135 @@
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { HashRouter, Routes, Route, NavLink } from 'react-router-dom';
-import { auth } from './auth';
+import { HashRouter, Routes, Route, NavLink, Navigate } from 'react-router-dom';
 import { productName } from './product';
 import { Landing } from './landing';
+import { switchClinic, useClinics } from './clinic';
+import { messageOf } from './api';
+import { DemoFoot, Loading } from './ui';
+import { Account } from './screens/account';
+import { Visits } from './screens/visits';
+import { Patients } from './screens/patients';
+import { Shop } from './screens/shop';
+import { Assistant } from './screens/assistant';
 import './styles.css';
 
-function Account() {
-  const { data: session, isPending, error: sessionError, refetch } = auth.useSession();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+type Clinics = ReturnType<typeof useClinics>;
+
+function ClinicSwitcher({ clinics }: { clinics: Clinics }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  if (isPending) return <p role="status">Checking your account…</p>;
-  if (sessionError) return <section><p role="alert">We couldn’t connect to your account.</p><button onClick={() => void refetch()}>Try again</button></section>;
-  if (session) return <section><h1>Your account</h1><p>Signed in as {session.user.email}</p><button disabled={busy} onClick={async () => { setBusy(true); try { const result = await auth.signOut(); if (result.error) setError('You could not be signed out. Try again.'); } catch { setError('Check your connection and try again.'); } finally { setBusy(false); } }}>Sign out</button>{error && <p role="alert">{error}</p>}</section>;
-  return <form onSubmit={async event => { event.preventDefault(); setBusy(true); setError(''); try { const result = await auth.signIn.email({ email, password }); if (result.error) setError('Check your email and password and try again.'); else setPassword(''); } catch { setError('Check your connection and try again.'); } finally { setBusy(false); } }}>
-    <h1>Sign in</h1><label>Email<input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)}/></label><label>Password<input type="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)}/></label><button disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>{error && <p role="alert">{error}</p>}
-  </form>;
+  if (!clinics.clinics.length) return null;
+  return (
+    <label className="clinic-switch" title={error || 'Switch clinic'}>
+      <span className="sr-only">Clinic</span>
+      <select
+        value={clinics.activeId ?? ''}
+        disabled={busy}
+        aria-invalid={error ? true : undefined}
+        onChange={async event => {
+          setBusy(true);
+          setError('');
+          try {
+            await switchClinic(event.target.value);
+          } catch (failure) {
+            setError(messageOf(failure));
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        {!clinics.active && <option value="">Pick a clinic</option>}
+        {clinics.clinics.map(clinic => (
+          <option key={clinic.id} value={clinic.id}>
+            {clinic.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
 }
+
+/** A signed-in screen: needs a session and an active clinic. */
+function Screen({ clinics, children }: { clinics: Clinics; children: React.ReactNode }) {
+  if (clinics.sessionPending) return <Loading>Checking your account…</Loading>;
+  if (!clinics.user) return <Navigate to="/account" replace />;
+  if (!clinics.activeId)
+    return (
+      <div className="screen narrow">
+        <h1>Pick a clinic first</h1>
+        <p className="muted">Every screen shows one clinic’s data. Choose or create one to go on.</p>
+        <NavLink className="solid-btn big" to="/account">
+          Choose a clinic
+        </NavLink>
+        <DemoFoot />
+      </div>
+    );
+  // Remount on a clinic switch so nothing from the other clinic stays on screen.
+  return (
+    <React.Fragment key={clinics.activeId}>
+      {children}
+      <DemoFoot />
+    </React.Fragment>
+  );
+}
+
 function App() {
-  return <HashRouter><a className="skip" href="#main">Skip to content</a><header><strong>{productName}</strong><nav aria-label="Main navigation"><NavLink to="/" end>Home</NavLink><NavLink to="/account">Account</NavLink></nav></header><main id="main"><Routes><Route path="/" element={<Landing/>}/><Route path="/account" element={<Account/>}/><Route path="*" element={<section><h1>Page not found</h1><NavLink to="/">Go home</NavLink></section>}/></Routes></main></HashRouter>;
+  const clinics = useClinics();
+  const signedIn = Boolean(clinics.user);
+  return (
+    <HashRouter>
+      <a className="skip" href="#main">
+        Skip to content
+      </a>
+      <header>
+        <NavLink to="/" className="brand">
+          <strong>{productName}</strong>
+        </NavLink>
+        <nav aria-label="Main navigation">
+          {signedIn ? (
+            <>
+              <NavLink to="/visits">Visits</NavLink>
+              <NavLink to="/patients">Patients</NavLink>
+              <NavLink to="/shop">Shop</NavLink>
+              <NavLink to="/assistant">Assistant</NavLink>
+              <NavLink to="/account">Account</NavLink>
+            </>
+          ) : (
+            <>
+              <NavLink to="/" end>
+                Home
+              </NavLink>
+              <NavLink to="/account">Sign in</NavLink>
+            </>
+          )}
+        </nav>
+        {signedIn && <ClinicSwitcher clinics={clinics} />}
+      </header>
+      <main id="main">
+        <Routes>
+          <Route path="/" element={<Landing />} />
+          <Route path="/account" element={<Account clinics={clinics} />} />
+          <Route path="/visits" element={<Screen clinics={clinics}><Visits /></Screen>} />
+          <Route path="/patients" element={<Screen clinics={clinics}><Patients /></Screen>} />
+          <Route path="/shop" element={<Screen clinics={clinics}><Shop cartKey={clinics.activeId ?? ''} /></Screen>} />
+          <Route path="/assistant" element={<Screen clinics={clinics}><Assistant /></Screen>} />
+          <Route
+            path="*"
+            element={
+              <section>
+                <h1>Page not found</h1>
+                <NavLink to="/">Go home</NavLink>
+              </section>
+            }
+          />
+        </Routes>
+      </main>
+    </HashRouter>
+  );
 }
 document.title = productName;
-createRoot(document.getElementById('root')!).render(<React.StrictMode><App/></React.StrictMode>);
+createRoot(document.getElementById('root')!).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>,
+);
