@@ -36,3 +36,19 @@ export const ReminderSentResponseSchema = {
   visitId: string,
   reminderSentAt: string
 };
+
+// One part of a demo seed or reset: 'ok', 'skipped' or 'failed', and a short
+// sentence about what happened. Never a password or a patient's details.
+const DemoPartSchema = {
+  status: string,
+  detail: string
+};
+
+export const DemoRunResponseSchema = {
+  ok: boolean,
+  mode: string,
+  iam: DemoPartSchema,
+  visits: DemoPartSchema,
+  shop: DemoPartSchema,
+  codes: DemoPartSchema
+};

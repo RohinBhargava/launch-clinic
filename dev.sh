@@ -8,6 +8,7 @@
 #   ./dev.sh reset        stop everything and delete the local databases
 #   ./dev.sh status       what is running, and where
 #   ./dev.sh seed         run the demo seed again (it never duplicates)
+#   ./dev.sh demo-reset   put the demo back to its clean state, as the nightly reset does when deployed
 #   ./dev.sh sweep        do what the platform's schedule does: queue due reminders
 #   ./dev.sh logs <name>  follow one service's log
 #   ./dev.sh env          only write the settings files (.env, .env.demo, each service's .env.local)
@@ -81,7 +82,7 @@ prepare_env() {
     printf '# Local development settings for Launch Clinic. Git-ignored; never used for deployments.\n' >"$ENV_FILE"
   fi
   local key
-  for key in POSTGRES_PORT CORS_ORIGINS AGENT_MODEL; do
+  for key in POSTGRES_PORT CORS_ORIGINS AGENT_MODEL DEMO_LOCKED; do
     if [ -n "${!key:-}" ]; then env_set "$ENV_FILE" "$key" "${!key}"; fi
   done
   env_default "$ENV_FILE" POSTGRES_PORT 5432
@@ -95,6 +96,10 @@ prepare_env() {
   env_default "$ENV_FILE" HMAC_SECRET_KEY "$(random_secret)"
   env_default "$ENV_FILE" BETTER_AUTH_SECRET "$(random_secret)"
   env_default "$ENV_FILE" FORKLAUNCH_SCHEDULE_SECRET "$(random_secret)"
+  # Signs the demo seed and reset when a person starts them (scripts/demo-seed.mjs).
+  env_default "$ENV_FILE" DEMO_SEED_SECRET "$(random_secret)"
+  # true closes sign-up and clinic creation, as on the public demo. Open locally.
+  env_default "$ENV_FILE" DEMO_LOCKED false
   env_default "$ENV_FILE" AGENT_MODEL luna
   # Pricing (Rust). TENANT_ID is the tenant of this deployment: the fee
   # schedule is loaded for it once and every clinic is priced from it.
@@ -114,6 +119,8 @@ prepare_env() {
   HMAC_SECRET_KEY="$(env_get "$ENV_FILE" HMAC_SECRET_KEY)"
   BETTER_AUTH_SECRET="$(env_get "$ENV_FILE" BETTER_AUTH_SECRET)"
   FORKLAUNCH_SCHEDULE_SECRET="$(env_get "$ENV_FILE" FORKLAUNCH_SCHEDULE_SECRET)"
+  DEMO_SEED_SECRET="$(env_get "$ENV_FILE" DEMO_SEED_SECRET)"
+  DEMO_LOCKED="$(env_get "$ENV_FILE" DEMO_LOCKED)"
   AGENT_MODEL="$(env_get "$ENV_FILE" AGENT_MODEL)"
   ENCRYPTION_KEY_HEX="$(env_get "$ENV_FILE" ENCRYPTION_KEY_HEX)"
   PRICING_TENANT_ID="$(env_get "$ENV_FILE" PRICING_TENANT_ID)"
@@ -127,7 +134,7 @@ prepare_env() {
   fi
   [ -n "$ENCRYPTION_KEY" ] || fail "No ENCRYPTION_KEY in .env or docker-compose.yaml"
   export POSTGRES_PORT CORS_ORIGINS JWT_ISSUER JWT_AUDIENCE HMAC_SECRET_KEY BETTER_AUTH_SECRET
-  export FORKLAUNCH_SCHEDULE_SECRET AGENT_MODEL
+  export FORKLAUNCH_SCHEDULE_SECRET AGENT_MODEL DEMO_SEED_SECRET DEMO_LOCKED
 }
 
 # The demo sign-ins. Passwords are generated on this machine, never committed.
@@ -184,6 +191,12 @@ write_service_env() {
   env_set "$file" BETTER_AUTH_SECRET "$BETTER_AUTH_SECRET"
   env_set "$file" BETTER_AUTH_BASE_PATH /api/auth
   env_set "$file" BETTER_AUTH_URL http://localhost:8000
+  env_set "$file" DEMO_LOCKED "$DEMO_LOCKED"
+  # The demo sign-ins the seed creates. IAM is the only service that reads them.
+  local demo_key
+  for demo_key in DEMO_MAPLE_EMAIL DEMO_MAPLE_PASSWORD DEMO_HARBOR_EMAIL DEMO_HARBOR_PASSWORD DEMO_BOTH_EMAIL DEMO_BOTH_PASSWORD; do
+    env_set "$file" "$demo_key" "$(env_get "$DEMO_FILE" "$demo_key")"
+  done
 
   write_typescript_env ecommerce 8001 launch-clinic-ecommerce-dev ecommerce_owner 1
   file="$MODULES/ecommerce/.env.local"
@@ -202,6 +215,9 @@ write_service_env() {
   env_set "$file" PRICING_URL http://localhost:8004
   env_set "$file" REMINDERS_URL http://localhost:8005
   env_set "$file" FORKLAUNCH_SCHEDULE_SECRET "$FORKLAUNCH_SCHEDULE_SECRET"
+  env_set "$file" ECOMMERCE_URL http://localhost:8001
+  env_set "$file" DEMO_SEED_SECRET "$DEMO_SEED_SECRET"
+  env_set "$file" DEMO_LOCKED "$DEMO_LOCKED"
 
   write_typescript_env reminders 8005 launch-clinic-reminders-dev reminders_server_owner 5
   file="$MODULES/reminders/.env.local"
@@ -404,22 +420,6 @@ migrate_everything() {
     env $(pricing_env) "$ROOT/target/debug/pricing" --migrate >"$LOGS/migrate-pricing.log" 2>&1
   ) || { tail -n 30 "$LOGS/migrate-pricing.log" >&2; fail "Migrations failed for pricing"; }
   note "pricing (fee schedule loaded)"
-  if [ "$WITH_CAC" = 1 ]; then load_code_sets; fi
-}
-
-# The coding service checks diagnosis codes against its ICD-10-CM table, which
-# starts empty. This loads the small sample in src/modules/cac/persistence/
-# sample-data with the module's own loader (pnpm code-sets:refresh). Codes
-# already in the table are kept, so a full CDC release loaded by hand stays.
-load_code_sets() {
-  (
-    cd "$MODULES/cac"
-    DOTENV_FILE_PATH=.env.local \
-      ICD10_SOURCE_PATH=persistence/sample-data/icd10cm-sample.txt \
-      CODE_SET_REPLACE_RELEASE=false \
-      pnpm code-sets:refresh >"$LOGS/code-sets.log" 2>&1
-  ) || { tail -n 30 "$LOGS/code-sets.log" >&2; fail "Could not load the sample diagnosis codes"; }
-  note "cac sample ICD-10-CM codes loaded"
 }
 
 start_services() {
@@ -436,9 +436,18 @@ start_services() {
   start_typescript ecommerce-worker ecommerce worker.ts 0
 }
 
+# The demo data is loaded by the services themselves: one signed call to the
+# visits service, exactly as a deployed copy is seeded. See scripts/demo-seed.mjs.
 seed() {
   say "Demo data"
-  (cd "$ROOT" && node scripts/seed-demo.mjs)
+  (cd "$ROOT" && node scripts/demo-seed.mjs "$@")
+  cat <<EOF
+
+    Sign in as (passwords are in .env.demo):
+      $(env_get "$DEMO_FILE" DEMO_MAPLE_EMAIL)   Maple Street Clinic
+      $(env_get "$DEMO_FILE" DEMO_HARBOR_EMAIL)  Harbor Family Practice
+      $(env_get "$DEMO_FILE" DEMO_BOTH_EMAIL)    both clinics
+EOF
 }
 
 summary() {
@@ -488,13 +497,13 @@ WITH_CAC=1
 LOG_NAME=""
 for argument in "$@"; do
   case "$argument" in
-    start|up|stop|down|reset|status|seed|sweep|logs|env) COMMAND="$argument" ;;
+    start|up|stop|down|reset|status|seed|demo-reset|sweep|logs|env) COMMAND="$argument" ;;
     --watch) WATCH=1 ;;
     --no-build) BUILD=0 ;;
     --no-seed) SEED=0 ;;
     --with-cac) WITH_CAC=1 ;;
     --no-cac) WITH_CAC=0 ;;
-    -h|--help) sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) fail "Unknown option $argument (see ./dev.sh --help)" ;;
     *) if [ "$COMMAND" = logs ]; then LOG_NAME="$argument"; else fail "Unknown command $argument (see ./dev.sh --help)"; fi ;;
   esac
@@ -533,6 +542,7 @@ case "$COMMAND" in
   status) status ;;
   env) prepare_env; prepare_demo_env; write_service_env; say "Wrote .env, .env.demo and each service's .env.local" ;;
   seed) check_tools; prepare_env; prepare_demo_env; seed ;;
+  demo-reset) check_tools; prepare_env; prepare_demo_env; seed --reset ;;
   sweep) prepare_env; (cd "$ROOT" && node scripts/scheduled-sweep.mjs) ;;
   logs)
     [ -n "$LOG_NAME" ] || fail "Which one? ./dev.sh logs <$(ls "$LOGS" | sed 's/\.log$//' | tr '\n' '|' | sed 's/|$//')>"

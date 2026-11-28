@@ -99,8 +99,7 @@ type SeedVisit = {
 };
 
 export type SeedClinic = {
-  // The IAM organization this clinic is. Set SEED_MAPLE_ORG_ID /
-  // SEED_HARBOR_ORG_ID to seed the sample data into organizations you created.
+  // The IAM organization this clinic is.
   organizationId: string;
   name: string;
   timezone: string;
@@ -108,10 +107,20 @@ export type SeedClinic = {
   visits: SeedVisit[];
 };
 
-export const seedClinics: SeedClinic[] = [
+// The sample clinics, with every date worked out from the moment this is
+// called: a service that has been running for days still seeds visits for
+// today and tomorrow. `organizationIds` are the IAM organizations to write
+// into (the demo seed passes the two it got from IAM); without them
+// SEED_MAPLE_ORG_ID / SEED_HARBOR_ORG_ID are used, then two fixed ids.
+export const buildSeedClinics = (organizationIds?: {
+  maple: string;
+  harbor: string;
+}): SeedClinic[] => [
   {
     organizationId:
-      getEnvVar('SEED_MAPLE_ORG_ID') || '11111111-1111-4111-8111-111111111111',
+      organizationIds?.maple ||
+      getEnvVar('SEED_MAPLE_ORG_ID') ||
+      '11111111-1111-4111-8111-111111111111',
     name: 'Maple Street Clinic',
     timezone: MAPLE_TIMEZONE,
     patients: [
@@ -230,7 +239,9 @@ export const seedClinics: SeedClinic[] = [
   },
   {
     organizationId:
-      getEnvVar('SEED_HARBOR_ORG_ID') || '22222222-2222-4222-8222-222222222222',
+      organizationIds?.harbor ||
+      getEnvVar('SEED_HARBOR_ORG_ID') ||
+      '22222222-2222-4222-8222-222222222222',
     name: 'Harbor Family Practice',
     timezone: HARBOR_TIMEZONE,
     patients: [

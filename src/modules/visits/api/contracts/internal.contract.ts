@@ -6,6 +6,7 @@
 
 import { string, uuid } from '@forklaunch/validator/zod';
 import {
+  DemoRunResponseSchema,
   ReminderContactResponseSchema,
   ReminderOrganizationSchema,
   ReminderSentResponseSchema,
@@ -30,6 +31,42 @@ export const internalContract = {
         'Scheduled call: queues a reminder for every visit in the next 24 hours that has not had one',
       access: 'public',
       responses: { 200: ReminderSweepResponseSchema, 401: string }
+    }
+  },
+  // The demo data, loaded from inside the deployment. Like the sweep these
+  // two carry a schedule signature: the platform's for the nightly reset
+  // (`forklaunch app schedule ... --call /internal/demo/reset`), or one made
+  // with DEMO_SEED_SECRET by scripts/demo-seed.mjs when a person starts it.
+  seedDemo: {
+    method: 'post',
+    path: '/demo/seed',
+    operationId: 'internal.seedDemo',
+    details: {
+      name: 'Seed Demo',
+      summary:
+        'Signed call: creates the demo sign-ins, clinics, patients, visits, shop catalog and sample codes that are missing; keeps what people added',
+      access: 'public',
+      responses: {
+        200: DemoRunResponseSchema,
+        401: string,
+        502: DemoRunResponseSchema
+      }
+    }
+  },
+  resetDemo: {
+    method: 'post',
+    path: '/demo/reset',
+    operationId: 'internal.resetDemo',
+    details: {
+      name: 'Reset Demo',
+      summary:
+        'Signed call: puts the demo back to its clean state (removes added patients and visits, restores the sample ones, clears carts)',
+      access: 'public',
+      responses: {
+        200: DemoRunResponseSchema,
+        401: string,
+        502: DemoRunResponseSchema
+      }
     }
   },
   getReminderContact: {

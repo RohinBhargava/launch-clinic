@@ -23,6 +23,8 @@ import {
   getClinic,
   setClinic,
   sweepReminders,
+  seedDemo,
+  resetDemo,
   getReminderContact,
   markReminderSent
 } from './api/controllers';
@@ -50,6 +52,8 @@ export type VisitsSdk = {
   };
   internal: {
     sweepReminders: typeof sweepReminders;
+    seedDemo: typeof seedDemo;
+    resetDemo: typeof resetDemo;
     getReminderContact: typeof getReminderContact;
     markReminderSent: typeof markReminderSent;
   };
@@ -82,6 +86,8 @@ export const visitsSdkClient = {
   },
   internal: {
     sweepReminders,
+    seedDemo,
+    resetDemo,
     getReminderContact,
     markReminderSent
   },

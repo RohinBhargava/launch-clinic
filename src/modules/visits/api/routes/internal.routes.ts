@@ -7,6 +7,8 @@
 import { internalContract } from '../contracts/internal.contract';
 import { forklaunchRouter, schemaValidator } from '@launch-clinic/core';
 import {
+  seedDemo,
+  resetDemo,
   sweepReminders,
   getReminderContact,
   markReminderSent
@@ -27,6 +29,14 @@ export const internalRouter = forklaunchRouter(
 export const sweepRemindersRoute = internalRouter.post(
   internalContract.sweepReminders.path,
   sweepReminders
+);
+export const seedDemoRoute = internalRouter.post(
+  internalContract.seedDemo.path,
+  seedDemo
+);
+export const resetDemoRoute = internalRouter.post(
+  internalContract.resetDemo.path,
+  resetDemo
 );
 export const getReminderContactRoute = internalRouter.get(
   internalContract.getReminderContact.path,

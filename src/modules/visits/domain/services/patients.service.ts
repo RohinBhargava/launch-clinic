@@ -18,6 +18,12 @@ import { ClinicError } from '../utils/clinicError.util';
 import { Patient } from '../../persistence/entities';
 
 // The full record: every protected field is read with `.deanon`, on purpose.
+// example.com never accepts mail (RFC 2606), and 555-0100 to 555-0199 are the
+// North American numbers reserved for fiction.
+export const isMadeUpContact = (email: string, phone: string): boolean =>
+  /^[^@\s]+@example\.com$/i.test(email.trim()) &&
+  /^\+1\d{3}55501\d{2}$/.test(phone.trim());
+
 export function toPatientDto(patient: Patient): PatientResponseDto {
   return {
     id: patient.id,
@@ -37,12 +43,16 @@ export class BasePatientsService implements PatientsService {
   private entityManager: EntityManager;
   private readonly openTelemetryCollector: OpenTelemetryCollector<Metrics>;
 
+  private readonly demoLocked: boolean;
+
   constructor(
     entityManager: EntityManager,
-    openTelemetryCollector: OpenTelemetryCollector<Metrics>
+    openTelemetryCollector: OpenTelemetryCollector<Metrics>,
+    options: { demoLocked?: boolean } = {}
   ) {
     this.entityManager = entityManager;
     this.openTelemetryCollector = openTelemetryCollector;
+    this.demoLocked = options.demoLocked === true;
   }
 
   listPatients = async (): Promise<PatientSummaryDto[]> => {
@@ -73,6 +83,14 @@ export class BasePatientsService implements PatientsService {
       throw new ClinicError(
         400,
         'phone must be in international format, for example +12025550143.'
+      );
+    // On a public demo anyone can add a patient, and reminders are really
+    // sent. Only made-up contact details are accepted there, so a reminder
+    // can never reach a real person's inbox or phone.
+    if (this.demoLocked && !isMadeUpContact(data.email, data.phone))
+      throw new ClinicError(
+        400,
+        'This is a public demo: use an @example.com email and a 555-01xx phone number, for example +12025550143.'
       );
     const dateOfBirth = new Date(`${data.dateOfBirth}T00:00:00Z`);
     if (

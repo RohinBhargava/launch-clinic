@@ -1,3 +1,4 @@
+import { demoLocked } from '../config';
 import React, { useState } from 'react';
 import { messageOf, visitsApi, type NewPatient, type Patient } from '../api';
 import { Empty, Failed, Loading, Note, useAction, useLoad } from '../ui';
@@ -27,7 +28,10 @@ function AddPatient({ onDone, onClose }: { onDone: (patient: Patient) => void; o
           Close
         </button>
       </div>
-      <p className="muted small">Make one up. Do not enter a real person.</p>
+      <p className="muted small">
+        Make one up. Do not enter a real person.
+        {demoLocked && ' On this demo the email must end in @example.com and the phone must be a 555-01xx number, for example +12025550143.'}
+      </p>
       <label>
         Full name
         <input required value={form.name} onChange={set('name')} />

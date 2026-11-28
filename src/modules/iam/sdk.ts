@@ -7,6 +7,7 @@
 import { SchemaValidator } from '@launch-clinic/core';
 import { MapToSdk } from '@forklaunch/core/http';
 import {
+  seedDemo,
   eraseUserData,
   exportUserData,
   surfacePermissions,
@@ -16,6 +17,9 @@ import {
 } from './api/controllers';
 
 export type IamSdk = {
+  demo: {
+    seedDemo: typeof seedDemo;
+  };
   compliance: {
     eraseUserData: typeof eraseUserData;
     exportUserData: typeof exportUserData;
@@ -29,6 +33,9 @@ export type IamSdk = {
 };
 
 export const iamSdkClient = {
+  demo: {
+    seedDemo
+  },
   compliance: {
     eraseUserData,
     exportUserData

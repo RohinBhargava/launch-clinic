@@ -197,7 +197,7 @@ const environmentConfig = configInjector.chain({
   PAYPAL_WEBHOOK_ID: {
     lifetime: Lifetime.Singleton,
     type: string,
-    value: getEnvVar('PAYPAL_WEBHOOK_ID')
+    value: getEnvVar('PAYPAL_WEBHOOK_ID') ?? ''
   },
   HMAC_SECRET_KEY: {
     lifetime: Lifetime.Singleton,
@@ -218,17 +218,17 @@ const environmentConfig = configInjector.chain({
   PAYPAL_CLIENT_ID: {
     lifetime: Lifetime.Singleton,
     type: string,
-    value: getEnvVar('PAYPAL_CLIENT_ID')
+    value: getEnvVar('PAYPAL_CLIENT_ID') ?? ''
   },
   PAYPAL_CLIENT_SECRET: {
     lifetime: Lifetime.Singleton,
     type: string,
-    value: getEnvVar('PAYPAL_CLIENT_SECRET')
+    value: getEnvVar('PAYPAL_CLIENT_SECRET') ?? ''
   },
   PAYPAL_BASE_URL: {
     lifetime: Lifetime.Singleton,
     type: string,
-    value: getEnvVar('PAYPAL_BASE_URL')
+    value: getEnvVar('PAYPAL_BASE_URL') ?? 'https://api-m.sandbox.paypal.com'
   },
   REDIS_URL: {
     lifetime: Lifetime.Singleton,
@@ -257,6 +257,20 @@ const environmentConfig = configInjector.chain({
   }
 });
 
+// Stands in for the Stripe client when payments are not configured. It is a
+// Stripe instance to the type system and to `instanceof`; touching any of its
+// resources throws a sentence a person can act on.
+const paymentsNotConfigured = (): Stripe =>
+  new Proxy(Object.create(Stripe.prototype) as Stripe, {
+    get(target, property, receiver) {
+      if (typeof property === 'symbol' || property === 'then')
+        return Reflect.get(target, property, receiver);
+      throw new Error(
+        'Payments are not configured: set STRIPE_API_KEY, or add the managed payments capability (PLATFORM_GATEWAY_URL, INSTANCE_ID, INSTANCE_HMAC_KEY).'
+      );
+    }
+  });
+
 //! defines the runtime dependencies for the application — pure infra, no
 //! entity-specific services. Same multi-step chain pattern this file uses
 //! above: configInjector -> environmentConfig -> runtimeDependencies.
@@ -264,7 +278,20 @@ const runtimeDependencies = environmentConfig.chain({
   StripeClient: {
     lifetime: Lifetime.Singleton,
     type: Stripe,
-    factory: ({ STRIPE_API_KEY }) => createStripeClient({ Stripe, apiKey: STRIPE_API_KEY })
+    // Payments are optional. With neither the managed gateway nor a Stripe key
+    // the server and the worker still start (catalog, carts and inventory
+    // need no payment provider); only a call that reaches Stripe fails, and
+    // it says why.
+    factory: ({
+      STRIPE_API_KEY,
+      PLATFORM_GATEWAY_URL,
+      INSTANCE_ID,
+      INSTANCE_HMAC_KEY
+    }) =>
+      STRIPE_API_KEY ||
+      (PLATFORM_GATEWAY_URL && INSTANCE_ID && INSTANCE_HMAC_KEY)
+        ? createStripeClient({ Stripe, apiKey: STRIPE_API_KEY })
+        : paymentsNotConfigured()
   },
   PaypalClient: {
     lifetime: Lifetime.Singleton,

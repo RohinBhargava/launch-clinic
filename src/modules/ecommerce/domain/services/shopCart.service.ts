@@ -36,4 +36,10 @@ export class ShopCartService {
     await this.em.persist(cart).flush();
     return cart.id;
   }
+
+  /** Every cart that has something in it. For the demo reset, which empties them all. */
+  async filledCartIds(): Promise<string[]> {
+    const carts = await this.em.find(Cart, {}, { fields: ['id', 'items'] });
+    return carts.filter((cart) => cart.items.length > 0).map((cart) => cart.id);
+  }
 }

@@ -12,6 +12,10 @@ import {
 } from './domain/utils/organizationRoleStatements.util';
 import { withAuthEncryptionPolicy } from './domain/utils/authEncryptionPolicy.util';
 import { logBetterAuthApiError } from './domain/utils/betterAuthErrorLogging.util';
+import {
+  DEMO_DISABLED_AUTH_PATHS,
+  isDemoLocked
+} from './domain/utils/demoLock.util';
 import { PERMISSIONS, ROLES } from '@launch-clinic/core';
 import { Metrics } from '@launch-clinic/monitoring';
 import { getEnvVar } from '@forklaunch/common';
@@ -69,6 +73,11 @@ const systemRole = ac.newRole({
 const sessionTokenIssuer = getEnvVar('JWT_ISSUER') || undefined;
 const sessionTokenAudience = getEnvVar('JWT_AUDIENCE') || undefined;
 
+// DEMO_LOCKED=true: a public demo. Nobody can create an account or a clinic
+// through the API; the demo accounts and clinics are made by the demo seed
+// (domain/services/demoSeed.service.ts), which works on the server.
+const demoLocked = isDemoLocked();
+
 const plugins = [
   jwt({
     jwt: {
@@ -99,7 +108,8 @@ const plugins = [
     disableDefaultReference: true
   }),
   organization({
-    allowUserToCreateOrganization: true,
+    // Better Auth still lets the server create one for a user (the demo seed).
+    allowUserToCreateOrganization: !demoLocked,
     creatorRole: 'owner',
     membershipLimit: 100,
     invitationExpiresIn: 48 * 60 * 60, // Better Auth expects seconds.
@@ -197,6 +207,8 @@ export const betterAuthConfig = ({
           lastName:
             typeof profile.family_name === 'string' ? profile.family_name : ''
         }),
+        // A first Google sign-in would create an account.
+        disableSignUp: demoLocked,
         enabled: !!(
           getEnvVar('GOOGLE_CLIENT_ID') && getEnvVar('GOOGLE_CLIENT_SECRET')
         )
@@ -216,8 +228,13 @@ export const betterAuthConfig = ({
       }
     }),
     emailAndPassword: {
-      enabled: true
+      enabled: true,
+      disableSignUp: demoLocked
     },
+    // Routes that create or change accounts and clinics answer 404 when the
+    // demo is locked. Paths with a parameter are never matched by this list;
+    // they are unreachable anyway, because the routes that start them are here.
+    ...(demoLocked ? { disabledPaths: [...DEMO_DISABLED_AUTH_PATHS] } : {}),
     session: {
       expiresIn: 60 * 60 * 24, // 24 hours
       updateAge: 60 * 60 // refresh session if older than 1 hour

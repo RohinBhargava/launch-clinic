@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { auth } from '../auth';
+import { demoLocked } from '../config';
 import { forgetToken, messageOf, visitsApi } from '../api';
 import { createClinic, signOut, switchClinic, type useClinics } from '../clinic';
 import { DemoFoot, Failed, Loading, Note, Pill, useAction, useLoad } from '../ui';
@@ -57,7 +58,15 @@ function SignIn() {
   return (
     <form className="screen narrow" onSubmit={submit}>
       <h1>{mode === 'in' ? 'Sign in' : 'Create an account'}</h1>
-      <p className="muted">This is a demo. Use any email; nothing is sent to it.</p>
+      {demoLocked ? (
+        <Note tone="ok">
+          <strong>Demo sign-in.</strong> This is a public demo with made-up patients. Sign in with one of the demo
+          accounts you were given. New accounts and clinics can’t be created here, and everything is put back to its
+          starting state every night.
+        </Note>
+      ) : (
+        <p className="muted">This is a demo. Use any email; nothing is sent to it.</p>
+      )}
       {mode === 'up' && (
         <div className="pair">
           <label>
@@ -87,16 +96,18 @@ function SignIn() {
       </label>
       <button disabled={busy}>{busy ? 'One moment…' : mode === 'in' ? 'Sign in' : 'Create account'}</button>
       {error && <p role="alert">{error}</p>}
-      <button
-        type="button"
-        className="link-btn"
-        onClick={() => {
-          setMode(mode === 'in' ? 'up' : 'in');
-          setError('');
-        }}
-      >
-        {mode === 'in' ? 'New here? Create an account' : 'Have an account? Sign in'}
-      </button>
+      {!demoLocked && (
+        <button
+          type="button"
+          className="link-btn"
+          onClick={() => {
+            setMode(mode === 'in' ? 'up' : 'in');
+            setError('');
+          }}
+        >
+          {mode === 'in' ? 'New here? Create an account' : 'Have an account? Sign in'}
+        </button>
+      )}
     </form>
   );
 }
@@ -191,7 +202,9 @@ export function Account({ clinics }: { clinics: Clinics }) {
         {clinics.clinicsPending && <Loading>Loading your clinics…</Loading>}
         {clinics.clinicsError && <Failed message={clinics.clinicsError} />}
         {!clinics.clinicsPending && !clinics.clinicsError && clinics.clinics.length === 0 && (
-          <p className="state">You are not in a clinic yet. Create one below.</p>
+          <p className="state">
+            {demoLocked ? 'This account is not in a clinic. Sign in with one of the demo accounts.' : 'You are not in a clinic yet. Create one below.'}
+          </p>
         )}
         {clinics.clinics.map(clinic => (
           <div className="mock-row" key={clinic.id}>
@@ -212,24 +225,26 @@ export function Account({ clinics }: { clinics: Clinics }) {
             )}
           </div>
         ))}
-        <form
-          className="inline-form"
-          onSubmit={event => {
-            event.preventDefault();
-            void act('create', () => createClinic(name.trim()), () => {
-              setName('');
-              navigate('/visits');
-            });
-          }}
-        >
-          <label className="grow">
-            <span className="sr-only">New clinic name</span>
-            <input required placeholder="New clinic name" value={name} onChange={event => setName(event.target.value)} />
-          </label>
-          <button className="solid-btn" disabled={Boolean(busy)}>
-            {busy === 'create' ? 'Creating…' : 'Create clinic'}
-          </button>
-        </form>
+        {!demoLocked && (
+          <form
+            className="inline-form"
+            onSubmit={event => {
+              event.preventDefault();
+              void act('create', () => createClinic(name.trim()), () => {
+                setName('');
+                navigate('/visits');
+              });
+            }}
+          >
+            <label className="grow">
+              <span className="sr-only">New clinic name</span>
+              <input required placeholder="New clinic name" value={name} onChange={event => setName(event.target.value)} />
+            </label>
+            <button className="solid-btn" disabled={Boolean(busy)}>
+              {busy === 'create' ? 'Creating…' : 'Create clinic'}
+            </button>
+          </form>
+        )}
         {error && <Note tone="bad">{error}</Note>}
       </div>
 

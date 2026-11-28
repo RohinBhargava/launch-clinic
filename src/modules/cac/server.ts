@@ -19,6 +19,7 @@ import { claimRouter } from './api/routes/claim.routes';
 import { codeSetRouter } from './api/routes/codeSet.routes';
 import { codeValidationRouter } from './api/routes/codeValidation.routes';
 import { complianceRouter } from './api/routes/compliance.routes';
+import { demoRouter } from './api/routes/demo.routes';
 import { denialRouter } from './api/routes/denial.routes';
 import { encounterRouter } from './api/routes/encounter.routes';
 import { ci, tokens } from './bootstrapper';
@@ -94,6 +95,7 @@ app.use(claimRouter);
 app.use(codeSetRouter);
 app.use(codeValidationRouter);
 app.use(complianceRouter);
+app.use(demoRouter);
 app.use(denialRouter);
 app.use(encounterRouter);
 

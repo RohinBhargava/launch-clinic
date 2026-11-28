@@ -5,5 +5,6 @@
  */
 
 export * from './compliance.controller';
+export * from './demo.controller';
 export * from './discovery.controller';
 export * from './user.controller';

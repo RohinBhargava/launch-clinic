@@ -5,4 +5,5 @@ interface ImportMetaEnv {
   readonly VITE_PRICING_URL?: string;
   readonly VITE_AGENT_URL?: string;
   readonly VITE_ECOMMERCE_URL?: string;
+  readonly VITE_DEMO_LOCKED?: string;
 }

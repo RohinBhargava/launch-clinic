@@ -13,6 +13,7 @@ import {
   type
 } from '@launch-clinic/core';
 import { BaseClinicProfileService } from './domain/services/clinicProfile.service';
+import { DemoService } from './domain/services/demo.service';
 import { BaseInternalService } from './domain/services/internal.service';
 import { BasePatientsService } from './domain/services/patients.service';
 import { metrics } from '@launch-clinic/monitoring';
@@ -46,6 +47,10 @@ import {
   createCodingClient,
   type CodingClient
 } from './domain/utils/codingClient.util';
+import {
+  createDemoPeerClient,
+  type DemoPeerClient
+} from './domain/utils/demoPeerClient.util';
 import {
   createPricingClient,
   type PricingClient
@@ -178,6 +183,24 @@ const environmentConfig = configInjector.chain({
     type: optional(string),
     value: getEnvVar('REMINDERS_URL')
   },
+  //! the shop; only the demo seed calls it (to load the catalog and clear carts)
+  ECOMMERCE_URL: {
+    lifetime: Lifetime.Singleton,
+    type: optional(string),
+    value: getEnvVar('ECOMMERCE_URL')
+  },
+  //! 'true' on a public demo: new patients may only have made-up contact details, so nothing is ever sent to a real person
+  DEMO_LOCKED: {
+    lifetime: Lifetime.Singleton,
+    type: optional(string),
+    value: getEnvVar('DEMO_LOCKED')
+  },
+  //! lets a person start the demo seed or reset by hand (scripts/demo-seed.mjs); the nightly reset uses the platform's schedule secret instead
+  DEMO_SEED_SECRET: {
+    lifetime: Lifetime.Singleton,
+    type: optional(string),
+    value: getEnvVar('DEMO_SEED_SECRET')
+  },
   //! set by the platform on a service with a schedule (forklaunch app schedule)
   FORKLAUNCH_SCHEDULE_SECRET: {
     lifetime: Lifetime.Singleton,
@@ -298,6 +321,15 @@ const runtimeDependencies = environmentConfig.chain({
         allowPlaintextDevelopment: PRICING_ALLOW_PLAINTEXT_DEVELOPMENT === 'true'
       })
   },
+  DemoPeerClient: {
+    lifetime: Lifetime.Singleton,
+    type: type<DemoPeerClient>(),
+    factory: ({ IAM_URL, ECOMMERCE_URL, CAC_URL, HMAC_SECRET_KEY }) =>
+      createDemoPeerClient({
+        urls: { iam: IAM_URL, ecommerce: ECOMMERCE_URL, cac: CAC_URL },
+        hmacSecretKey: HMAC_SECRET_KEY
+      })
+  },
   ReminderQueueClient: {
     lifetime: Lifetime.Singleton,
     type: type<ReminderQueueClient>(),
@@ -351,8 +383,16 @@ const serviceDependencies = runtimeDependencies.chain({
   PatientsService: {
     lifetime: Lifetime.Scoped,
     type: BasePatientsService,
-    factory: ({ EntityMgr, OtelCollector }) =>
-      new BasePatientsService(EntityMgr, OtelCollector)
+    factory: ({ EntityMgr, OtelCollector, DEMO_LOCKED }) =>
+      new BasePatientsService(EntityMgr, OtelCollector, {
+        demoLocked: DEMO_LOCKED?.trim().toLowerCase() === 'true'
+      })
+  },
+  DemoService: {
+    lifetime: Lifetime.Scoped,
+    type: DemoService,
+    factory: ({ EntityMgr, OtelCollector, DemoPeerClient }) =>
+      new DemoService(EntityMgr, OtelCollector, DemoPeerClient)
   },
   InternalService: {
     lifetime: Lifetime.Scoped,

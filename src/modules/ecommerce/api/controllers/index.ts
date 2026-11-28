@@ -14,3 +14,4 @@ export * from './product.controller';
 export * from './variant.controller';
 export * from './webhook.controller';
 export * from './shop.controller';
+export * from './demo.controller';

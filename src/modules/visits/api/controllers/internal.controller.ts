@@ -12,7 +12,11 @@ import { isScheduledCall } from '../../domain/utils/scheduledCall.util';
 //! resolve the dependencies
 const serviceFactory = ci.scopedResolver(tokens.InternalService);
 
+const demoServiceFactory = ci.scopedResolver(tokens.DemoService);
+
 const HMAC_SECRET_KEY = ci.resolve(tokens.HMAC_SECRET_KEY);
+// Set by a person, to start the demo seed by hand (scripts/demo-seed.mjs).
+const DEMO_SEED_SECRET = ci.resolve(tokens.DEMO_SEED_SECRET);
 // Set by the platform on a service that has a schedule.
 const SCHEDULE_SECRET = ci.resolve(tokens.FORKLAUNCH_SCHEDULE_SECRET);
 
@@ -38,6 +42,54 @@ export const sweepReminders = handlers.post(
     }
     // No tenant: the sweep looks across every clinic, at ids only.
     res.status(200).json(await serviceFactory().sweepReminders());
+  }
+);
+
+type SignedRequest = {
+  method: string;
+  originalUrl: string;
+  headers: unknown;
+};
+
+// The platform's schedule signature, or the same signature made with
+// DEMO_SEED_SECRET. A secret that is not set matches nothing.
+const isSignedDemoCall = (req: SignedRequest) => {
+  const call = {
+    method: req.method,
+    originalUrl: req.originalUrl,
+    headers: req.headers as Record<string, string | string[] | undefined>
+  };
+  return (
+    isScheduledCall(call, SCHEDULE_SECRET) ||
+    isScheduledCall(call, DEMO_SEED_SECRET)
+  );
+};
+
+export const seedDemo = handlers.post(
+  schemaValidator,
+  internalContract.seedDemo.path,
+  internalContract.seedDemo.details,
+  async (req, res) => {
+    if (!isSignedDemoCall(req)) {
+      res.status(401).send('Not a signed call');
+      return;
+    }
+    const result = await demoServiceFactory().run({ restore: false });
+    res.status(result.ok ? 200 : 502).json(result);
+  }
+);
+
+export const resetDemo = handlers.post(
+  schemaValidator,
+  internalContract.resetDemo.path,
+  internalContract.resetDemo.details,
+  async (req, res) => {
+    if (!isSignedDemoCall(req)) {
+      res.status(401).send('Not a signed call');
+      return;
+    }
+    const result = await demoServiceFactory().run({ restore: true });
+    res.status(result.ok ? 200 : 502).json(result);
   }
 );
 

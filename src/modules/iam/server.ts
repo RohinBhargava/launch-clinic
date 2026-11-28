@@ -19,6 +19,7 @@ import {
 import { discoveryRouter } from './api/routes/discovery.routes';
 import { userRouter } from './api/routes/user.routes';
 import { complianceRouter } from './api/routes/compliance.routes';
+import { demoRouter } from './api/routes/demo.routes';
 import { BetterAuth } from './auth';
 import { ci, tokens } from './bootstrapper';
 import { iamSdkClient } from './sdk';
@@ -210,6 +211,7 @@ const docsPath = ci.resolve(tokens.DOCS_PATH);
 app.use(discoveryRouter);
 app.use(userRouter);
 app.use(complianceRouter);
+app.use(demoRouter);
 
 //! register the sdk client
 app.registerSdks(iamSdkClient);

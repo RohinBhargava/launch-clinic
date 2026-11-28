@@ -218,6 +218,10 @@ services:
       DB_PORT: '5432'
       JWT_ISSUER: ${JWT_ISSUER:?Configure the trusted IAM session issuer}
       JWT_AUDIENCE: ${JWT_AUDIENCE:?Configure the trusted IAM session audience}
+      DEMO_LOCKED: ${DEMO_LOCKED:-false}
+      DEMO_MAPLE_PASSWORD: ${DEMO_MAPLE_PASSWORD:-}
+      DEMO_HARBOR_PASSWORD: ${DEMO_HARBOR_PASSWORD:-}
+      DEMO_BOTH_PASSWORD: ${DEMO_BOTH_PASSWORD:-}
     depends_on:
       postgresql:
         condition: service_started
@@ -583,6 +587,9 @@ services:
       PRICING_ALLOW_PLAINTEXT_DEVELOPMENT: ${PRICING_ALLOW_PLAINTEXT_DEVELOPMENT:-false}
       REMINDERS_URL: http://reminders-server:8005
       FORKLAUNCH_SCHEDULE_SECRET: ${FORKLAUNCH_SCHEDULE_SECRET:-}
+      ECOMMERCE_URL: http://ecommerce:8001
+      DEMO_SEED_SECRET: ${DEMO_SEED_SECRET:-}
+      DEMO_LOCKED: ${DEMO_LOCKED:-false}
       PLATFORM_GATEWAY_URL: http://gateway-mock:8080
       INSTANCE_ID: local-instance
       INSTANCE_HMAC_KEY: local-dev-instance-key

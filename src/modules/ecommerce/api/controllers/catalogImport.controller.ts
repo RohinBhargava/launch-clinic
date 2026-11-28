@@ -5,7 +5,14 @@
  */
 
 import { NotFoundError } from '@mikro-orm/core';
-import { array, handlers, number, schemaValidator } from '../../schema';
+import type { Schema } from '@forklaunch/validator';
+import {
+  array,
+  handlers,
+  number,
+  schemaValidator,
+  type SchemaValidator
+} from '../../schema';
 import { ImportProductSchema } from '../../domain/schemas/catalogImport.schema';
 import { ci, tokens } from '../../bootstrapper';
 
@@ -14,6 +21,99 @@ const productServiceFactory = ci.scopedResolver(tokens.ProductService);
 const variantServiceFactory = ci.scopedResolver(tokens.VariantService);
 const inventoryServiceFactory = ci.scopedResolver(tokens.InventoryService);
 const HMAC_SECRET_KEY = ci.resolve(tokens.HMAC_SECRET_KEY);
+
+type ImportProduct = Schema<typeof ImportProductSchema, SchemaValidator>;
+
+/**
+ * Upserts a normalized catalog by externalId. Used by the import route below
+ * and by the demo seed (demo.controller.ts), which loads the sample catalog
+ * from inside the service.
+ */
+export async function importProducts(
+  products: ImportProduct[]
+): Promise<{ productsImported: number; variantsImported: number }> {
+  let productsImported = 0;
+  let variantsImported = 0;
+
+  for (const product of products) {
+    const productService = productServiceFactory();
+    const productFields = {
+      externalId: product.externalId,
+      handle: product.handle,
+      sourceUrl: product.sourceUrl,
+      title: product.title,
+      descriptionHtml: product.descriptionHtml,
+      vendor: product.vendor,
+      productType: product.productType,
+      tags: product.tags,
+      options: product.options,
+      images: product.images
+    };
+
+    // Upsert by externalId — a re-run of the same import (retry, partial
+    // failure recovery) must update the existing row, never duplicate it.
+    let importedProduct;
+    try {
+      const existing = await productService.getProductByExternalId({
+        externalId: product.externalId
+      });
+      importedProduct = await productService.updateProduct({
+        id: existing.id,
+        ...productFields
+      });
+    } catch (err) {
+      if (!(err instanceof NotFoundError)) throw err;
+      importedProduct = await productService.createProduct(productFields);
+    }
+    productsImported++;
+
+    for (const variant of product.variants) {
+      const variantService = variantServiceFactory();
+      const variantFields = {
+        productId: importedProduct.id,
+        externalId: variant.externalId,
+        sku: variant.sku,
+        title: variant.title,
+        optionValues: variant.optionValues,
+        priceCents: variant.priceCents,
+        compareAtPriceCents: variant.compareAtPriceCents,
+        requiresShipping: variant.requiresShipping
+      };
+
+      let importedVariant;
+      try {
+        const existingVariant = await variantService.getVariantByExternalId({
+          externalId: variant.externalId
+        });
+        importedVariant = await variantService.updateVariant({
+          id: existingVariant.id,
+          ...variantFields
+        });
+      } catch (err) {
+        if (!(err instanceof NotFoundError)) throw err;
+        importedVariant = await variantService.createVariant(variantFields);
+      }
+
+      // Inventory is seeded once at first import; re-imports never reset
+      // live stock counts back to the source's snapshot.
+      const inventoryService = inventoryServiceFactory();
+      try {
+        await inventoryService.getInventory({
+          variantId: importedVariant.id
+        });
+      } catch (err) {
+        if (!(err instanceof NotFoundError)) throw err;
+        await inventoryService.createInventory({
+          variantId: importedVariant.id,
+          stock: variant.initialStock ?? 0
+        });
+      }
+      variantsImported++;
+    }
+  }
+
+  return { productsImported, variantsImported };
+}
 
 /**
  * The bulk catalog-import door — this is the one API surface Guild's
@@ -35,85 +135,9 @@ export const importCatalog = handlers.post(
     }
   },
   async (req, res) => {
-    let productsImported = 0;
-    let variantsImported = 0;
-
-    for (const product of req.body.products) {
-      const productService = productServiceFactory();
-      const productFields = {
-        externalId: product.externalId,
-        handle: product.handle,
-        sourceUrl: product.sourceUrl,
-        title: product.title,
-        descriptionHtml: product.descriptionHtml,
-        vendor: product.vendor,
-        productType: product.productType,
-        tags: product.tags,
-        options: product.options,
-        images: product.images
-      };
-
-      // Upsert by externalId — a re-run of the same import (retry, partial
-      // failure recovery) must update the existing row, never duplicate it.
-      let importedProduct;
-      try {
-        const existing = await productService.getProductByExternalId({
-          externalId: product.externalId
-        });
-        importedProduct = await productService.updateProduct({
-          id: existing.id,
-          ...productFields
-        });
-      } catch (err) {
-        if (!(err instanceof NotFoundError)) throw err;
-        importedProduct = await productService.createProduct(productFields);
-      }
-      productsImported++;
-
-      for (const variant of product.variants) {
-        const variantService = variantServiceFactory();
-        const variantFields = {
-          productId: importedProduct.id,
-          externalId: variant.externalId,
-          sku: variant.sku,
-          title: variant.title,
-          optionValues: variant.optionValues,
-          priceCents: variant.priceCents,
-          compareAtPriceCents: variant.compareAtPriceCents,
-          requiresShipping: variant.requiresShipping
-        };
-
-        let importedVariant;
-        try {
-          const existingVariant = await variantService.getVariantByExternalId({
-            externalId: variant.externalId
-          });
-          importedVariant = await variantService.updateVariant({
-            id: existingVariant.id,
-            ...variantFields
-          });
-        } catch (err) {
-          if (!(err instanceof NotFoundError)) throw err;
-          importedVariant = await variantService.createVariant(variantFields);
-        }
-
-        // Inventory is seeded once at first import; re-imports never reset
-        // live stock counts back to the source's snapshot.
-        const inventoryService = inventoryServiceFactory();
-        try {
-          await inventoryService.getInventory({
-            variantId: importedVariant.id
-          });
-        } catch (err) {
-          if (!(err instanceof NotFoundError)) throw err;
-          await inventoryService.createInventory({
-            variantId: importedVariant.id,
-            stock: variant.initialStock ?? 0
-          });
-        }
-        variantsImported++;
-      }
-    }
+    const { productsImported, variantsImported } = await importProducts(
+      req.body.products
+    );
 
     openTelemetryCollector.info('Catalog import complete', {
       productsImported,
