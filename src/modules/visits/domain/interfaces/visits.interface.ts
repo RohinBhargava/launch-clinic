@@ -5,6 +5,7 @@
  */
 
 import {
+  ClaimCheckResponseDto,
   CompleteVisitRequestDto,
   CreateVisitRequestDto,
   EstimateVisitRequestDto,
@@ -27,8 +28,13 @@ export interface VisitsService {
   sendVisitReminder: (id: string) => Promise<VisitReminderResponseDto>;
   completeVisit: (
     id: string,
-    data: CompleteVisitRequestDto
+    data: CompleteVisitRequestDto,
+    authorization: string
   ) => Promise<VisitResponseDto>;
+  checkClaim: (
+    id: string,
+    authorization: string
+  ) => Promise<ClaimCheckResponseDto>;
   estimateVisit: (
     id: string,
     data: EstimateVisitRequestDto,

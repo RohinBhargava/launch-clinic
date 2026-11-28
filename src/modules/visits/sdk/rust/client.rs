@@ -774,6 +774,110 @@ impl Client {
             _ => Err(SdkError::Contract("undeclared response status or content type")),
         }
     }
+    /// Construct a transport request.
+    pub fn visits_check_claim_request(
+        &self,
+        input: VisitsCheckClaimRequest,
+    ) -> Result<SdkRequest, serde_json::Error> {
+        let path = runtime::path_with_params(
+            "/visits/{id}/claim-check",
+            &runtime::request_fields(&input.params)?,
+        );
+        Ok(SdkRequest {
+            method: "POST",
+            url: format!("{}{}", self.runtime.base_url(), path),
+            query: input.query,
+            headers: input.headers,
+            body: None,
+            body_bytes: None,
+            multipart: None,
+            content_type: "application/json",
+        })
+    }
+    pub async fn visits_check_claim(
+        &self,
+        input: VisitsCheckClaimRequest,
+    ) -> Result<VisitsCheckClaimResponses, SdkError> {
+        let request = self.visits_check_claim_request(input).map_err(SdkError::Encode)?;
+        let response = self.runtime.execute(request).await?;
+        let status = response.status().as_u16();
+        let _content_type = runtime::response_content_type(&response)?;
+        match status {
+            200 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
+                        response,
+                        schemas::VISITS_CHECK_CLAIM_STATUS200_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(VisitsCheckClaimResponses::Status200(body))
+            }
+            400 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::VISITS_LIST_VISITS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(VisitsCheckClaimResponses::Status400(body))
+            }
+            401 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::VISITS_LIST_VISITS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(VisitsCheckClaimResponses::Status401(body))
+            }
+            403 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::VISITS_LIST_VISITS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(VisitsCheckClaimResponses::Status403(body))
+            }
+            404 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::VISITS_LIST_VISITS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(VisitsCheckClaimResponses::Status404(body))
+            }
+            409 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::VISITS_LIST_VISITS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(VisitsCheckClaimResponses::Status409(body))
+            }
+            500 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::VISITS_LIST_VISITS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(VisitsCheckClaimResponses::Status500(body))
+            }
+            502 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::VISITS_LIST_VISITS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(VisitsCheckClaimResponses::Status502(body))
+            }
+            _ => Err(SdkError::Contract("undeclared response status or content type")),
+        }
+    }
     /// Serialize a schema-typed body before constructing the transport request.
     pub fn visits_estimate_visit_request(
         &self,

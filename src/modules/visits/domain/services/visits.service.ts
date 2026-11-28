@@ -13,21 +13,25 @@ import {
 import { EntityManager, FilterQuery } from '@mikro-orm/core';
 
 import { Metrics } from '@launch-clinic/monitoring';
+import { VisitCodeKind } from '../enum/visitCodeKind.enum';
+import { VisitCodeStatus } from '../enum/visitCodeStatus.enum';
 import { VisitStatus } from '../enum/visitStatus.enum';
 import { VisitsService } from '../interfaces/visits.interface';
 import {
+  ClaimCheckResponseDto,
   CompleteVisitRequestDto,
   CreateVisitRequestDto,
   EstimateVisitRequestDto,
   ListVisitsQueryDto,
   VisitEstimateResponseDto,
   VisitReminderResponseDto,
+  VisitCode,
   VisitResponseDto,
   VisitSummaryDto
 } from '../types/visits.types';
 import { loadClinic } from '../utils/clinic.util';
 import { ClinicError, parseDateTime } from '../utils/clinicError.util';
-import type { CodingClient } from '../utils/codingClient.util';
+import { codesWrittenIn, type CodingClient } from '../utils/codingClient.util';
 import type { PricingClient } from '../utils/pricingClient.util';
 import {
   firstNameOf,
@@ -51,8 +55,20 @@ export type VisitsServiceClients = {
 type ChannelResult = { sent: boolean; messageId?: string; error?: string };
 
 // How long completing a visit waits for the coding service before going on
-// without suggested codes.
+// without checked codes, and how long a claim check waits for it.
 const CODING_TIMEOUT_MS = 5000;
+const CLAIM_CHECK_TIMEOUT_MS = 15000;
+
+// Codes stored before the coding service checked them carry only a code and a
+// description. They read as procedure codes that were looked up.
+function storedCodes(visit: Visit): VisitCode[] {
+  return (visit.codes?.deanon ?? []).map((code) => ({
+    ...code,
+    kind: code.kind ?? VisitCodeKind.PROCEDURE,
+    codeSet: code.codeSet ?? 'mock',
+    status: code.status ?? VisitCodeStatus.VALID
+  }));
+}
 
 function withTimeout<T>(work: Promise<T>, milliseconds: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -85,7 +101,7 @@ function toVisitDto(visit: Visit): VisitResponseDto {
     ...toSummaryDto(visit),
     reason: visit.reason.deanon,
     clinicianNote: visit.clinicianNote?.deanon ?? undefined,
-    codes: visit.codes?.deanon ?? [],
+    codes: storedCodes(visit),
     summary: visit.summary?.deanon ?? undefined
   };
 }
@@ -253,7 +269,8 @@ export class BaseVisitsService implements VisitsService {
 
   completeVisit = async (
     id: string,
-    data: CompleteVisitRequestDto
+    data: CompleteVisitRequestDto,
+    authorization: string
   ): Promise<VisitResponseDto> => {
     const visit = await this.requireVisit(id);
     if (visit.status === VisitStatus.CANCELLED)
@@ -269,19 +286,32 @@ export class BaseVisitsService implements VisitsService {
     });
     await this.entityManager.flush();
 
-    // Suggested codes are an extra. When the coding service is down, slow or
+    // A person chooses the codes: entered with the request or, failing that,
+    // written out in the note. The coding service says which are real codes
+    // and what they mean. It never sees the note.
+    const written = codesWrittenIn(clinicianNote);
+    const entered = {
+      diagnosisCodes: data.diagnosisCodes ?? written.diagnosisCodes,
+      procedures: (data.procedures ?? written.procedures).map((procedure) => ({
+        code: procedure.code,
+        units: procedure.units ?? 1
+      }))
+    };
+    const asEntered = data.diagnosisCodes || data.procedures;
+
+    // Checked codes are an extra. When the coding service is down, slow or
     // not deployed, the visit is still completed: the note is already saved
     // and the visit keeps the codes it had (none, the first time). Completing
-    // it again later fetches them.
+    // it again later checks them.
     let codes;
     try {
       codes = await withTimeout(
-        this.clients.coding.suggestCodes(clinicianNote),
+        this.clients.coding.checkCodes(entered, authorization),
         CODING_TIMEOUT_MS
       );
     } catch (error) {
       this.openTelemetryCollector.warn(
-        'Visit completed without suggested codes: the coding service did not answer',
+        'Visit completed without checked codes: the coding service did not answer',
         {
           id: visit.id,
           error: error instanceof Error ? error.message : 'failed'
@@ -289,6 +319,10 @@ export class BaseVisitsService implements VisitsService {
       );
       return toVisitDto(visit);
     }
+    // Something in a note that only looks like a code ("B12") is dropped. A
+    // code a person entered on purpose is kept and shown as invalid.
+    if (!asEntered)
+      codes = codes.filter((code) => code.status === VisitCodeStatus.VALID);
     this.entityManager.assign(visit, { codes });
     await this.entityManager.flush();
     this.openTelemetryCollector.info('Visit completed', {
@@ -296,6 +330,53 @@ export class BaseVisitsService implements VisitsService {
       codes: codes.length
     });
     return toVisitDto(visit);
+  };
+
+  checkClaim = async (
+    id: string,
+    authorization: string
+  ): Promise<ClaimCheckResponseDto> => {
+    const visit = await this.requireVisit(id);
+    if (visit.status !== VisitStatus.COMPLETED)
+      throw new ClinicError(
+        409,
+        `A ${visit.status} visit has no claim to check. Complete it first.`
+      );
+    const codes = storedCodes(visit);
+    let check;
+    try {
+      check = await withTimeout(
+        this.clients.coding.checkClaim(
+          {
+            visitId: visit.id,
+            patientReference: visit.patient.id,
+            visitDate: visit.scheduledAt,
+            diagnosisCodes: codes
+              .filter((code) => code.kind === VisitCodeKind.DIAGNOSIS)
+              .map((code) => code.code),
+            charges: codes
+              .filter((code) => code.kind === VisitCodeKind.PROCEDURE)
+              .map((code) => ({
+                procedureCode: code.code,
+                units: code.units ?? 1
+              }))
+          },
+          authorization
+        ),
+        CLAIM_CHECK_TIMEOUT_MS
+      );
+    } catch (error) {
+      this.openTelemetryCollector.error('Claim check failed', {
+        id: visit.id,
+        error: error instanceof Error ? error.message : 'failed'
+      });
+      throw new ClinicError(502, 'The coding service did not check the claim.');
+    }
+    this.openTelemetryCollector.info('Claim checked', {
+      id: visit.id,
+      findings: check.findings.length
+    });
+    return { visitId: visit.id, ...check, checkedAt: new Date().toISOString() };
   };
 
   estimateVisit = async (

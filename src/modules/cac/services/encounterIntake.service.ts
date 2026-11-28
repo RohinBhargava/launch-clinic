@@ -1,0 +1,134 @@
+import {
+  MetricsDefinition,
+  OpenTelemetryCollector
+} from '@forklaunch/core/http';
+import { EntityManager } from '@mikro-orm/postgresql';
+import { Charge } from '../persistence/entities/charge.entity';
+import { Claim } from '../persistence/entities/claim.entity';
+import { Diagnosis } from '../persistence/entities/diagnosis.entity';
+import { Encounter } from '../persistence/entities/encounter.entity';
+import { Patient } from '../persistence/entities/patient.entity';
+
+export interface RecordEncounterCommand {
+  /** The caller's own identifier for the patient. Stored as the MRN. */
+  patientReference: string;
+  visitDate: Date;
+  diagnosisCodes: string[];
+  charges: { procedureCode: string; units: number; amountCents?: number }[];
+}
+
+export interface RecordedEncounter {
+  id: string;
+  /** The claim already built from this encounter, when there is one. */
+  claim?: { id: string; status: string; codeSetType: string };
+}
+
+// Launch Clinic's addition to the generated module. cac-base ships no route
+// that creates a patient, an encounter, its diagnoses or its charge lines: it
+// expects the adopting app to put them in this service's database before it
+// builds and scrubs a claim. This is that step, as a route the visits service
+// calls, so no other service writes to these tables.
+//
+// What it stores is what the claim check reads: codes, units, the visit date
+// and a patient reference. No name, date of birth or note.
+export class EncounterIntakeService {
+  constructor(
+    private readonly em: EntityManager,
+    private readonly otel: OpenTelemetryCollector<MetricsDefinition>
+  ) {}
+
+  /**
+   * Creates the encounter with the given id, or replaces its diagnoses and
+   * charge lines when it exists. Returns null when that id belongs to
+   * another organization.
+   */
+  async recordEncounter(
+    organizationId: string,
+    recordedBy: string,
+    id: string,
+    command: RecordEncounterCommand
+  ): Promise<RecordedEncounter | null> {
+    let patient = await this.em.findOne(Patient, {
+      organizationId,
+      mrn: command.patientReference
+    });
+    if (!patient) {
+      patient = this.em.create(Patient, {
+        organizationId,
+        mrn: command.patientReference
+      });
+      this.em.persist(patient);
+    }
+
+    const existing = await this.em.findOne(
+      Encounter,
+      { id, organizationId },
+      { populate: ['charges', 'diagnoses'] }
+    );
+    if (existing) {
+      if (existing.patient.id !== patient.id) return null;
+      existing.visitDate = command.visitDate;
+      this.em.remove([
+        ...existing.charges.getItems(),
+        ...existing.diagnoses.getItems()
+      ]);
+    } else {
+      // The tenant filter hides other organizations' rows, so an id that is
+      // taken elsewhere looks free here. Checked without the filter, reading
+      // only the id, so it answers "not yours" instead of failing on insert.
+      const taken = await this.em.count(Encounter, { id }, { filters: false });
+      if (taken > 0) return null;
+      this.em.persist(
+        this.em.create(Encounter, {
+          id,
+          organizationId,
+          patient,
+          // The module's "provider" is the staff member behind the encounter.
+          // The clinic app does not model clinicians, so this is whoever
+          // recorded it.
+          providerId: recordedBy,
+          visitDate: command.visitDate
+        })
+      );
+    }
+    const encounter = this.em.getReference(Encounter, id);
+
+    command.diagnosisCodes.forEach((icd10Code, index) => {
+      this.em.persist(
+        this.em.create(Diagnosis, {
+          organizationId,
+          encounter,
+          icd10Code,
+          lineNumber: index + 1
+        })
+      );
+    });
+    command.charges.forEach((charge, index) => {
+      this.em.persist(
+        this.em.create(Charge, {
+          organizationId,
+          encounter,
+          procedureCode: charge.procedureCode,
+          units: charge.units,
+          amount: (charge.amountCents ?? 0) / 100,
+          lineNumber: index + 1
+        })
+      );
+    });
+    // flush on its own statement, so it runs inside the tenant wrapper
+    await this.em.flush();
+
+    const claim = await this.em.findOne(Claim, { encounter: id, organizationId });
+    this.otel.info('Recorded encounter', {
+      encounterId: id,
+      diagnoses: command.diagnosisCodes.length,
+      charges: command.charges.length
+    });
+    return {
+      id,
+      claim: claim
+        ? { id: claim.id, status: claim.status, codeSetType: claim.codeSetType }
+        : undefined
+    };
+  }
+}

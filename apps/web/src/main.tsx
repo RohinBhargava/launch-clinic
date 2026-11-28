@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { HashRouter, Routes, Route, NavLink, Navigate } from 'react-router-dom';
 import { productName } from './product';
@@ -76,6 +76,11 @@ function Screen({ clinics, children }: { clinics: Clinics; children: React.React
 function App() {
   const clinics = useClinics();
   const signedIn = Boolean(clinics.user);
+  // Someone who belongs to exactly one clinic never has to pick it.
+  const onlyClinic = signedIn && !clinics.activeId && clinics.clinics.length === 1 ? clinics.clinics[0].id : null;
+  useEffect(() => {
+    if (onlyClinic) switchClinic(onlyClinic).catch(() => undefined);
+  }, [onlyClinic]);
   return (
     <HashRouter>
       <a className="skip" href="#main">
@@ -111,7 +116,7 @@ function App() {
           <Route path="/account" element={<Account clinics={clinics} />} />
           <Route path="/visits" element={<Screen clinics={clinics}><Visits /></Screen>} />
           <Route path="/patients" element={<Screen clinics={clinics}><Patients /></Screen>} />
-          <Route path="/shop" element={<Screen clinics={clinics}><Shop cartKey={clinics.activeId ?? ''} /></Screen>} />
+          <Route path="/shop" element={<Screen clinics={clinics}><Shop /></Screen>} />
           <Route path="/assistant" element={<Screen clinics={clinics}><Assistant /></Screen>} />
           <Route
             path="*"

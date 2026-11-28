@@ -393,6 +393,8 @@ services:
       DB_USER: cac_app
       DB_PASSWORD: postgresql
       DB_PORT: '5432'
+      IAM_URL: http://iam:8000
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
       JWT_ISSUER: ${JWT_ISSUER:?Configure the trusted IAM session issuer}
       JWT_AUDIENCE: ${JWT_AUDIENCE:?Configure the trusted IAM session audience}
     depends_on:
@@ -445,6 +447,7 @@ services:
       DB_USER: cac_owner
       DB_PASSWORD: postgresql
       DB_PORT: '5432'
+      IAM_URL: http://iam:8000
       JWT_ISSUER: ${JWT_ISSUER:?Configure the trusted IAM session issuer}
       JWT_AUDIENCE: ${JWT_AUDIENCE:?Configure the trusted IAM session audience}
     depends_on:

@@ -17,6 +17,7 @@ import {
   cancelVisit,
   sendVisitReminder,
   completeVisit,
+  checkClaim,
   estimateVisit,
   summarizeVisit,
   getClinic,
@@ -39,6 +40,7 @@ export type VisitsSdk = {
     cancelVisit: typeof cancelVisit;
     sendVisitReminder: typeof sendVisitReminder;
     completeVisit: typeof completeVisit;
+    checkClaim: typeof checkClaim;
     estimateVisit: typeof estimateVisit;
     summarizeVisit: typeof summarizeVisit;
   };
@@ -70,6 +72,7 @@ export const visitsSdkClient = {
     cancelVisit,
     sendVisitReminder,
     completeVisit,
+    checkClaim,
     estimateVisit,
     summarizeVisit
   },

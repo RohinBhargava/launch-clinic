@@ -130,8 +130,8 @@
         "sha256": "4d3ceb9617bcf268f886a33a01c8d446f6263b19bc9fe71c75b9cd32c3418c88"
       },
       ".forklaunch/manifest.toml": {
-        "bytes": 4446,
-        "sha256": "649d69247901144762eb5a5d1cfba375fa7610178d3174e116710cb1d141501f"
+        "bytes": 4507,
+        "sha256": "4236854335aae241ea1fac9ce0e09cef2233d9764f308c4aafcf010589f61d58"
       },
       "Cargo.lock": {
         "bytes": 104391,

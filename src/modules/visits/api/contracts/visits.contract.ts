@@ -6,6 +6,7 @@
 
 import { uuid } from '@forklaunch/validator/zod';
 import {
+  ClaimCheckResponseSchema,
   CompleteVisitRequestSchema,
   CreateVisitRequestSchema,
   EstimateVisitRequestSchema,
@@ -44,7 +45,7 @@ export const visitsContract = {
     details: {
       name: 'Get Visit',
       summary:
-        'Reads one visit with its reason, clinician note, suggested codes, estimate and summary',
+        'Reads one visit with its reason, clinician note, checked codes, estimate and summary',
       access: 'protected',
       auth: staffRead,
       params: visitParams,
@@ -98,12 +99,26 @@ export const visitsContract = {
     details: {
       name: 'Complete Visit',
       summary:
-        'Marks a visit completed with the clinician’s note and stores the medical codes suggested for it',
+        'Marks a visit completed with the clinician’s note, has the coding service check the codes entered for it and stores them with the result',
       access: 'protected',
       auth: staffWrite,
       params: visitParams,
       body: CompleteVisitRequestSchema,
       responses: { 200: VisitResponseSchema, ...failures }
+    }
+  },
+  checkClaim: {
+    method: 'post',
+    path: '/:id/claim-check',
+    operationId: 'visits.checkClaim',
+    details: {
+      name: 'Check Claim',
+      summary:
+        'Checks a completed visit’s codes the way a payer would (procedures that cannot be billed together, too many units, no supporting diagnosis, unknown codes) and returns the findings. Nothing is submitted',
+      access: 'protected',
+      auth: staffWrite,
+      params: visitParams,
+      responses: { 200: ClaimCheckResponseSchema, ...failures }
     }
   },
   estimateVisit: {

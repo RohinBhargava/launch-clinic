@@ -222,7 +222,7 @@ export const assistantApi = {
     }),
 };
 
-// ---- shop (routes from src/modules/ecommerce/api/routes, shapes from its schemas)
+// ---- shop (src/modules/ecommerce/api/controllers/shop.controller.ts)
 export type Variant = {
   id: string;
   productId: string;
@@ -243,41 +243,15 @@ export type Product = {
   variants: Variant[];
 };
 export type Cart = { id: string; status: string; items: { variantId: string; quantity: number }[] };
-export type ShippingAddress = {
-  name: string;
-  line1: string;
-  line2?: string;
-  city: string;
-  state: string;
-  postalCode: string;
-  country: string;
-};
-export type Order = {
-  id: string;
-  status: 'pending' | 'paid' | 'fulfilled' | 'shipped' | 'delivered' | 'cancelled';
-  items: { variantId: string; quantity: number; unitPriceCents: number }[];
-  subtotalCents: number;
-  discountCents: number;
-  taxCents: number;
-  shippingCents: number;
-  totalCents: number;
-};
-export type CheckoutResult = {
-  order: Order;
-  payment: { id: string; orderId: string; amountCents: number; currency: string; status: 'pending' | 'succeeded' | 'failed' };
-};
-
 export const shopApi = {
   catalog: () =>
-    request<{ products: Product[]; total: number; limit: number; offset: number }>('shop', '/product/catalog', {
+    request<{ products: Product[]; total: number; limit: number; offset: number }>('shop', '/shop/catalog', {
       query: { limit: 48 },
     }),
-  createCart: () => request<Cart>('shop', '/cart', { method: 'POST', body: {} }),
-  getCart: (id: string) => request<Cart>('shop', `/cart/${id}`),
-  addItem: (cartId: string, variantId: string, quantity: number) =>
-    request<Cart>('shop', '/cart/items', { method: 'POST', body: { cartId, variantId, quantity } }),
-  removeItem: (cartId: string, variantId: string) =>
-    request<Cart>('shop', `/cart/${cartId}/items/${variantId}`, { method: 'DELETE' }),
-  checkout: (cartId: string, shippingAddress: ShippingAddress) =>
-    request<CheckoutResult>('shop', '/checkout', { method: 'POST', body: { cartId, shippingAddress }, once: true }),
+  /** The signed-in person's own cart. There is no cart id: the service reads the user from the token. */
+  getCart: () => request<Cart>('shop', '/shop/cart'),
+  addItem: (variantId: string, quantity: number) =>
+    request<Cart>('shop', '/shop/cart/items', { method: 'POST', body: { variantId, quantity } }),
+  removeItem: (variantId: string) => request<Cart>('shop', `/shop/cart/items/${variantId}`, { method: 'DELETE' }),
+  clearCart: () => request<Cart>('shop', '/shop/cart', { method: 'DELETE' }),
 };

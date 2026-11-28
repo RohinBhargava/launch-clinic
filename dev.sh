@@ -13,7 +13,7 @@
 #   ./dev.sh env          only write the settings files (.env, .env.demo, each service's .env.local)
 #
 # Options for start:  --watch (restart a service when its source changes)
-#                     --no-build, --no-seed, --with-cac (also run the coding service)
+#                     --no-build, --no-seed, --no-cac (leave the coding service out)
 #
 # Settings live in two git-ignored files this script creates on first run:
 #   .env        shared development settings (ports, secrets generated here)
@@ -36,8 +36,7 @@ ENV_FILE="$ROOT/.env"
 DEMO_FILE="$ROOT/.env.demo"
 
 # name:port of every process this script runs on the host, in start order.
-SERVICES="iam:8000 pricing:8004 visits:8003 reminders:8005 reminders-worker:0 assistant:8006 ecommerce:8001 ecommerce-worker:0"
-CAC_SERVICE="cac:8002"
+SERVICES="iam:8000 pricing:8004 cac:8002 visits:8003 reminders:8005 reminders-worker:0 assistant:8006 ecommerce:8001 ecommerce-worker:0"
 GATEWAY_PORT=18088
 
 say() { printf '\033[1m==> %s\033[0m\n' "$*"; }
@@ -214,9 +213,7 @@ write_service_env() {
   env_set "$file" VISITS_URL http://localhost:8003
   env_set "$file" AGENT_MODEL "$AGENT_MODEL"
 
-  if [ "$WITH_CAC" = 1 ]; then
-    write_typescript_env cac 8002 launch-clinic-cac-dev cac_owner 2
-  fi
+  write_typescript_env cac 8002 launch-clinic-cac-dev cac_owner 2
 
   # Pricing is a Rust service: it reads its settings from the environment
   # (see pricing_env below). This file is the same settings, for `cargo run`.
@@ -255,7 +252,7 @@ EOF
 
 port_of() { # name
   local entry
-  for entry in $SERVICES $CAC_SERVICE; do
+  for entry in $SERVICES; do
     if [ "${entry%%:*}" = "$1" ]; then printf '%s' "${entry##*:}"; return; fi
   done
 }
@@ -287,7 +284,7 @@ stop_service() { # name
 
 stop_services() {
   local entry
-  for entry in $SERVICES $CAC_SERVICE; do stop_service "${entry%%:*}"; done
+  for entry in $SERVICES; do stop_service "${entry%%:*}"; done
 }
 
 wait_for_port_free() { # port
@@ -385,14 +382,9 @@ build_everything() {
   say "Building pricing (Rust)"
   (cd "$ROOT" && cargo build -p pricing)
   say "Building the TypeScript services"
-  # The coding service (cac) is optional: a failure there does not stop the rest.
   if ! (cd "$MODULES" && pnpm build >"$LOGS/build.log" 2>&1); then
-    if [ -f "$MODULES/core/lib/index.js" ] && [ -f "$MODULES/iam/dist/index.js" ]; then
-      note "Some packages did not build (see $LOGS/build.log); continuing with what did."
-    else
-      tail -n 40 "$LOGS/build.log" >&2
-      fail "The TypeScript build failed. Full log: $LOGS/build.log"
-    fi
+    tail -n 40 "$LOGS/build.log" >&2
+    fail "The TypeScript build failed. Full log: $LOGS/build.log"
   fi
 }
 
@@ -412,6 +404,22 @@ migrate_everything() {
     env $(pricing_env) "$ROOT/target/debug/pricing" --migrate >"$LOGS/migrate-pricing.log" 2>&1
   ) || { tail -n 30 "$LOGS/migrate-pricing.log" >&2; fail "Migrations failed for pricing"; }
   note "pricing (fee schedule loaded)"
+  if [ "$WITH_CAC" = 1 ]; then load_code_sets; fi
+}
+
+# The coding service checks diagnosis codes against its ICD-10-CM table, which
+# starts empty. This loads the small sample in src/modules/cac/persistence/
+# sample-data with the module's own loader (pnpm code-sets:refresh). Codes
+# already in the table are kept, so a full CDC release loaded by hand stays.
+load_code_sets() {
+  (
+    cd "$MODULES/cac"
+    DOTENV_FILE_PATH=.env.local \
+      ICD10_SOURCE_PATH=persistence/sample-data/icd10cm-sample.txt \
+      CODE_SET_REPLACE_RELEASE=false \
+      pnpm code-sets:refresh >"$LOGS/code-sets.log" 2>&1
+  ) || { tail -n 30 "$LOGS/code-sets.log" >&2; fail "Could not load the sample diagnosis codes"; }
+  note "cac sample ICD-10-CM codes loaded"
 }
 
 start_services() {
@@ -419,13 +427,13 @@ start_services() {
   stop_services
   start_typescript iam iam server.ts 8000
   start_pricing
+  if [ "$WITH_CAC" = 1 ]; then start_typescript cac cac server.ts 8002; fi
   start_typescript visits visits server.ts 8003
   start_typescript reminders reminders server.ts 8005
   start_typescript reminders-worker reminders worker.ts 0
   start_typescript assistant assistant server.ts 8006
   start_typescript ecommerce ecommerce server.ts 8001
   start_typescript ecommerce-worker ecommerce worker.ts 0
-  if [ "$WITH_CAC" = 1 ]; then start_typescript cac cac server.ts 8002; fi
 }
 
 seed() {
@@ -441,6 +449,7 @@ Launch Clinic is running.
   IAM (sign-in)   http://localhost:8000      Assistant   http://localhost:8006
   Shop (+ worker) http://localhost:8001      Reminders   http://localhost:8005 (+ worker)
   Visits          http://localhost:8003      Pricing     http://localhost:8004 (Rust)
+  Coding (cac)    http://localhost:8002
   Gateway mock    http://localhost:$GATEWAY_PORT     PostgreSQL  localhost:$POSTGRES_PORT
 
   API reference of a service: http://localhost:<port>/api/v1/docs
@@ -454,7 +463,7 @@ EOF
 
 status() {
   local entry name port state
-  for entry in $SERVICES $CAC_SERVICE; do
+  for entry in $SERVICES; do
     name="${entry%%:*}"
     port="${entry##*:}"
     state="stopped"
@@ -475,7 +484,7 @@ COMMAND="start"
 WATCH=0
 BUILD=1
 SEED=1
-WITH_CAC=0
+WITH_CAC=1
 LOG_NAME=""
 for argument in "$@"; do
   case "$argument" in
@@ -484,6 +493,7 @@ for argument in "$@"; do
     --no-build) BUILD=0 ;;
     --no-seed) SEED=0 ;;
     --with-cac) WITH_CAC=1 ;;
+    --no-cac) WITH_CAC=0 ;;
     -h|--help) sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) fail "Unknown option $argument (see ./dev.sh --help)" ;;
     *) if [ "$COMMAND" = logs ]; then LOG_NAME="$argument"; else fail "Unknown command $argument (see ./dev.sh --help)"; fi ;;

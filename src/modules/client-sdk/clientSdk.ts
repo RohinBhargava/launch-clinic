@@ -4,8 +4,8 @@
 * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
 */
 import type { IamSdkClient, BetterAuthConfig } from "@launch-clinic/iam";
-import type { AssistantSdkClient } from "@launch-clinic/assistant";
 import type { CacSdkClient } from "@launch-clinic/cac";
+import type { AssistantSdkClient } from "@launch-clinic/assistant";
 import type { EcommerceSdkClient } from "@launch-clinic/ecommerce";
 import { RegistryOptions, universalSdk } from "@forklaunch/universal-sdk";
 import type { PricingSdkClient } from "@launch-clinic/pricing";
@@ -39,9 +39,9 @@ export const iamSdkClient = async ({ host, registryOptions, coreHost, authBasePa
 		plugins: [inferAdditionalFields<BetterAuthConfig>()]
 	})
 });
-export const cacSdkClient: typeof universalSdk<CacSdkClient> = universalSdk<CacSdkClient>;
 export const ecommerceSdkClient: typeof universalSdk<EcommerceSdkClient> = universalSdk<EcommerceSdkClient>;
 export const visitsSdkClient: typeof universalSdk<VisitsSdkClient> = universalSdk<VisitsSdkClient>;
 export const pricingSdkClient: typeof universalSdk<PricingSdkClient> = universalSdk<PricingSdkClient>;
 export const remindersSdkClient: typeof universalSdk<RemindersSdkClient> = universalSdk<RemindersSdkClient>;
 export const assistantSdkClient: typeof universalSdk<AssistantSdkClient> = universalSdk<AssistantSdkClient>;
+export const cacSdkClient: typeof universalSdk<CacSdkClient> = universalSdk<CacSdkClient>;

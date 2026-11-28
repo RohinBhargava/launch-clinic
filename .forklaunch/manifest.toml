@@ -30,10 +30,10 @@ launch-clinic = [
     "client-sdk",
     "iam",
     "ecommerce",
-    "cac",
     "visits",
     "reminders",
     "assistant",
+    "cac",
 ]
 
 [[projects]]
@@ -94,15 +94,6 @@ variant = "ecommerce-stripe"
 [projects.resources]
 cache = "redis"
 capabilities = ["payments"]
-database = "postgresql"
-
-[[projects]]
-description = "launch-clinic service implementation for cac, providing computer-assisted coding service APIs"
-name = "cac"
-type = "Service"
-variant = "cac-base"
-
-[projects.resources]
 database = "postgresql"
 
 [[projects]]
@@ -195,4 +186,17 @@ staticPath = "src/modules/assistant"
 
 [projects.resources]
 capabilities = ["models"]
+database = "postgresql"
+
+[[projects]]
+description = "launch-clinic service implementation for cac, providing computer-assisted coding service APIs"
+name = "cac"
+type = "Service"
+variant = "cac-base"
+
+[projects.metadata]
+language = "typescript"
+
+[projects.resources]
+cache = "redis"
 database = "postgresql"

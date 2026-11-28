@@ -7,6 +7,7 @@
 import { Schema } from '@forklaunch/validator';
 import { SchemaValidator } from '@launch-clinic/core';
 import {
+  ClaimCheckResponseSchema,
   CompleteVisitRequestSchema,
   CreateVisitRequestSchema,
   EstimateVisitRequestSchema,
@@ -14,11 +15,18 @@ import {
   VisitEstimateResponseSchema,
   VisitReminderResponseSchema,
   VisitResponseSchema,
+  VisitCodeSchema,
   VisitSummarySchema
 } from '../schemas/visits.schema';
 
-// A suggested medical code, as the coding service describes it.
-export type VisitCode = { code: string; description: string };
+// A code entered for a visit, with the coding service's verdict on it.
+export type VisitCode = Schema<typeof VisitCodeSchema, SchemaValidator>;
+export type ClaimCheckResponseDto = Schema<
+  typeof ClaimCheckResponseSchema,
+  SchemaValidator
+>;
+// The coding service's part of a claim check.
+export type ClaimCheck = Omit<ClaimCheckResponseDto, 'visitId' | 'checkedAt'>;
 
 export type CreateVisitRequestDto = Schema<
   typeof CreateVisitRequestSchema,

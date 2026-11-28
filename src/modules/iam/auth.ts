@@ -6,7 +6,10 @@
 
 import { resolveBetterAuthBaseUrl } from './domain/utils/betterAuthBaseUrl.util';
 import { betterAuthMikroOrmAdapter } from './domain/utils/betterAuthAdapter.util';
-import { organizationRoleStatements } from './domain/utils/organizationRoleStatements.util';
+import {
+  CODING_PERMISSIONS,
+  organizationRoleStatements
+} from './domain/utils/organizationRoleStatements.util';
 import { withAuthEncryptionPolicy } from './domain/utils/authEncryptionPolicy.util';
 import { logBetterAuthApiError } from './domain/utils/betterAuthErrorLogging.util';
 import { PERMISSIONS, ROLES } from '@launch-clinic/core';
@@ -30,7 +33,8 @@ import { jwt, openAPI, organization } from 'better-auth/plugins';
 // nobody, not even a clinic's owner, could invite a colleague.
 const statement = {
   ...defaultStatements,
-  platform: [PERMISSIONS.PLATFORM_READ, PERMISSIONS.PLATFORM_WRITE]
+  platform: [PERMISSIONS.PLATFORM_READ, PERMISSIONS.PLATFORM_WRITE],
+  coding: Object.values(CODING_PERMISSIONS)
 } as const;
 
 const ac = createAccessControl(statement);
@@ -80,7 +84,14 @@ const plugins = [
         sub: user.id,
         sessionId: session.id,
         email: user.email,
-        activeOrganizationId: (session.activeOrganizationId as string) ?? null
+        activeOrganizationId: (session.activeOrganizationId as string) ?? null,
+        // The same clinic under the name the coding module (cac) reads it by.
+        // Its routes were written for iam-base sessions, which call the claim
+        // `organizationId`. Left out when no clinic is active, so those
+        // routes refuse the token.
+        ...(session.activeOrganizationId
+          ? { organizationId: session.activeOrganizationId as string }
+          : {})
       })
     }
   }),

@@ -5,14 +5,22 @@
  */
 
 import {
+  createAuthCacheService,
   forklaunchExpress,
-  PERMISSIONS,
-  ROLES,
   schemaValidator
 } from '@launch-clinic/core';
+import {
+  createSurfacePermissions,
+  createSurfaceRoles
+} from '@launch-clinic/iam';
 import { setupRls, setupTenantFilter } from '@forklaunch/core/persistence';
+import { analyticsRouter } from './api/routes/analytics.routes';
+import { claimRouter } from './api/routes/claim.routes';
 import { codeSetRouter } from './api/routes/codeSet.routes';
+import { codeValidationRouter } from './api/routes/codeValidation.routes';
 import { complianceRouter } from './api/routes/compliance.routes';
+import { denialRouter } from './api/routes/denial.routes';
+import { encounterRouter } from './api/routes/encounter.routes';
 import { ci, tokens } from './bootstrapper';
 import { cacSdkClient } from './sdk';
 
@@ -22,20 +30,55 @@ const orm = ci.resolve(tokens.Orm);
 setupTenantFilter(orm, { logger: openTelemetryCollector });
 setupRls(orm, { logger: openTelemetryCollector });
 
+//! resolves the IAM cross-service call config (§3 "Cross-service calls to IAM")
+const iamUrl = ci.resolve(tokens.IAM_URL);
+const hmacSecretKey = ci.resolve(tokens.HMAC_SECRET_KEY);
+const authCacheService = createAuthCacheService(ci.resolve(tokens.TtlCache));
+
+// Launch Clinic signs in with Better Auth (iam-better-auth). The generated
+// ./surfacing.ts asks IAM for a user's permissions by user id alone, a lookup
+// that IAM has retired and answers with nothing. These are IAM's own lookups,
+// the ones the visits service uses: they ask about one user in one clinic in
+// one session. IAM grants the coding permissions (coder:manage_claims and the
+// rest) to clinic roles in iam/domain/utils/organizationRoleStatements.util.ts.
+//
+// The lookup is built on the first request rather than at start, so this
+// service starts even while IAM is still coming up.
+type Lookup = (payload: {
+  sub?: string;
+  sessionId?: string;
+  activeOrganizationId?: string | null;
+}) => Promise<Set<string>>;
+function fromIam(
+  create: (params: {
+    authCacheService: typeof authCacheService;
+    iamUrl: string;
+    hmacSecretKey: string;
+  }) => Promise<Lookup>
+): Lookup {
+  let lookup: Promise<Lookup> | undefined;
+  return async (payload) => {
+    lookup ??= create({ authCacheService, iamUrl, hmacSecretKey }).catch(
+      (error: unknown) => {
+        lookup = undefined;
+        throw error;
+      }
+    );
+    try {
+      return await (await lookup)(payload);
+    } catch {
+      // IAM cannot be reached: nobody is granted anything.
+      return new Set<string>();
+    }
+  };
+}
+
 //! creates an instance of forklaunchExpress
 const app = forklaunchExpress(schemaValidator, openTelemetryCollector, {
   cors: 'environment',
   auth: {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    surfacePermissions: async (_payload, _req) => {
-      //! return the permissions for the user, this is a placeholder
-      return new Set([PERMISSIONS.PLATFORM_READ]);
-    },
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    surfaceRoles: async (_payload, _req) => {
-      //! return the roles for the user, this is a placeholder
-      return new Set([ROLES.ADMIN]);
-    }
+    surfacePermissions: fromIam(createSurfacePermissions),
+    surfaceRoles: fromIam(createSurfaceRoles)
   }
 });
 
@@ -46,8 +89,13 @@ const version = ci.resolve(tokens.VERSION);
 const docsPath = ci.resolve(tokens.DOCS_PATH);
 
 //! mounts the routes to the app
+app.use(analyticsRouter);
+app.use(claimRouter);
 app.use(codeSetRouter);
+app.use(codeValidationRouter);
 app.use(complianceRouter);
+app.use(denialRouter);
+app.use(encounterRouter);
 
 //! registers the sdk client
 app.registerSdks(cacSdkClient);

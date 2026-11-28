@@ -6,6 +6,9 @@
 import { getEnvVar } from '@forklaunch/common';
 import { VisitStatus } from '../domain/enum/visitStatus.enum';
 import { VisitType } from '../domain/enum/visitType.enum';
+import { VisitCodeKind } from '../domain/enum/visitCodeKind.enum';
+import { VisitCodeStatus } from '../domain/enum/visitCodeStatus.enum';
+import type { VisitCode } from '../domain/types/visits.types';
 
 //! Begin seed data
 // Everything here is made up: invented people, example.com addresses and
@@ -50,6 +53,24 @@ function clinicTime(
   return new Date(asUtc - offset);
 }
 
+// Codes as the coding service returns them once it has checked them. The
+// procedure codes are the coding module's own sample set, not CPT.
+const diagnosis = (code: string, description: string): VisitCode => ({
+  code,
+  kind: VisitCodeKind.DIAGNOSIS,
+  codeSet: 'ICD-10-CM',
+  status: VisitCodeStatus.VALID,
+  description
+});
+const procedure = (code: string, description: string): VisitCode => ({
+  code,
+  kind: VisitCodeKind.PROCEDURE,
+  codeSet: 'mock',
+  status: VisitCodeStatus.VALID,
+  description,
+  units: 1
+});
+
 const MAPLE_TIMEZONE = 'America/Chicago';
 const HARBOR_TIMEZONE = 'America/Los_Angeles';
 
@@ -71,7 +92,7 @@ type SeedVisit = {
   status: VisitStatus;
   reason: string;
   clinicianNote?: string;
-  codes?: { code: string; description: string }[];
+  codes?: VisitCode[];
   summary?: string;
   estimateCents?: number;
   reminderSentAt?: Date;
@@ -130,9 +151,12 @@ export const seedClinics: SeedClinic[] = [
         reason: 'Follow-up on blood pressure medication',
         clinicianNote:
           'Follow-up visit. Blood pressure 128/82, improved. Continue current dose; ordered a lab panel.',
+        // A claim that checks clean: each procedure has a diagnosis behind it.
         codes: [
-          { code: 'PROC-001', description: 'Office Visit' },
-          { code: 'PROC-003', description: 'Diagnostic Lab Panel' }
+          diagnosis('I10', 'Essential (primary) hypertension'),
+          diagnosis('R73.09', 'Other abnormal glucose'),
+          procedure('PROC-004', 'Blood Pressure Management Visit'),
+          procedure('PROC-003', 'Diagnostic Lab Panel')
         ],
         summary:
           'Your blood pressure has improved on your current medicine, so nothing changes for now. We ordered routine blood tests to keep an eye on things.',
@@ -282,9 +306,15 @@ export const seedClinics: SeedClinic[] = [
         reason: 'Annual physical for a new job',
         clinicianNote:
           'Annual physical exam. All findings normal. Cleared for work.',
+        // A claim with a mistake in it: an office visit and an annual
+        // physical on the same claim. The claim check finds it.
         codes: [
-          { code: 'PROC-001', description: 'Office Visit' },
-          { code: 'PROC-002', description: 'Annual Physical Exam' }
+          diagnosis(
+            'Z00.00',
+            'Encounter for general adult medical examination without abnormal findings'
+          ),
+          procedure('PROC-001', 'Office Visit'),
+          procedure('PROC-002', 'Annual Physical Exam')
         ],
         estimateCents: 18000
       },

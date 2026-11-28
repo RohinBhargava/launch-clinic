@@ -13,6 +13,7 @@ import {
   cancelVisit,
   sendVisitReminder,
   completeVisit,
+  checkClaim,
   estimateVisit,
   summarizeVisit
 } from '../controllers/visits.controller';
@@ -52,6 +53,10 @@ export const sendVisitReminderRoute = visitsRouter.post(
 export const completeVisitRoute = visitsRouter.post(
   visitsContract.completeVisit.path,
   completeVisit
+);
+export const checkClaimRoute = visitsRouter.post(
+  visitsContract.checkClaim.path,
+  checkClaim
 );
 export const estimateVisitRoute = visitsRouter.post(
   visitsContract.estimateVisit.path,

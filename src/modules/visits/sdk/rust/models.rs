@@ -566,10 +566,107 @@ pub struct VisitsCancelVisitResponseCodesItem {
     #[serde(rename = "code")]
     pub code: String,
     #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "codeSet")]
+    pub code_set: String,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
     #[serde(rename = "description")]
-    pub description: String,
+    pub description: Option<String>,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "kind")]
+    pub kind: VisitsCancelVisitResponseCodesItemKind,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "reason")]
+    pub reason: Option<String>,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "status")]
+    pub status: VisitsCancelVisitResponseCodesItemStatus,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "units")]
+    pub units: Option<f64>,
     #[serde(flatten)]
     pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::marker::Copy,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::std::cmp::Eq,
+    ::std::hash::Hash,
+    ::std::cmp::PartialOrd,
+    ::std::cmp::Ord,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub enum VisitsCancelVisitResponseCodesItemKind {
+    #[default]
+    #[serde(rename = "diagnosis")]
+    Diagnosis,
+    #[serde(rename = "procedure")]
+    Procedure,
+}
+impl VisitsCancelVisitResponseCodesItemKind {
+    /// The exact wire value.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Diagnosis => "diagnosis",
+            Self::Procedure => "procedure",
+        }
+    }
+}
+impl ::std::fmt::Display for VisitsCancelVisitResponseCodesItemKind {
+    fn fmt(&self, formatter: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        formatter.write_str(self.as_str())
+    }
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::marker::Copy,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::std::cmp::Eq,
+    ::std::hash::Hash,
+    ::std::cmp::PartialOrd,
+    ::std::cmp::Ord,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub enum VisitsCancelVisitResponseCodesItemStatus {
+    #[default]
+    #[serde(rename = "valid")]
+    Valid,
+    #[serde(rename = "invalid")]
+    Invalid,
+}
+impl VisitsCancelVisitResponseCodesItemStatus {
+    /// The exact wire value.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Valid => "valid",
+            Self::Invalid => "invalid",
+        }
+    }
+}
+impl ::std::fmt::Display for VisitsCancelVisitResponseCodesItemStatus {
+    fn fmt(&self, formatter: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        formatter.write_str(self.as_str())
+    }
 }
 #[derive(
     ::std::fmt::Debug,
@@ -659,6 +756,85 @@ impl ::std::fmt::Display for VisitsCancelVisitResponseVisitType {
     ::serde::Deserialize
 )]
 #[serde(deny_unknown_fields)]
+pub struct VisitsCheckClaimParams {
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "id")]
+    pub id: VisitsCheckClaimParamsField0,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub struct VisitsCheckClaimResponse {
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "checkedAt")]
+    pub checked_at: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "claimStatus")]
+    pub claim_status: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "clean")]
+    pub clean: bool,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "codeSet")]
+    pub code_set: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "findings")]
+    pub findings: Vec<VisitsCheckClaimResponseFindingsItem>,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "visitId")]
+    pub visit_id: String,
+    #[serde(flatten)]
+    pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub struct VisitsCheckClaimResponseFindingsItem {
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "carcCode")]
+    pub carc_code: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "category")]
+    pub category: String,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "chargeLine")]
+    pub charge_line: Option<f64>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "code")]
+    pub code: Option<String>,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "message")]
+    pub message: String,
+    #[serde(flatten)]
+    pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+#[serde(deny_unknown_fields)]
 pub struct VisitsCompleteVisitParams {
     #[serde(deserialize_with = "deserialize_required_field")]
     #[serde(rename = "id")]
@@ -676,6 +852,42 @@ pub struct VisitsCompleteVisitRequestBody {
     #[serde(deserialize_with = "deserialize_required_field")]
     #[serde(rename = "clinicianNote")]
     pub clinician_note: String,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "diagnosisCodes")]
+    pub diagnosis_codes: Option<Vec<String>>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "procedures")]
+    pub procedures: Option<Vec<VisitsCompleteVisitRequestBodyProceduresItem>>,
+    #[serde(flatten)]
+    pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub struct VisitsCompleteVisitRequestBodyProceduresItem {
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "code")]
+    pub code: String,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "units")]
+    pub units: Option<f64>,
     #[serde(flatten)]
     pub additional_properties: BTreeMap<String, ::serde_json::Value>,
 }
@@ -759,10 +971,107 @@ pub struct VisitsCompleteVisitResponseCodesItem {
     #[serde(rename = "code")]
     pub code: String,
     #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "codeSet")]
+    pub code_set: String,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
     #[serde(rename = "description")]
-    pub description: String,
+    pub description: Option<String>,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "kind")]
+    pub kind: VisitsCompleteVisitResponseCodesItemKind,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "reason")]
+    pub reason: Option<String>,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "status")]
+    pub status: VisitsCompleteVisitResponseCodesItemStatus,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "units")]
+    pub units: Option<f64>,
     #[serde(flatten)]
     pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::marker::Copy,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::std::cmp::Eq,
+    ::std::hash::Hash,
+    ::std::cmp::PartialOrd,
+    ::std::cmp::Ord,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub enum VisitsCompleteVisitResponseCodesItemKind {
+    #[default]
+    #[serde(rename = "diagnosis")]
+    Diagnosis,
+    #[serde(rename = "procedure")]
+    Procedure,
+}
+impl VisitsCompleteVisitResponseCodesItemKind {
+    /// The exact wire value.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Diagnosis => "diagnosis",
+            Self::Procedure => "procedure",
+        }
+    }
+}
+impl ::std::fmt::Display for VisitsCompleteVisitResponseCodesItemKind {
+    fn fmt(&self, formatter: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        formatter.write_str(self.as_str())
+    }
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::marker::Copy,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::std::cmp::Eq,
+    ::std::hash::Hash,
+    ::std::cmp::PartialOrd,
+    ::std::cmp::Ord,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub enum VisitsCompleteVisitResponseCodesItemStatus {
+    #[default]
+    #[serde(rename = "valid")]
+    Valid,
+    #[serde(rename = "invalid")]
+    Invalid,
+}
+impl VisitsCompleteVisitResponseCodesItemStatus {
+    /// The exact wire value.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Valid => "valid",
+            Self::Invalid => "invalid",
+        }
+    }
+}
+impl ::std::fmt::Display for VisitsCompleteVisitResponseCodesItemStatus {
+    fn fmt(&self, formatter: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        formatter.write_str(self.as_str())
+    }
 }
 #[derive(
     ::std::fmt::Debug,
@@ -991,10 +1300,107 @@ pub struct VisitsCreateVisitResponseCodesItem {
     #[serde(rename = "code")]
     pub code: String,
     #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "codeSet")]
+    pub code_set: String,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
     #[serde(rename = "description")]
-    pub description: String,
+    pub description: Option<String>,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "kind")]
+    pub kind: VisitsCreateVisitResponseCodesItemKind,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "reason")]
+    pub reason: Option<String>,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "status")]
+    pub status: VisitsCreateVisitResponseCodesItemStatus,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "units")]
+    pub units: Option<f64>,
     #[serde(flatten)]
     pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::marker::Copy,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::std::cmp::Eq,
+    ::std::hash::Hash,
+    ::std::cmp::PartialOrd,
+    ::std::cmp::Ord,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub enum VisitsCreateVisitResponseCodesItemKind {
+    #[default]
+    #[serde(rename = "diagnosis")]
+    Diagnosis,
+    #[serde(rename = "procedure")]
+    Procedure,
+}
+impl VisitsCreateVisitResponseCodesItemKind {
+    /// The exact wire value.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Diagnosis => "diagnosis",
+            Self::Procedure => "procedure",
+        }
+    }
+}
+impl ::std::fmt::Display for VisitsCreateVisitResponseCodesItemKind {
+    fn fmt(&self, formatter: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        formatter.write_str(self.as_str())
+    }
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::marker::Copy,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::std::cmp::Eq,
+    ::std::hash::Hash,
+    ::std::cmp::PartialOrd,
+    ::std::cmp::Ord,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub enum VisitsCreateVisitResponseCodesItemStatus {
+    #[default]
+    #[serde(rename = "valid")]
+    Valid,
+    #[serde(rename = "invalid")]
+    Invalid,
+}
+impl VisitsCreateVisitResponseCodesItemStatus {
+    /// The exact wire value.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Valid => "valid",
+            Self::Invalid => "invalid",
+        }
+    }
+}
+impl ::std::fmt::Display for VisitsCreateVisitResponseCodesItemStatus {
+    fn fmt(&self, formatter: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        formatter.write_str(self.as_str())
+    }
 }
 #[derive(
     ::std::fmt::Debug,
@@ -1237,10 +1643,107 @@ pub struct VisitsGetVisitResponseCodesItem {
     #[serde(rename = "code")]
     pub code: String,
     #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "codeSet")]
+    pub code_set: String,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
     #[serde(rename = "description")]
-    pub description: String,
+    pub description: Option<String>,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "kind")]
+    pub kind: VisitsGetVisitResponseCodesItemKind,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "reason")]
+    pub reason: Option<String>,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "status")]
+    pub status: VisitsGetVisitResponseCodesItemStatus,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "units")]
+    pub units: Option<f64>,
     #[serde(flatten)]
     pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::marker::Copy,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::std::cmp::Eq,
+    ::std::hash::Hash,
+    ::std::cmp::PartialOrd,
+    ::std::cmp::Ord,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub enum VisitsGetVisitResponseCodesItemKind {
+    #[default]
+    #[serde(rename = "diagnosis")]
+    Diagnosis,
+    #[serde(rename = "procedure")]
+    Procedure,
+}
+impl VisitsGetVisitResponseCodesItemKind {
+    /// The exact wire value.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Diagnosis => "diagnosis",
+            Self::Procedure => "procedure",
+        }
+    }
+}
+impl ::std::fmt::Display for VisitsGetVisitResponseCodesItemKind {
+    fn fmt(&self, formatter: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        formatter.write_str(self.as_str())
+    }
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::marker::Copy,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::std::cmp::Eq,
+    ::std::hash::Hash,
+    ::std::cmp::PartialOrd,
+    ::std::cmp::Ord,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub enum VisitsGetVisitResponseCodesItemStatus {
+    #[default]
+    #[serde(rename = "valid")]
+    Valid,
+    #[serde(rename = "invalid")]
+    Invalid,
+}
+impl VisitsGetVisitResponseCodesItemStatus {
+    /// The exact wire value.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Valid => "valid",
+            Self::Invalid => "invalid",
+        }
+    }
+}
+impl ::std::fmt::Display for VisitsGetVisitResponseCodesItemStatus {
+    fn fmt(&self, formatter: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        formatter.write_str(self.as_str())
+    }
 }
 #[derive(
     ::std::fmt::Debug,
@@ -1714,10 +2217,107 @@ pub struct VisitsSummarizeVisitResponseCodesItem {
     #[serde(rename = "code")]
     pub code: String,
     #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "codeSet")]
+    pub code_set: String,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
     #[serde(rename = "description")]
-    pub description: String,
+    pub description: Option<String>,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "kind")]
+    pub kind: VisitsSummarizeVisitResponseCodesItemKind,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "reason")]
+    pub reason: Option<String>,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "status")]
+    pub status: VisitsSummarizeVisitResponseCodesItemStatus,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "units")]
+    pub units: Option<f64>,
     #[serde(flatten)]
     pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::marker::Copy,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::std::cmp::Eq,
+    ::std::hash::Hash,
+    ::std::cmp::PartialOrd,
+    ::std::cmp::Ord,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub enum VisitsSummarizeVisitResponseCodesItemKind {
+    #[default]
+    #[serde(rename = "diagnosis")]
+    Diagnosis,
+    #[serde(rename = "procedure")]
+    Procedure,
+}
+impl VisitsSummarizeVisitResponseCodesItemKind {
+    /// The exact wire value.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Diagnosis => "diagnosis",
+            Self::Procedure => "procedure",
+        }
+    }
+}
+impl ::std::fmt::Display for VisitsSummarizeVisitResponseCodesItemKind {
+    fn fmt(&self, formatter: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        formatter.write_str(self.as_str())
+    }
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::marker::Copy,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::std::cmp::Eq,
+    ::std::hash::Hash,
+    ::std::cmp::PartialOrd,
+    ::std::cmp::Ord,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub enum VisitsSummarizeVisitResponseCodesItemStatus {
+    #[default]
+    #[serde(rename = "valid")]
+    Valid,
+    #[serde(rename = "invalid")]
+    Invalid,
+}
+impl VisitsSummarizeVisitResponseCodesItemStatus {
+    /// The exact wire value.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Valid => "valid",
+            Self::Invalid => "invalid",
+        }
+    }
+}
+impl ::std::fmt::Display for VisitsSummarizeVisitResponseCodesItemStatus {
+    fn fmt(&self, formatter: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        formatter.write_str(self.as_str())
+    }
 }
 #[derive(
     ::std::fmt::Debug,
@@ -1807,6 +2407,7 @@ pub type PatientsGetPatientParamsField0 = String;
 pub type PlatformEventsReceivePlatformEventParamsField0 = String;
 pub type PlatformEventsReceivePlatformEventRequestBody = ::serde_json::Value;
 pub type VisitsCancelVisitParamsField0 = String;
+pub type VisitsCheckClaimParamsField0 = String;
 pub type VisitsCompleteVisitParamsField0 = String;
 pub type VisitsEstimateVisitParamsField0 = String;
 pub type VisitsGetVisitParamsField0 = String;
@@ -1993,6 +2594,33 @@ impl<T> fmt::Debug for VisitsCompleteVisitRequest<T> {
 #[derive(Debug, Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize)]
 pub enum VisitsCompleteVisitResponses {
     Status200(Box<VisitsCompleteVisitResponse>),
+    Status400(String),
+    Status401(String),
+    Status403(String),
+    Status404(String),
+    Status409(String),
+    Status500(String),
+    Status502(String),
+}
+#[derive(Default, Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize)]
+pub struct VisitsCheckClaimRequest {
+    pub params: VisitsCheckClaimParams,
+    pub query: BTreeMap<String, String>,
+    pub headers: BTreeMap<String, String>,
+}
+impl fmt::Debug for VisitsCheckClaimRequest {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("VisitsCheckClaimRequest")
+            .field("params", &"<redacted>")
+            .field("query", &"<redacted>")
+            .field("headers", &"<redacted>")
+            .finish_non_exhaustive()
+    }
+}
+#[derive(Debug, Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize)]
+pub enum VisitsCheckClaimResponses {
+    Status200(Box<VisitsCheckClaimResponse>),
     Status400(String),
     Status401(String),
     Status403(String),

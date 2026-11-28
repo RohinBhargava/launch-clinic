@@ -467,17 +467,58 @@
                               "title": "String",
                               "example": "a string"
                             },
+                            "kind": {
+                              "type": [
+                                "string"
+                              ],
+                              "enum": [
+                                "diagnosis",
+                                "procedure"
+                              ]
+                            },
+                            "codeSet": {
+                              "type": [
+                                "string"
+                              ],
+                              "title": "String",
+                              "example": "a string"
+                            },
+                            "status": {
+                              "type": [
+                                "string"
+                              ],
+                              "enum": [
+                                "valid",
+                                "invalid"
+                              ]
+                            },
                             "description": {
                               "type": [
                                 "string"
                               ],
                               "title": "String",
                               "example": "a string"
+                            },
+                            "reason": {
+                              "type": [
+                                "string"
+                              ],
+                              "title": "String",
+                              "example": "a string"
+                            },
+                            "units": {
+                              "type": [
+                                "number"
+                              ],
+                              "title": "Number",
+                              "example": 123
                             }
                           },
                           "required": [
                             "code",
-                            "description"
+                            "kind",
+                            "codeSet",
+                            "status"
                           ]
                         }
                       },
@@ -718,7 +759,7 @@
           "tags": [
             "visits"
           ],
-          "summary": "Get Visit: Reads one visit with its reason, clinician note, suggested codes, estimate and summary",
+          "summary": "Get Visit: Reads one visit with its reason, clinician note, checked codes, estimate and summary",
           "parameters": [
             {
               "name": "id",
@@ -845,17 +886,58 @@
                               "title": "String",
                               "example": "a string"
                             },
+                            "kind": {
+                              "type": [
+                                "string"
+                              ],
+                              "enum": [
+                                "diagnosis",
+                                "procedure"
+                              ]
+                            },
+                            "codeSet": {
+                              "type": [
+                                "string"
+                              ],
+                              "title": "String",
+                              "example": "a string"
+                            },
+                            "status": {
+                              "type": [
+                                "string"
+                              ],
+                              "enum": [
+                                "valid",
+                                "invalid"
+                              ]
+                            },
                             "description": {
                               "type": [
                                 "string"
                               ],
                               "title": "String",
                               "example": "a string"
+                            },
+                            "reason": {
+                              "type": [
+                                "string"
+                              ],
+                              "title": "String",
+                              "example": "a string"
+                            },
+                            "units": {
+                              "type": [
+                                "number"
+                              ],
+                              "title": "Number",
+                              "example": 123
                             }
                           },
                           "required": [
                             "code",
-                            "description"
+                            "kind",
+                            "codeSet",
+                            "status"
                           ]
                         }
                       },
@@ -1164,17 +1246,58 @@
                               "title": "String",
                               "example": "a string"
                             },
+                            "kind": {
+                              "type": [
+                                "string"
+                              ],
+                              "enum": [
+                                "diagnosis",
+                                "procedure"
+                              ]
+                            },
+                            "codeSet": {
+                              "type": [
+                                "string"
+                              ],
+                              "title": "String",
+                              "example": "a string"
+                            },
+                            "status": {
+                              "type": [
+                                "string"
+                              ],
+                              "enum": [
+                                "valid",
+                                "invalid"
+                              ]
+                            },
                             "description": {
                               "type": [
                                 "string"
                               ],
                               "title": "String",
                               "example": "a string"
+                            },
+                            "reason": {
+                              "type": [
+                                "string"
+                              ],
+                              "title": "String",
+                              "example": "a string"
+                            },
+                            "units": {
+                              "type": [
+                                "number"
+                              ],
+                              "title": "Number",
+                              "example": 123
                             }
                           },
                           "required": [
                             "code",
-                            "description"
+                            "kind",
+                            "codeSet",
+                            "status"
                           ]
                         }
                       },
@@ -1623,7 +1746,7 @@
           "tags": [
             "visits"
           ],
-          "summary": "Complete Visit: Marks a visit completed with the clinician’s note and stores the medical codes suggested for it",
+          "summary": "Complete Visit: Marks a visit completed with the clinician’s note, has the coding service check the codes entered for it and stores them with the result",
           "parameters": [
             {
               "name": "id",
@@ -1750,17 +1873,58 @@
                               "title": "String",
                               "example": "a string"
                             },
+                            "kind": {
+                              "type": [
+                                "string"
+                              ],
+                              "enum": [
+                                "diagnosis",
+                                "procedure"
+                              ]
+                            },
+                            "codeSet": {
+                              "type": [
+                                "string"
+                              ],
+                              "title": "String",
+                              "example": "a string"
+                            },
+                            "status": {
+                              "type": [
+                                "string"
+                              ],
+                              "enum": [
+                                "valid",
+                                "invalid"
+                              ]
+                            },
                             "description": {
                               "type": [
                                 "string"
                               ],
                               "title": "String",
                               "example": "a string"
+                            },
+                            "reason": {
+                              "type": [
+                                "string"
+                              ],
+                              "title": "String",
+                              "example": "a string"
+                            },
+                            "units": {
+                              "type": [
+                                "number"
+                              ],
+                              "title": "Number",
+                              "example": 123
                             }
                           },
                           "required": [
                             "code",
-                            "description"
+                            "kind",
+                            "codeSet",
+                            "status"
                           ]
                         }
                       },
@@ -1902,6 +2066,47 @@
                       ],
                       "title": "String",
                       "example": "a string"
+                    },
+                    "diagnosisCodes": {
+                      "type": [
+                        "array"
+                      ],
+                      "items": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      }
+                    },
+                    "procedures": {
+                      "type": [
+                        "array"
+                      ],
+                      "items": {
+                        "type": [
+                          "object"
+                        ],
+                        "properties": {
+                          "code": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          },
+                          "units": {
+                            "type": [
+                              "number"
+                            ],
+                            "title": "Number",
+                            "example": 123
+                          }
+                        },
+                        "required": [
+                          "code"
+                        ]
+                      }
                     }
                   },
                   "required": [
@@ -1911,6 +2116,287 @@
               }
             }
           },
+          "security": [
+            {
+              "Authorization": []
+            }
+          ],
+          "x-forklaunch-auth": {
+            "scheme": "jwt",
+            "allowedRoles": [
+              "editor",
+              "admin",
+              "owner",
+              "system"
+            ],
+            "sessionSchema": {
+              "type": [
+                "object"
+              ],
+              "properties": {
+                "sub": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                },
+                "sessionId": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                },
+                "activeOrganizationId": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                }
+              },
+              "required": [
+                "sub",
+                "sessionId",
+                "activeOrganizationId"
+              ]
+            }
+          }
+        }
+      },
+      "/visits/{id}/claim-check": {
+        "post": {
+          "tags": [
+            "visits"
+          ],
+          "summary": "Check Claim: Checks a completed visit’s codes the way a payer would (procedures that cannot be billed together, too many units, no supporting diagnosis, unknown codes) and returns the findings. Nothing is submitted",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": [
+                  "string"
+                ],
+                "format": "uuid",
+                "title": "UUID",
+                "pattern": "^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$",
+                "example": "a8b2c3d4-e5f6-g7h8-i9j0-k1l2m3n4o5p6"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "visitId": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "clean": {
+                        "type": [
+                          "boolean"
+                        ],
+                        "title": "Boolean",
+                        "example": true
+                      },
+                      "claimStatus": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "codeSet": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "findings": {
+                        "type": [
+                          "array"
+                        ],
+                        "items": {
+                          "type": [
+                            "object"
+                          ],
+                          "properties": {
+                            "category": {
+                              "type": [
+                                "string"
+                              ],
+                              "title": "String",
+                              "example": "a string"
+                            },
+                            "carcCode": {
+                              "type": [
+                                "string"
+                              ],
+                              "title": "String",
+                              "example": "a string"
+                            },
+                            "message": {
+                              "type": [
+                                "string"
+                              ],
+                              "title": "String",
+                              "example": "a string"
+                            },
+                            "chargeLine": {
+                              "type": [
+                                "number"
+                              ],
+                              "title": "Number",
+                              "example": 123
+                            },
+                            "code": {
+                              "type": [
+                                "string"
+                              ],
+                              "title": "String",
+                              "example": "a string"
+                            }
+                          },
+                          "required": [
+                            "category",
+                            "carcCode",
+                            "message"
+                          ]
+                        }
+                      },
+                      "checkedAt": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      }
+                    },
+                    "required": [
+                      "visitId",
+                      "clean",
+                      "claimStatus",
+                      "codeSet",
+                      "findings",
+                      "checkedAt"
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "Conflict",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "502": {
+              "description": "Bad Gateway",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "visits.checkClaim",
           "security": [
             {
               "Authorization": []
@@ -2351,17 +2837,58 @@
                               "title": "String",
                               "example": "a string"
                             },
+                            "kind": {
+                              "type": [
+                                "string"
+                              ],
+                              "enum": [
+                                "diagnosis",
+                                "procedure"
+                              ]
+                            },
+                            "codeSet": {
+                              "type": [
+                                "string"
+                              ],
+                              "title": "String",
+                              "example": "a string"
+                            },
+                            "status": {
+                              "type": [
+                                "string"
+                              ],
+                              "enum": [
+                                "valid",
+                                "invalid"
+                              ]
+                            },
                             "description": {
                               "type": [
                                 "string"
                               ],
                               "title": "String",
                               "example": "a string"
+                            },
+                            "reason": {
+                              "type": [
+                                "string"
+                              ],
+                              "title": "String",
+                              "example": "a string"
+                            },
+                            "units": {
+                              "type": [
+                                "number"
+                              ],
+                              "title": "Number",
+                              "example": 123
                             }
                           },
                           "required": [
                             "code",
-                            "description"
+                            "kind",
+                            "codeSet",
+                            "status"
                           ]
                         }
                       },

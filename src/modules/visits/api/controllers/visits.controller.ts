@@ -139,7 +139,32 @@ export const completeVisit = handlers.post(
         .json(
           await forClinic(req.session.activeOrganizationId).completeVisit(
             req.params.id,
-            req.body
+            req.body,
+            // The coding service checks the same sign-in, as pricing does.
+            String(req.headers.authorization ?? '')
+          )
+        );
+    } catch (error) {
+      if (!(error instanceof ClinicError)) throw error;
+      res.status(error.status).send(error.message);
+    }
+  }
+);
+
+export const checkClaim = handlers.post(
+  schemaValidator,
+  visitsContract.checkClaim.path,
+  bindRuntimeAuth(visitsContract.checkClaim.details, {
+    jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL
+  }),
+  async (req, res) => {
+    try {
+      res
+        .status(200)
+        .json(
+          await forClinic(req.session.activeOrganizationId).checkClaim(
+            req.params.id,
+            String(req.headers.authorization ?? '')
           )
         );
     } catch (error) {

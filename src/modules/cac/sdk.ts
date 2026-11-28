@@ -7,10 +7,19 @@
 import { SchemaValidator } from '@launch-clinic/core';
 import { MapToSdk } from '@forklaunch/core/http';
 import {
+  buildClaim,
   describeCodeSet,
   eraseUserData,
   exportUserData,
-  lookupProcedureCode
+  getClaimAnalyticsSummary,
+  getDenial,
+  listDenials,
+  lookupProcedureCode,
+  recordEncounter,
+  resolveDenial,
+  scrubClaim,
+  validateHcpcsCode,
+  validateIcd10Code
 } from './api/controllers';
 
 export type CacSdk = {
@@ -22,6 +31,25 @@ export type CacSdk = {
     describeCodeSet: typeof describeCodeSet;
     lookupProcedureCode: typeof lookupProcedureCode;
   };
+  claim: {
+    buildClaim: typeof buildClaim;
+    scrubClaim: typeof scrubClaim;
+  };
+  encounter: {
+    recordEncounter: typeof recordEncounter;
+  };
+  denial: {
+    listDenials: typeof listDenials;
+    getDenial: typeof getDenial;
+    resolveDenial: typeof resolveDenial;
+  };
+  analytics: {
+    getClaimAnalyticsSummary: typeof getClaimAnalyticsSummary;
+  };
+  codeValidation: {
+    validateIcd10Code: typeof validateIcd10Code;
+    validateHcpcsCode: typeof validateHcpcsCode;
+  };
 };
 
 export const cacSdkClient = {
@@ -32,6 +60,25 @@ export const cacSdkClient = {
   codeSet: {
     describeCodeSet,
     lookupProcedureCode
+  },
+  claim: {
+    buildClaim,
+    scrubClaim
+  },
+  encounter: {
+    recordEncounter
+  },
+  denial: {
+    listDenials,
+    getDenial,
+    resolveDenial
+  },
+  analytics: {
+    getClaimAnalyticsSummary
+  },
+  codeValidation: {
+    validateIcd10Code,
+    validateHcpcsCode
   }
 } satisfies CacSdk;
 

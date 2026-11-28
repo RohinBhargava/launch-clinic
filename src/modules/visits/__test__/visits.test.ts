@@ -24,11 +24,16 @@ import {
 // are stand-ins, so these tests exercise the visits service alone. Email,
 // text and model calls go to the framework's local gateway mock.
 const stubs = vi.hoisted(() => ({
-  suggestCodes: vi.fn(),
+  checkCodes: vi.fn(),
+  checkClaim: vi.fn(),
   estimate: vi.fn()
 }));
-vi.mock('../domain/utils/codingClient.util', () => ({
-  createCodingClient: () => ({ suggestCodes: stubs.suggestCodes })
+vi.mock('../domain/utils/codingClient.util', async (original) => ({
+  ...(await original<typeof import('../domain/utils/codingClient.util')>()),
+  createCodingClient: () => ({
+    checkCodes: stubs.checkCodes,
+    checkClaim: stubs.checkClaim
+  })
 }));
 vi.mock('../domain/utils/pricingClient.util', () => ({
   createPricingClient: () => ({ estimate: stubs.estimate })
@@ -56,7 +61,8 @@ describe('Visits Routes E2E Tests', () => {
 
   beforeEach(async () => {
     await clearDatabase({ orm: setup.orm });
-    stubs.suggestCodes.mockReset();
+    stubs.checkCodes.mockReset();
+    stubs.checkClaim.mockReset();
     stubs.estimate.mockReset();
     await call('PUT', '/clinic', {
       authorization,
@@ -165,7 +171,7 @@ describe('Visits Routes E2E Tests', () => {
       ).toBe(409);
       expect(await sentEmails()).toHaveLength(0);
       expect(await sentTexts()).toHaveLength(0);
-      expect(stubs.suggestCodes).not.toHaveBeenCalled();
+      expect(stubs.checkCodes).not.toHaveBeenCalled();
     });
 
     it('a viewer cannot cancel', async () => {
@@ -184,32 +190,68 @@ describe('Visits Routes E2E Tests', () => {
   describe('complete', () => {
     const note =
       'Follow-up visit. Blood pressure improved. Ordered a lab panel.';
+    const hypertension = {
+      code: 'I10',
+      kind: 'diagnosis',
+      codeSet: 'ICD-10-CM',
+      status: 'valid',
+      description: 'Essential (primary) hypertension'
+    };
+    const pressureVisit = {
+      code: 'PROC-004',
+      kind: 'procedure',
+      codeSet: 'mock',
+      status: 'valid',
+      description: 'Blood Pressure Management Visit',
+      units: 1
+    };
 
-    it('stores the note, asks for codes and stores them', async () => {
-      stubs.suggestCodes.mockResolvedValue([
-        { code: 'PROC-001', description: 'Office Visit' },
-        { code: 'PROC-003', description: 'Diagnostic Lab Panel' }
-      ]);
+    it('has the entered codes checked and stores them with the result', async () => {
+      const unknown = {
+        code: 'PROC-777',
+        kind: 'procedure',
+        codeSet: 'mock',
+        status: 'invalid',
+        reason: 'Not one of the sample procedure codes.',
+        units: 2
+      };
+      stubs.checkCodes.mockResolvedValue([hypertension, pressureVisit, unknown]);
       const visit = await createVisit(-1);
 
       const completed = await call('POST', `/visits/${visit.id}/complete`, {
         authorization,
-        body: { clinicianNote: note }
+        body: {
+          clinicianNote: note,
+          diagnosisCodes: ['I10'],
+          procedures: [{ code: 'PROC-004' }, { code: 'PROC-777', units: 2 }]
+        }
       });
       expect(completed.status).toBe(200);
       expect(completed.body).toMatchObject({
         status: 'completed',
         clinicianNote: note,
-        codes: [
-          { code: 'PROC-001', description: 'Office Visit' },
-          { code: 'PROC-003', description: 'Diagnostic Lab Panel' }
-        ]
+        // A code a person entered is kept even when it is not a real code.
+        codes: [hypertension, pressureVisit, unknown]
       });
-      expect(stubs.suggestCodes).toHaveBeenCalledWith(note);
+      // The codes go to the coding service with the user's own token. The
+      // note does not go at all.
+      expect(stubs.checkCodes).toHaveBeenCalledWith(
+        {
+          diagnosisCodes: ['I10'],
+          procedures: [
+            { code: 'PROC-004', units: 1 },
+            { code: 'PROC-777', units: 2 }
+          ]
+        },
+        authorization
+      );
+      expect(JSON.stringify(stubs.checkCodes.mock.calls)).not.toContain(
+        'Blood pressure'
+      );
 
       // Stored, and stored encrypted.
       const read = await call('GET', `/visits/${visit.id}`, { authorization });
-      expect(read.body.codes).toHaveLength(2);
+      expect(read.body.codes).toHaveLength(3);
       const [row] = await setup.orm!.em
         .getConnection()
         .execute('select clinician_note, codes from visit where id = ?', [
@@ -219,13 +261,45 @@ describe('Visits Routes E2E Tests', () => {
       expect(row.codes).toMatch(/^v4:/);
     });
 
-    it('completes the visit without codes when the coding service is down', async () => {
-      stubs.suggestCodes.mockRejectedValue(new Error('connection refused'));
+    it('reads codes written out in the note and keeps the real ones', async () => {
+      stubs.checkCodes.mockResolvedValue([
+        hypertension,
+        {
+          code: 'B12',
+          kind: 'diagnosis',
+          codeSet: 'ICD-10-CM',
+          status: 'invalid',
+          reason: 'Not in the ICD-10-CM codes the coding service has loaded.'
+        },
+        pressureVisit
+      ]);
       const visit = await createVisit(-1);
 
       const completed = await call('POST', `/visits/${visit.id}/complete`, {
         authorization,
-        body: { clinicianNote: note }
+        body: {
+          clinicianNote:
+            'Hypertension (I10), stable. B12 level normal. Billed PROC-004.'
+        }
+      });
+      expect(completed.status).toBe(200);
+      expect(stubs.checkCodes).toHaveBeenCalledWith(
+        {
+          diagnosisCodes: ['I10', 'B12'],
+          procedures: [{ code: 'PROC-004', units: 1 }]
+        },
+        authorization
+      );
+      expect(completed.body.codes).toEqual([hypertension, pressureVisit]);
+    });
+
+    it('completes the visit without codes when the coding service is down', async () => {
+      stubs.checkCodes.mockRejectedValue(new Error('connection refused'));
+      const visit = await createVisit(-1);
+
+      const completed = await call('POST', `/visits/${visit.id}/complete`, {
+        authorization,
+        body: { clinicianNote: note, diagnosisCodes: ['I10'] }
       });
       expect(completed.status).toBe(200);
       expect(completed.body).toMatchObject({
@@ -243,7 +317,7 @@ describe('Visits Routes E2E Tests', () => {
     });
 
     it('a completed visit cannot be cancelled', async () => {
-      stubs.suggestCodes.mockResolvedValue([]);
+      stubs.checkCodes.mockResolvedValue([]);
       const visit = await createVisit(-1);
       await call('POST', `/visits/${visit.id}/complete`, {
         authorization,
@@ -253,6 +327,124 @@ describe('Visits Routes E2E Tests', () => {
         (await call('POST', `/visits/${visit.id}/cancel`, { authorization }))
           .status
       ).toBe(409);
+    });
+  });
+
+  describe('claim check', () => {
+    const complete = async (visitId: string) => {
+      stubs.checkCodes.mockResolvedValue([
+        {
+          code: 'Z00.00',
+          kind: 'diagnosis',
+          codeSet: 'ICD-10-CM',
+          status: 'valid',
+          description: 'Encounter for general adult medical examination'
+        },
+        {
+          code: 'PROC-001',
+          kind: 'procedure',
+          codeSet: 'mock',
+          status: 'valid',
+          description: 'Office Visit',
+          units: 1
+        },
+        {
+          code: 'PROC-002',
+          kind: 'procedure',
+          codeSet: 'mock',
+          status: 'valid',
+          description: 'Annual Physical Exam',
+          units: 1
+        }
+      ]);
+      const completed = await call('POST', `/visits/${visitId}/complete`, {
+        authorization,
+        body: {
+          clinicianNote: 'Annual physical. All findings normal.',
+          diagnosisCodes: ['Z00.00'],
+          procedures: [{ code: 'PROC-001' }, { code: 'PROC-002' }]
+        }
+      });
+      expect(completed.status).toBe(200);
+    };
+    const conflict = {
+      category: 'ncci_ptp',
+      carcCode: 'CO-97',
+      message:
+        'Charge lines 1 and 2: PROC-001 and PROC-002 cannot be billed together without a justifying modifier',
+      chargeLine: 2,
+      code: 'PROC-002'
+    };
+
+    it('sends the codes, not the patient, and returns the findings', async () => {
+      stubs.checkClaim.mockResolvedValue({
+        clean: false,
+        claimStatus: 'denied',
+        codeSet: 'mock',
+        findings: [conflict]
+      });
+      const visit = await createVisit(-1);
+      await complete(visit.id);
+
+      const checked = await call('POST', `/visits/${visit.id}/claim-check`, {
+        authorization
+      });
+      expect(checked.status).toBe(200);
+      expect(checked.body).toMatchObject({
+        visitId: visit.id,
+        clean: false,
+        claimStatus: 'denied',
+        codeSet: 'mock',
+        findings: [conflict]
+      });
+      expect(Number.isNaN(Date.parse(checked.body.checkedAt))).toBe(false);
+
+      const [request, forwarded] = stubs.checkClaim.mock.calls[0];
+      expect(forwarded).toBe(authorization);
+      expect(request).toEqual({
+        visitId: visit.id,
+        patientReference: patientId,
+        visitDate: expect.any(Date),
+        diagnosisCodes: ['Z00.00'],
+        charges: [
+          { procedureCode: 'PROC-001', units: 1 },
+          { procedureCode: 'PROC-002', units: 1 }
+        ]
+      });
+      // No name, contact detail, reason or note crosses to the coding service.
+      const sent = JSON.stringify(request);
+      for (const secret of ['Juniper', 'Fakewell', 'example.com', 'physical'])
+        expect(sent).not.toContain(secret);
+    });
+
+    it('a visit that is not completed has no claim to check', async () => {
+      const visit = await createVisit();
+      const checked = await call('POST', `/visits/${visit.id}/claim-check`, {
+        authorization
+      });
+      expect(checked.status).toBe(409);
+      expect(stubs.checkClaim).not.toHaveBeenCalled();
+    });
+
+    it('answers 502 when the coding service is down', async () => {
+      stubs.checkClaim.mockRejectedValue(new Error('connection refused'));
+      const visit = await createVisit(-1);
+      await complete(visit.id);
+      const checked = await call('POST', `/visits/${visit.id}/claim-check`, {
+        authorization
+      });
+      expect(checked.status).toBe(502);
+    });
+
+    it("another clinic cannot check this clinic's claim", async () => {
+      const visit = await createVisit(-1);
+      await complete(visit.id);
+      const clinicB = await signIn(setup, CLINIC_B);
+      const checked = await call('POST', `/visits/${visit.id}/claim-check`, {
+        authorization: clinicB
+      });
+      expect(checked.status).toBe(404);
+      expect(stubs.checkClaim).not.toHaveBeenCalled();
     });
   });
 

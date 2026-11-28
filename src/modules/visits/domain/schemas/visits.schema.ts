@@ -12,12 +12,27 @@ import {
   optional,
   string
 } from '@forklaunch/validator/zod';
+import { VisitCodeKind } from '../enum/visitCodeKind.enum';
+import { VisitCodeStatus } from '../enum/visitCodeStatus.enum';
 import { VisitStatus } from '../enum/visitStatus.enum';
 import { VisitType } from '../enum/visitType.enum';
 
+// A code a person entered for the visit, and what the coding service said
+// about it. The coding service checks codes; it does not choose them.
 export const VisitCodeSchema = {
   code: string,
-  description: string
+  kind: enum_(VisitCodeKind),
+  // The code set it was checked against: ICD-10-CM for a diagnosis; for a
+  // procedure the clinic's procedure code set ("mock" is the sample set that
+  // ships with the coding module, not CPT) or HCPCS.
+  codeSet: string,
+  status: enum_(VisitCodeStatus),
+  // The code set's own wording, when the code is valid.
+  description: optional(string),
+  // Why not, when it is invalid.
+  reason: optional(string),
+  // Procedures only: how many units were billed.
+  units: optional(number)
 };
 
 export const CreateVisitRequestSchema = {
@@ -62,7 +77,38 @@ export const VisitResponseSchema = {
 };
 
 export const CompleteVisitRequestSchema = {
-  clinicianNote: string
+  clinicianNote: string,
+  // The codes for the visit, chosen by a person. When both are left out,
+  // codes written out in the note ("J06.9", "PROC-001 x2") are used.
+  diagnosisCodes: optional(array(string)),
+  procedures: optional(array({ code: string, units: optional(number) }))
+};
+
+// What the claim check found. Findings are for a person to read and act on;
+// nothing is sent to a payer.
+export const ClaimFindingSchema = {
+  // ncci_ptp (two procedures that cannot be billed together), ncci_mue (too
+  // many units), lcd_ncd (no diagnosis supports the procedure) or
+  // required_fields (something is missing or is not a known code)
+  category: string,
+  // The claim adjustment reason code a payer would use, for example CO-97
+  carcCode: string,
+  message: string,
+  // The procedure line (1-based) and the code the finding is about, if any
+  chargeLine: optional(number),
+  code: optional(string)
+};
+
+export const ClaimCheckResponseSchema = {
+  visitId: string,
+  // true when there are no findings
+  clean: boolean,
+  // The coding service's status for the claim: ready or denied
+  claimStatus: string,
+  // The procedure code set the claim was checked under: mock or cpt
+  codeSet: string,
+  findings: array(ClaimFindingSchema),
+  checkedAt: string
 };
 
 export const EstimateVisitRequestSchema = {

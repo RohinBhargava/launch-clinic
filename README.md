@@ -9,7 +9,7 @@ nothing in it is medical advice.
 | --- | --- | --- |
 | `iam` | Sign-in, clinics (organizations) and roles (Better Auth) | http://localhost:8000 |
 | `ecommerce` | The clinic shop: catalog and carts | http://localhost:8001 |
-| `cac` | Suggested medical codes for a visit note (optional) | http://localhost:8002 |
+| `cac` | Medical coding: checks the codes entered for a visit, and checks its claim | http://localhost:8002 |
 | `visits` | Patients, visits, reminders, summaries | http://localhost:8003 |
 | `pricing` | Visit price estimates, written in Rust | http://localhost:8004 |
 | `reminders` | Queue and worker that send due reminders | http://localhost:8005 |
@@ -52,7 +52,7 @@ what is in them.
 | `./dev.sh reset` | Stop everything and delete the local databases |
 
 Useful options: `--watch` restarts a service when its source changes,
-`--no-build` skips the build, `--with-cac` also runs the coding service.
+`--no-build` skips the build, `--no-cac` leaves the coding service out.
 
 If port 5432 is already in use, pick another port for PostgreSQL once and it is
 remembered in `.env`:
@@ -82,7 +82,34 @@ containers before it starts its own processes). The first image build takes a
 few minutes.
 
 Without the coding service (`cac`), completing a visit still works: the note is
-saved and the visit has no suggested codes.
+saved and the visit keeps the codes it had. The claim check answers 502 until
+the service is back.
+
+### Medical coding
+
+The `cac` service is ForkLaunch's coding module. It does two things for a
+visit, and a person stays in charge of both:
+
+- **It checks codes.** Whoever completes a visit enters its diagnosis codes
+  (ICD-10-CM) and procedure codes, or writes them out in the note. The service
+  says which are real codes and what they mean. It does not read the note and
+  it does not suggest codes.
+- **It checks the claim.** `POST /visits/:id/claim-check` runs the visit's
+  codes through the module's claim check ("scrub"): two procedures that cannot
+  be billed together, more units than allowed, a procedure no diagnosis
+  supports, a code that does not exist. It returns the findings. Nothing is
+  submitted to a payer.
+
+The procedure codes are the module's own sample set (`PROC-001` to
+`PROC-011`), and the rules it checks are sample rules written for those codes.
+They are not CPT codes and not real payer rules: CPT is licensed by the
+American Medical Association and this app holds none of it. Diagnosis codes
+are checked against fifteen public ICD-10-CM codes that `./dev.sh` loads from
+`src/modules/cac/persistence/sample-data`; that folder's README says how to
+load the full CDC file.
+
+The coding service receives codes, units, the visit date and the patient's id.
+It never receives a name, a date of birth or the note.
 
 ### Settings that matter
 

@@ -6,28 +6,50 @@
 
 import { PERMISSIONS, ROLES } from '@launch-clinic/core';
 
+// What the coding module (cac) asks for on its routes. Its claim, denial,
+// analytics and code-set routes each require one of these.
+export const CODING_PERMISSIONS = {
+  MANAGE_CLAIMS: 'coder:manage_claims',
+  VIEW_DENIALS: 'biller:view_denials',
+  MANAGE_DENIALS: 'biller:manage_denials',
+  VIEW_ANALYTICS: 'admin:view_analytics',
+  MANAGE_CODESETS: 'admin:manage_codesets'
+} as const;
+
+// Staff who may change a visit may also code it and check its claim. Someone
+// who may only read sees the findings and the totals.
+const CODING_WRITE = Object.values(CODING_PERMISSIONS);
+const CODING_READ = [
+  CODING_PERMISSIONS.VIEW_DENIALS,
+  CODING_PERMISSIONS.VIEW_ANALYTICS
+];
+
 // Organization membership permissions only. An organization owner is not a
 // platform administrator, and these statements do not alter role allowlists.
 export const organizationRoleStatements = {
-  owner: { platform: [PERMISSIONS.PLATFORM_READ, PERMISSIONS.PLATFORM_WRITE] },
+  owner: {
+    platform: [PERMISSIONS.PLATFORM_READ, PERMISSIONS.PLATFORM_WRITE],
+    coding: CODING_WRITE
+  },
   [ROLES.ADMIN]: {
-    platform: [PERMISSIONS.PLATFORM_READ, PERMISSIONS.PLATFORM_WRITE]
+    platform: [PERMISSIONS.PLATFORM_READ, PERMISSIONS.PLATFORM_WRITE],
+    coding: CODING_WRITE
   },
   [ROLES.EDITOR]: {
-    platform: [PERMISSIONS.PLATFORM_READ, PERMISSIONS.PLATFORM_WRITE]
+    platform: [PERMISSIONS.PLATFORM_READ, PERMISSIONS.PLATFORM_WRITE],
+    coding: CODING_WRITE
   },
-  [ROLES.VIEWER]: { platform: [PERMISSIONS.PLATFORM_READ] },
+  [ROLES.VIEWER]: { platform: [PERMISSIONS.PLATFORM_READ], coding: CODING_READ },
   [ROLES.SYSTEM]: {
-    platform: [PERMISSIONS.PLATFORM_READ, PERMISSIONS.PLATFORM_WRITE]
+    platform: [PERMISSIONS.PLATFORM_READ, PERMISSIONS.PLATFORM_WRITE],
+    coding: CODING_WRITE
   }
 };
 
 export function builtinOrganizationPermissions(role: string): string[] {
   if (!Object.prototype.hasOwnProperty.call(organizationRoleStatements, role))
     return [];
-  return [
-    ...organizationRoleStatements[
-      role as keyof typeof organizationRoleStatements
-    ].platform
-  ];
+  const statements =
+    organizationRoleStatements[role as keyof typeof organizationRoleStatements];
+  return [...statements.platform, ...statements.coding];
 }

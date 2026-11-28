@@ -4,5 +4,10 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
+export * from './analytics.controller';
+export * from './claim.controller';
 export * from './codeSet.controller';
+export * from './codeValidation.controller';
 export * from './compliance.controller';
+export * from './denial.controller';
+export * from './encounter.controller';
