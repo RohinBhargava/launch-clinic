@@ -29,7 +29,7 @@ overrides:
   '@forklaunch/implementation-iam-base': 2.0.0
   '@forklaunch/implementation-messaging-base': 2.0.0
   '@forklaunch/implementation-messaging-twilio': 2.0.0
-  '@forklaunch/implementation-cac-base': 0.3.0
+  '@forklaunch/implementation-cac-base': 0.3.1
   '@forklaunch/implementation-worker-bullmq': 2.0.0
   '@forklaunch/implementation-worker-redis': 2.0.0
   '@forklaunch/implementation-worker-database': 2.0.0
