@@ -175,20 +175,28 @@ const cards: Card[] = [
     ),
   },
   {
-    title: 'Suggested medical codes',
+    title: 'Codes and claims get checked',
     prompt: 'Add medical coding to visits.',
-    body: 'Finish a visit note and the coding module suggests codes for it. A person still decides.',
+    body: 'Enter a visit’s codes and it tells you which are real, then checks the claim for codes that cannot be billed together. Sample codes and rules. Nothing is submitted.',
     visual: (
       <div className="mock">
         <div className="mock-row">
-          <span className="mono">99213</span>
-          <span className="muted">Office visit, established patient</span>
-        </div>
-        <div className="mock-row">
           <span className="mono">J06.9</span>
           <span className="muted">Upper respiratory infection</span>
+          <span className="grow" />
+          <Pill tone="ok">Valid</Pill>
         </div>
-        <div className="mock-note">Suggested · not submitted</div>
+        <div className="mock-row">
+          <span className="mono">J99.99</span>
+          <span className="muted">No such code</span>
+          <span className="grow" />
+          <Pill tone="bad">Not found</Pill>
+        </div>
+        <div className="mock-row">
+          <Pill tone="warn">Finding</Pill>
+          <span className="muted">PROC-001 and PROC-002 cannot be billed together</span>
+        </div>
+        <div className="mock-note">Sample rules · nothing is submitted</div>
       </div>
     ),
   },

@@ -318,6 +318,12 @@ button.row-btn:focus-visible { outline-offset: -2px; }
 .note-ok { color: var(--ok); background: var(--ok-soft); }
 .note-bad { color: var(--bad); background: var(--bad-soft); }
 
+/* Codes and claim */
+.proc-row { display: grid; grid-template-columns: minmax(0, 1fr) 76px auto; gap: 10px; align-items: end; }
+.mock-row.code-row { align-items: flex-start; }
+.mock-row.code-row .grow { overflow-wrap: anywhere; }
+.mock-row.code-row .pill, .mock-row.code-row .mono { flex: none; margin-top: 1px; }
+
 /* Shop */
 .products { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
 .tile.product { display: flex; flex-direction: column; gap: 6px; border-color: var(--line); }
@@ -351,3 +357,6 @@ button.row-btn:focus-visible { outline-offset: -2px; }
   .reveal .label { width: 92px; }
   .chat-log { max-height: none; }
 }
+
+/* Pills in a row keep their full width; the text beside them wraps instead. */
+.mock-row > .pill { flex: none; }

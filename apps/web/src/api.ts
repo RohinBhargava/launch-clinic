@@ -140,8 +140,33 @@ export type VisitSummary = {
 export type Visit = VisitSummary & {
   reason: string;
   clinicianNote?: string;
-  codes: { code: string; description: string }[];
+  codes: VisitCode[];
   summary?: string;
+};
+export type VisitCode = {
+  code: string;
+  kind: 'diagnosis' | 'procedure';
+  /** ICD-10-CM for a diagnosis; for a procedure "mock" (the sample set, not CPT), HCPCS or CPT. */
+  codeSet: string;
+  status: 'valid' | 'invalid';
+  description?: string;
+  reason?: string;
+  units?: number;
+};
+export type CompleteVisit = {
+  clinicianNote: string;
+  /** Leave both lists out and codes written in the note are used instead. */
+  diagnosisCodes?: string[];
+  procedures?: { code: string; units?: number }[];
+};
+export type ClaimFinding = { category: string; carcCode: string; message: string; chargeLine?: number; code?: string };
+export type ClaimCheck = {
+  visitId: string;
+  clean: boolean;
+  claimStatus: string;
+  codeSet: string;
+  findings: ClaimFinding[];
+  checkedAt: string;
 };
 export type VisitEstimate = { visitId: string; estimateCents: number; lines: { label: string; cents: number }[] };
 type Channel = { sent: boolean; messageId?: string; error?: string };
@@ -177,8 +202,10 @@ export const visitsApi = {
   createVisit: (body: NewVisit) => request<Visit>('visits', '/visits', { method: 'POST', body }),
   cancelVisit: (id: string) => request<Visit>('visits', `/visits/${id}/cancel`, { method: 'POST' }),
   remindVisit: (id: string) => request<VisitReminder>('visits', `/visits/${id}/remind`, { method: 'POST' }),
-  completeVisit: (id: string, clinicianNote: string) =>
-    request<Visit>('visits', `/visits/${id}/complete`, { method: 'POST', body: { clinicianNote } }),
+  completeVisit: (id: string, body: CompleteVisit) =>
+    request<Visit>('visits', `/visits/${id}/complete`, { method: 'POST', body }),
+  /** Checks a completed visit's codes the way a payer would. Nothing is submitted. */
+  checkClaim: (id: string) => request<ClaimCheck>('visits', `/visits/${id}/claim-check`, { method: 'POST' }),
   estimateVisit: (id: string, insured: boolean) =>
     request<VisitEstimate>('visits', `/visits/${id}/estimate`, { method: 'POST', body: { insured } }),
   summarizeVisit: (id: string) => request<Visit>('visits', `/visits/${id}/summary`, { method: 'POST' }),

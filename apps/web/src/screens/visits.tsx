@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { NavLink } from 'react-router-dom';
-import { visitsApi, type NewVisit, type Visit, type VisitEstimate, type VisitReminder, type VisitSummary, type VisitType } from '../api';
+import { visitsApi, type ClaimCheck, type CompleteVisit, type NewVisit, type Visit, type VisitEstimate, type VisitReminder, type VisitSummary, type VisitType } from '../api';
 import { Empty, Failed, Loading, Note, Pill, dateTimeOf, dayKey, dayOf, money, timeOf, useAction, useLoad, visitTypes } from '../ui';
 
 function StatusPill({ visit }: { visit: VisitSummary }) {
@@ -9,6 +9,13 @@ function StatusPill({ visit }: { visit: VisitSummary }) {
   if (visit.reminderSentAt) return <Pill tone="ok">Reminder sent</Pill>;
   return <Pill tone="plain">Scheduled</Pill>;
 }
+
+const findingLabels: Record<string, string> = {
+  ncci_ptp: 'Billed together',
+  ncci_mue: 'Too many units',
+  lcd_ncd: 'No diagnosis',
+  required_fields: 'Missing or unknown',
+};
 
 function NewVisitForm({ onDone, onClose }: { onDone: () => void; onClose: () => void }) {
   const patients = useLoad(() => visitsApi.listPatients(), []);
@@ -104,6 +111,9 @@ function Detail({ id, timeZone, onChanged, onClose }: { id: string; timeZone?: s
   const [fresh, setFresh] = useState<Visit | null>(null);
   const [insured, setInsured] = useState(true);
   const [note, setNote] = useState('');
+  const [diagnoses, setDiagnoses] = useState('');
+  const [procedures, setProcedures] = useState([{ code: '', units: 1 }]);
+  const claim = useAction<ClaimCheck>();
   const [confirmCancel, setConfirmCancel] = useState(false);
   const estimate = useAction<VisitEstimate>();
   const reminder = useAction<VisitReminder>();
@@ -117,7 +127,7 @@ function Detail({ id, timeZone, onChanged, onClose }: { id: string; timeZone?: s
     setFresh(next);
     onChanged();
   };
-  const anyBusy = estimate.busy || reminder.busy || complete.busy || summary.busy || cancel.busy;
+  const anyBusy = estimate.busy || reminder.busy || complete.busy || summary.busy || cancel.busy || claim.busy;
 
   return (
     <aside className="mock wide-mock detail" aria-label="Visit details">
@@ -232,7 +242,17 @@ function Detail({ id, timeZone, onChanged, onClose }: { id: string; timeZone?: s
               className="stack"
               onSubmit={async event => {
                 event.preventDefault();
-                updated(await complete.run(() => visitsApi.completeVisit(id, note.trim())));
+                const diagnosisCodes = diagnoses.split(/[\s,;]+/).map(code => code.trim().toUpperCase()).filter(Boolean);
+                const lines = procedures
+                  .map(line => ({ code: line.code.trim().toUpperCase(), units: Math.max(1, Math.round(line.units) || 1) }))
+                  .filter(line => line.code);
+                const body: CompleteVisit = { clinicianNote: note.trim() };
+                // With no codes entered, both lists are left out and codes written in the note are used.
+                if (diagnosisCodes.length || lines.length) {
+                  body.diagnosisCodes = diagnosisCodes;
+                  body.procedures = lines;
+                }
+                updated(await complete.run(() => visitsApi.completeVisit(id, body)));
               }}
             >
               <h3 className="block-title">Complete</h3>
@@ -246,8 +266,52 @@ function Detail({ id, timeZone, onChanged, onClose }: { id: string; timeZone?: s
                   onChange={event => setNote(event.target.value)}
                 />
               </label>
+              <label>
+                Diagnosis codes
+                <input placeholder="J06.9, Z00.00" value={diagnoses} onChange={event => setDiagnoses(event.target.value)} />
+              </label>
+              {procedures.map((line, index) => (
+                <div className="proc-row" key={index}>
+                  <label>
+                    {index === 0 ? 'Procedure code' : <span className="sr-only">Procedure code {index + 1}</span>}
+                    <input
+                      placeholder="PROC-001"
+                      value={line.code}
+                      onChange={event => setProcedures(procedures.map((one, at) => (at === index ? { ...one, code: event.target.value } : one)))}
+                    />
+                  </label>
+                  <label>
+                    {index === 0 ? 'Units' : <span className="sr-only">Units for procedure {index + 1}</span>}
+                    <input
+                      type="number"
+                      min={1}
+                      max={99}
+                      value={line.units}
+                      onChange={event => setProcedures(procedures.map((one, at) => (at === index ? { ...one, units: Number(event.target.value) } : one)))}
+                    />
+                  </label>
+                  {procedures.length > 1 && (
+                    <button
+                      type="button"
+                      className="ghost-btn"
+                      aria-label={`Remove procedure ${index + 1}`}
+                      onClick={() => setProcedures(procedures.filter((_, at) => at !== index))}
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+              ))}
               <div className="row-actions">
-                <span className="muted small">Finishing the visit suggests medical codes.</span>
+                <button type="button" className="link-btn" onClick={() => setProcedures([...procedures, { code: '', units: 1 }])}>
+                  Add another procedure
+                </button>
+              </div>
+              <p className="muted small">
+                Sample procedure codes are PROC-001 to PROC-011. They are not CPT codes. Leave the codes empty to use any written in the note.
+              </p>
+              <div className="row-actions">
+                <span className="muted small">Each code is checked when you finish.</span>
                 <button className="ghost-btn" disabled={anyBusy}>
                   {complete.busy ? 'Finishing…' : 'Complete visit'}
                 </button>
@@ -258,20 +322,52 @@ function Detail({ id, timeZone, onChanged, onClose }: { id: string; timeZone?: s
 
           {visit.status === 'completed' && (
             <>
-              <h3 className="block-title">Note and codes</h3>
-              {visit.clinicianNote && (
+              <h3 className="block-title">Note</h3>
+              {visit.clinicianNote ? (
                 <div className="mock-row">
                   <span>{visit.clinicianNote}</span>
                 </div>
+              ) : (
+                <Empty>No note was saved.</Empty>
               )}
-              {visit.codes.map(code => (
-                <div className="mock-row" key={code.code}>
-                  <span className="mono">{code.code}</span>
-                  <span className="muted">{code.description}</span>
+
+              <h3 className="block-title">Codes and claim</h3>
+              {visit.codes.length === 0 && <Empty>No codes were entered for this visit.</Empty>}
+              {visit.codes.map((code, index) => (
+                <div className="mock-row code-row" key={`${code.kind}-${code.code}-${index}`}>
+                  <span className="mono">
+                    {code.code}
+                    {code.units && code.units > 1 ? ` × ${code.units}` : ''}
+                  </span>
+                  <span className="muted grow">
+                    {code.status === 'valid'
+                      ? code.description || (code.kind === 'diagnosis' ? 'Diagnosis' : 'Procedure')
+                      : code.reason || 'Not a known code'}
+                  </span>
+                  <Pill tone={code.status === 'valid' ? 'ok' : 'bad'}>{code.status === 'valid' ? 'Valid' : 'Not found'}</Pill>
                 </div>
               ))}
-              {visit.codes.length === 0 && <Empty>No codes were suggested for this note.</Empty>}
-              {visit.codes.length > 0 && <div className="mock-note">Suggested · not submitted</div>}
+              <div className="row-actions">
+                <span className="muted small">Checks the codes the way an insurer would.</span>
+                <button type="button" className="ghost-btn" disabled={anyBusy} onClick={() => void claim.run(() => visitsApi.checkClaim(id))}>
+                  {claim.busy ? 'Checking…' : claim.result ? 'Check again' : 'Check the claim'}
+                </button>
+              </div>
+              {claim.result?.clean && <Note tone="ok">Clean — nothing to fix.</Note>}
+              {claim.result &&
+                !claim.result.clean &&
+                claim.result.findings.map((finding, index) => (
+                  <div className="mock-row code-row" key={index}>
+                    <Pill tone="warn">{findingLabels[finding.category] ?? 'Finding'}</Pill>
+                    <span className="grow">{finding.message}</span>
+                    <span className="mono muted">{finding.carcCode}</span>
+                  </div>
+                ))}
+              {claim.result && !claim.result.clean && claim.result.findings.length === 0 && (
+                <Note tone="bad">The claim would be turned down, but no reason came back.</Note>
+              )}
+              {claim.error && <Note tone="bad">Claim check failed. {claim.error}</Note>}
+              <div className="mock-note">Sample codes and sample rules. Nothing is submitted.</div>
             </>
           )}
 
