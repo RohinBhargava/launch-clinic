@@ -1,27 +1,190 @@
-app_description = "Sample clinic app for 21 Days of ForkLaunch"
-app_name = "launch-clinic"
-applicationLanguage = "mixed"
-author = "ForkLaunch"
-cargoWorkspace = "Cargo.toml"
-cli_version = "1.38.0"
-formatter = "prettier"
-http_framework = "express"
-id = "946cd835-5bef-4f39-a9ce-ac2e61661892"
 language = "mixed"
-license = "MIT"
-linter = "oxlint"
-modules_path = "src/modules"
-runtime = "node"
+applicationLanguage = "mixed"
 sdkTargets = [
     "typescript",
     "rust",
 ]
-test_framework = "vitest"
+cargoWorkspace = "Cargo.toml"
+id = "946cd835-5bef-4f39-a9ce-ac2e61661892"
+cli_version = "1.38.0"
+app_name = "launch-clinic"
+modules_path = "src/modules"
+app_description = "Sample clinic app for 21 Days of ForkLaunch"
+linter = "oxlint"
+formatter = "prettier"
 validator = "zod"
+http_framework = "express"
+runtime = "node"
+test_framework = "vitest"
+author = "ForkLaunch"
+license = "MIT"
+platform_application_id = "37a9eb3a-d70d-47cc-840e-8a2e545a40d6"
+platform_organization_id = "0dc69b58-4d61-4845-9f76-19710c36a8f9"
 
-[framework]
-blueprint_version = "0.3.0"
-version = "0.3.0"
+[[projects]]
+type = "Library"
+name = "core"
+description = "Core library for launch-clinic, containing shared foundational infrastrucuture and utilities"
+
+[[projects]]
+type = "Library"
+name = "monitoring"
+description = "Monitoring library for launch-clinic, defining metrics, logs, and trace building blocks"
+
+[[projects]]
+type = "Library"
+name = "client-sdk"
+description = "Client SDK for launch-clinic, containing shared foundational infrastrucuture and utilities"
+
+[[projects]]
+type = "Service"
+name = "iam"
+description = "launch-clinic service implementation for iam, providing identity and access management APIs"
+variant = "iam-better-auth"
+routers = [
+    "organization",
+    "permission",
+    "role",
+    "user",
+]
+
+[projects.resources]
+database = "postgresql"
+
+[projects.metadata]
+sdkLayout = "project-local-v1"
+contractBuild = true
+staticPath = "src/modules/iam"
+language = "typescript"
+contractArtifactPath = "src/modules/iam/sdk/contract.json"
+openapiPath = "src/modules/iam/sdk/openapi.json"
+
+[[projects]]
+type = "Service"
+name = "ecommerce"
+description = "launch-clinic service implementation for ecommerce, providing ecommerce service APIs"
+variant = "ecommerce-stripe"
+routers = [
+    "product",
+    "variant",
+    "inventory",
+    "cart",
+    "checkout",
+    "order",
+    "payment",
+    "webhook",
+    "catalogImport",
+]
+
+[projects.resources]
+database = "postgresql"
+cache = "redis"
+capabilities = ["payments"]
+
+[[projects]]
+type = "Service"
+name = "visits"
+description = "Patients and visits for each clinic"
+routers = [
+    "visits",
+    "patients",
+    "internal",
+    "clinicProfile",
+]
+
+[projects.resources]
+database = "postgresql"
+capabilities = [
+    "email",
+    "sms",
+    "models",
+]
+
+[projects.metadata]
+sdkLayout = "project-local-v1"
+contractBuild = true
+staticPath = "src/modules/visits"
+language = "typescript"
+contractArtifactPath = "src/modules/visits/sdk/contract.json"
+openapiPath = "src/modules/visits/sdk/openapi.json"
+
+[[projects]]
+type = "Service"
+name = "pricing"
+description = "Visit price estimates, written in Rust"
+routers = ["estimates"]
+
+[projects.resources]
+database = "postgresql"
+
+[projects.metadata]
+sdkLayout = "project-local-v1"
+language = "rust"
+crateName = "pricing"
+cratePath = "src/modules/pricing"
+contractArtifactPath = "src/modules/pricing/sdk/typescript/contract.json"
+openapiPath = "src/modules/pricing/sdk/typescript/openapi.json"
+asyncapiPath = "src/modules/pricing/sdk/typescript/asyncapi.json"
+sdkTargets = [
+    "typescript",
+    "rust",
+]
+persistence = "postgresql"
+
+[[projects]]
+type = "Worker"
+name = "reminders"
+description = "Sends visit reminders"
+variant = "Database"
+routers = ["reminders"]
+
+[projects.resources]
+database = "postgresql"
+capabilities = [
+    "sms",
+    "email",
+]
+
+[projects.metadata]
+sdkLayout = "project-local-v1"
+contractBuild = true
+staticPath = "src/modules/reminders"
+language = "typescript"
+type = "database"
+contractArtifactPath = "src/modules/reminders/sdk/contract.json"
+openapiPath = "src/modules/reminders/sdk/openapi.json"
+
+[[projects]]
+type = "Service"
+name = "assistant"
+description = "Front-desk assistant that asks before it acts"
+variant = "agent"
+routers = ["assistant"]
+
+[projects.resources]
+database = "postgresql"
+capabilities = ["models"]
+
+[projects.metadata]
+sdkLayout = "project-local-v1"
+contractBuild = true
+staticPath = "src/modules/assistant"
+language = "typescript"
+contractArtifactPath = "src/modules/assistant/sdk/contract.json"
+openapiPath = "src/modules/assistant/sdk/openapi.json"
+
+[[projects]]
+type = "Service"
+name = "cac"
+description = "launch-clinic service implementation for cac, providing computer-assisted coding service APIs"
+variant = "cac-base"
+
+[projects.resources]
+database = "postgresql"
+cache = "redis"
+
+[projects.metadata]
+language = "typescript"
 
 [project_peer_topology]
 launch-clinic = [
@@ -36,171 +199,6 @@ launch-clinic = [
     "cac",
 ]
 
-[[projects]]
-description = "Core library for launch-clinic, containing shared foundational infrastrucuture and utilities"
-name = "core"
-type = "Library"
-
-[[projects]]
-description = "Monitoring library for launch-clinic, defining metrics, logs, and trace building blocks"
-name = "monitoring"
-type = "Library"
-
-[[projects]]
-description = "Client SDK for launch-clinic, containing shared foundational infrastrucuture and utilities"
-name = "client-sdk"
-type = "Library"
-
-[[projects]]
-description = "launch-clinic service implementation for iam, providing identity and access management APIs"
-name = "iam"
-routers = [
-    "organization",
-    "permission",
-    "role",
-    "user",
-]
-type = "Service"
-variant = "iam-better-auth"
-
-[projects.metadata]
-contractArtifactPath = "src/modules/iam/sdk/contract.json"
-contractBuild = true
-language = "typescript"
-openapiPath = "src/modules/iam/sdk/openapi.json"
-sdkLayout = "project-local-v1"
-staticPath = "src/modules/iam"
-
-[projects.resources]
-database = "postgresql"
-
-[[projects]]
-description = "launch-clinic service implementation for ecommerce, providing ecommerce service APIs"
-name = "ecommerce"
-routers = [
-    "product",
-    "variant",
-    "inventory",
-    "cart",
-    "checkout",
-    "order",
-    "payment",
-    "webhook",
-    "catalogImport",
-]
-type = "Service"
-variant = "ecommerce-stripe"
-
-[projects.resources]
-cache = "redis"
-capabilities = ["payments"]
-database = "postgresql"
-
-[[projects]]
-description = "Patients and visits for each clinic"
-name = "visits"
-routers = [
-    "visits",
-    "patients",
-    "internal",
-    "clinicProfile",
-]
-type = "Service"
-
-[projects.metadata]
-contractArtifactPath = "src/modules/visits/sdk/contract.json"
-contractBuild = true
-language = "typescript"
-openapiPath = "src/modules/visits/sdk/openapi.json"
-sdkLayout = "project-local-v1"
-staticPath = "src/modules/visits"
-
-[projects.resources]
-capabilities = [
-    "email",
-    "sms",
-    "models",
-]
-database = "postgresql"
-
-[[projects]]
-description = "Visit price estimates, written in Rust"
-name = "pricing"
-routers = ["estimates"]
-type = "Service"
-
-[projects.metadata]
-asyncapiPath = "src/modules/pricing/sdk/typescript/asyncapi.json"
-contractArtifactPath = "src/modules/pricing/sdk/typescript/contract.json"
-crateName = "pricing"
-cratePath = "src/modules/pricing"
-language = "rust"
-openapiPath = "src/modules/pricing/sdk/typescript/openapi.json"
-persistence = "postgresql"
-sdkLayout = "project-local-v1"
-sdkTargets = [
-    "typescript",
-    "rust",
-]
-
-[projects.resources]
-database = "postgresql"
-
-[[projects]]
-description = "Sends visit reminders"
-name = "reminders"
-routers = ["reminders"]
-type = "Worker"
-variant = "Database"
-
-[projects.metadata]
-contractArtifactPath = "src/modules/reminders/sdk/contract.json"
-contractBuild = true
-language = "typescript"
-openapiPath = "src/modules/reminders/sdk/openapi.json"
-sdkLayout = "project-local-v1"
-staticPath = "src/modules/reminders"
-type = "database"
-
-[projects.resources]
-capabilities = [
-    "sms",
-    "email",
-]
-database = "postgresql"
-
-[[projects]]
-description = "Front-desk assistant that asks before it acts"
-name = "assistant"
-routers = ["assistant"]
-type = "Service"
-variant = "agent"
-
-[projects.metadata]
-contractArtifactPath = "src/modules/assistant/sdk/contract.json"
-contractBuild = true
-language = "typescript"
-openapiPath = "src/modules/assistant/sdk/openapi.json"
-sdkLayout = "project-local-v1"
-staticPath = "src/modules/assistant"
-
-[projects.resources]
-capabilities = ["models"]
-database = "postgresql"
-
-[[projects]]
-description = "launch-clinic service implementation for cac, providing computer-assisted coding service APIs"
-name = "cac"
-type = "Service"
-variant = "cac-base"
-
-[projects.metadata]
-language = "typescript"
-
-[projects.resources]
-cache = "redis"
-database = "postgresql"
-
 [compliance]
 secrets = [
     "EVIDENCE_MCP_TOKEN",
@@ -209,3 +207,7 @@ secrets = [
     "DEMO_BOTH_PASSWORD",
     "DEMO_SEED_SECRET",
 ]
+
+[framework]
+version = "0.3.0"
+blueprint_version = "0.3.0"
