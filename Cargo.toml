@@ -1,0 +1,17 @@
+[workspace]
+resolver = "3"
+members = [
+    "src/modules/iam/sdk/rust",
+    "src/modules/visits/sdk/rust",
+    "src/modules/pricing",
+    "src/modules/pricing/.forklaunch/contracts",
+    "src/modules/pricing/sdk/rust",
+    "src/modules/reminders/sdk/rust",
+    "src/modules/assistant/sdk/rust",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+authors = ["ForkLaunch"]

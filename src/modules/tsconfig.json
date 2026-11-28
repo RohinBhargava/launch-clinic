@@ -1,0 +1,31 @@
+{
+  "files": [],
+  "declaration": true,
+  "declarationMap": true,
+  "references": [
+    {
+      "path": "core"
+    },
+    {
+      "path": "monitoring"
+    },
+    {
+      "path": "iam"
+    },
+    {
+      "path": "ecommerce"
+    },
+    {
+      "path": "cac"
+    },
+    {
+      "path": "visits"
+    },
+    {
+      "path": "reminders"
+    },
+    {
+      "path": "assistant"
+    }
+  ]
+}

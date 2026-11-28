@@ -1,0 +1,63 @@
+packages:
+- core
+- monitoring
+- client-sdk
+- iam
+- ecommerce
+- cac
+- visits
+- client-sdk/events/typescript
+- '*/events/typescript'
+- '*/sdk/typescript'
+- reminders
+- assistant
+allowBuilds:
+  '@biomejs/biome': false
+  '@scarf/scarf': true
+  better-sqlite3: true
+  cpu-features: true
+  esbuild: true
+  msgpackr-extract: true
+  protobufjs: true
+  sqlite3: true
+  ssh2: true
+  tldjs: true
+  unrs-resolver: true
+injectWorkspacePackages: true
+minimumReleaseAge: 1440
+minimumReleaseAgeExclude:
+- '@forklaunch/*'
+overrides:
+  '@forklaunch/better-auth-mikro-orm-fork': 0.5.12
+  '@forklaunch/bunrun': 1.2.25
+  '@forklaunch/common': 1.2.32
+  '@forklaunch/core': 4.1.0
+  '@forklaunch/express': 2.2.0
+  '@forklaunch/hyper-express': 2.2.0
+  '@forklaunch/implementation-billing-base': 2.0.0
+  '@forklaunch/implementation-billing-stripe': 2.0.0
+  '@forklaunch/implementation-ecommerce-base': 2.0.0
+  '@forklaunch/implementation-ecommerce-paypal': 2.0.0
+  '@forklaunch/implementation-ecommerce-stripe': 2.0.0
+  '@forklaunch/implementation-iam-base': 2.0.0
+  '@forklaunch/implementation-messaging-base': 2.0.0
+  '@forklaunch/implementation-messaging-twilio': 2.0.0
+  '@forklaunch/implementation-cac-base': 0.3.0
+  '@forklaunch/implementation-worker-bullmq': 2.0.0
+  '@forklaunch/implementation-worker-redis': 2.0.0
+  '@forklaunch/implementation-worker-database': 2.0.0
+  '@forklaunch/implementation-worker-kafka': 2.0.0
+  '@forklaunch/infrastructure-redis': 1.5.0
+  '@forklaunch/infrastructure-s3': 1.5.5
+  '@forklaunch/interfaces-billing': 2.0.0
+  '@forklaunch/interfaces-ecommerce': 2.0.0
+  '@forklaunch/interfaces-iam': 2.0.0
+  '@forklaunch/interfaces-messaging': 2.0.0
+  '@forklaunch/interfaces-cac': 0.3.0
+  '@forklaunch/interfaces-worker': 1.0.37
+  '@forklaunch/internal': 1.2.37
+  '@forklaunch/testing': 1.3.2
+  '@forklaunch/universal-sdk': 1.4.1
+  '@forklaunch/validator': 1.3.0
+syncInjectedDepsAfterScripts:
+- build

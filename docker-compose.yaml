@@ -1,0 +1,1077 @@
+volumes:
+  minio-data:
+    driver: local
+  mimir-data:
+    driver: local
+  loki-data:
+    driver: local
+  tempo-data:
+    driver: local
+  launch-clinic-postgresql-data:
+    driver: local
+networks:
+  launch-clinic-network:
+    name: launch-clinic-network
+    driver: bridge
+services:
+  minio:
+    container_name: launch-clinic-minio
+    image: cgr.dev/chainguard/minio@sha256:32c504bea4574d8f29d719b37bc0dad920ecf3e22b81dc5cea0bb105af2ce10f
+    restart: always
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+    - 127.0.0.1:9000:9000
+    - 127.0.0.1:9001:9001
+    networks:
+    - launch-clinic-network
+    volumes:
+    - minio-data:/data
+    command: server /data --console-address :9001
+    healthcheck:
+      test:
+      - CMD
+      - mc
+      - ready
+      - local
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+  minio-init:
+    image: cgr.dev/chainguard/minio@sha256:32c504bea4574d8f29d719b37bc0dad920ecf3e22b81dc5cea0bb105af2ce10f
+    environment: {}
+    depends_on:
+      minio:
+        condition: service_healthy
+    networks:
+    - launch-clinic-network
+    entrypoint: /bin/sh -c "mc alias set local http://minio:9000 minioadmin minioadmin && mc mb --ignore-existing local/forklaunch-telemetry"
+  tempo:
+    image: grafana/tempo:3.0.0
+    environment: {}
+    depends_on:
+      minio-init:
+        condition: service_completed_successfully
+    ports:
+    - 127.0.0.1:3200:3200
+    networks:
+    - launch-clinic-network
+    volumes:
+    - ./src/modules/monitoring/tempo.yaml:/etc/tempo.yaml
+    - tempo-data:/var/tempo
+    command: -target=all -config.file=/etc/tempo.yaml
+    healthcheck:
+      test:
+      - CMD
+      - /tempo
+      - -health
+      - -health.url=http://localhost:3200/ready
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 30s
+  loki:
+    image: grafana/loki:3.7.7
+    environment: {}
+    depends_on:
+      minio-init:
+        condition: service_completed_successfully
+    ports:
+    - 127.0.0.1:3100:3100
+    networks:
+    - launch-clinic-network
+    volumes:
+    - ./src/modules/monitoring/loki.yaml:/etc/loki/local-config.yaml
+    - loki-data:/loki
+    command: -config.file=/etc/loki/local-config.yaml
+  mimir:
+    image: grafana/mimir:3.2.0
+    environment: {}
+    depends_on:
+      minio-init:
+        condition: service_completed_successfully
+      memcached:
+        condition: service_started
+    ports:
+    - 127.0.0.1:9090:9090
+    networks:
+    - launch-clinic-network
+    volumes:
+    - ./src/modules/monitoring/mimir.yaml:/etc/mimir/mimir.yaml
+    - mimir-data:/data
+    command: -config.file=/etc/mimir/mimir.yaml
+  memcached:
+    image: memcached:1.6-alpine
+    environment: {}
+    networks:
+    - launch-clinic-network
+    command: -m 64
+  grafana:
+    image: grafana/grafana:12.3.1
+    environment: {}
+    ports:
+    - 127.0.0.1:3000:3000
+    networks:
+    - launch-clinic-network
+    volumes:
+    - ./src/modules/monitoring/grafana-provisioning/datasources:/etc/grafana/provisioning/datasources
+    - ./src/modules/monitoring/grafana-provisioning/dashboards:/etc/grafana/provisioning/dashboards
+    healthcheck:
+      test:
+      - CMD
+      - wget
+      - --no-verbose
+      - --tries=1
+      - --spider
+      - http://localhost:3000/api/health
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.159.0
+    environment: {}
+    depends_on:
+      mimir:
+        condition: service_started
+      loki:
+        condition: service_started
+      tempo:
+        condition: service_started
+    ports:
+    - 127.0.0.1:4317:4317
+    - 127.0.0.1:4318:4318
+    - 127.0.0.1:13133:13133
+    networks:
+    - launch-clinic-network
+    volumes:
+    - ./src/modules/monitoring/otel-collector-config.yaml:/etc/otel-collector-config.yaml
+    command: --config=/etc/otel-collector-config.yaml
+  redis:
+    container_name: launch-clinic-redis
+    image: redis/redis-stack-server:latest
+    restart: always
+    environment: {}
+    ports:
+    - 127.0.0.1:6379:6379
+    networks:
+    - launch-clinic-network
+    healthcheck:
+      test:
+      - CMD
+      - redis-cli
+      - ping
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+  postgresql:
+    hostname: postgresql
+    container_name: launch-clinic-postgresql
+    image: postgres:latest
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgresql
+      POSTGRES_PASSWORD: postgresql
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports:
+    - 127.0.0.1:5432:5432
+    networks:
+    - launch-clinic-network
+    volumes:
+    - launch-clinic-postgresql-data:/var/lib/postgresql
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - pg_isready -U postgresql -h localhost
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+  iam:
+    hostname: iam
+    container_name: launch-clinic-iam-node
+    image: launch-clinic-typescript:local
+    restart: always
+    environment:
+      NODE_ENV: development
+      HOST: 0.0.0.0
+      PROTOCOL: http
+      PORT: '8000'
+      VERSION: v1
+      DOCS_PATH: /docs
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_SERVICE_NAME: launch-clinic-iam
+      ENCRYPTION_KEY: 7BWeNminCrRlLxMpVrObGG9/S/js5Xtw2icdASiPuTY=
+      BETTER_AUTH_SECRET: ''
+      BETTER_AUTH_BASE_PATH: /api/auth
+      CORS_ORIGINS: http://localhost:3001
+      HMAC_SECRET_KEY: ''
+      JWKS_PUBLIC_KEY_URL: http://iam:8000/api/auth/jwks
+      REDIS_URL: redis://redis:6379/0
+      DB_NAME: launch-clinic-iam-dev
+      DB_HOST: postgresql
+      DB_USER: iam_app
+      DB_PASSWORD: postgresql
+      DB_PORT: '5432'
+      JWT_ISSUER: ${JWT_ISSUER:?Configure the trusted IAM session issuer}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:?Configure the trusted IAM session audience}
+    depends_on:
+      postgresql:
+        condition: service_started
+      iam-migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      postgresql-provision:
+        condition: service_completed_successfully
+    ports:
+    - 8000:8000
+    networks:
+    - launch-clinic-network
+    volumes: []
+    working_dir: /app/iam
+    command:
+    - node
+    - --enable-source-maps
+    - /app/iam/production/server.mjs
+    healthcheck:
+      test:
+      - CMD
+      - curl
+      - -f
+      - http://localhost:8000/health
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+  ecommerce:
+    hostname: ecommerce
+    container_name: launch-clinic-ecommerce-node
+    image: launch-clinic-typescript:local
+    restart: always
+    environment:
+      NODE_ENV: development
+      HOST: 0.0.0.0
+      PROTOCOL: http
+      PORT: '8001'
+      VERSION: v1
+      DOCS_PATH: /docs
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_SERVICE_NAME: launch-clinic-ecommerce
+      ENCRYPTION_KEY: 7BWeNminCrRlLxMpVrObGG9/S/js5Xtw2icdASiPuTY=
+      HMAC_SECRET_KEY: ''
+      JWKS_PUBLIC_KEY_URL: http://iam:8000/api/auth/jwks
+      REDIS_URL: redis://redis:6379/1
+      DB_NAME: launch-clinic-ecommerce-dev
+      DB_HOST: postgresql
+      DB_USER: ecommerce_app
+      DB_PASSWORD: postgresql
+      DB_PORT: '5432'
+      JWT_ISSUER: ${JWT_ISSUER:?Configure the trusted IAM session issuer}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:?Configure the trusted IAM session audience}
+      PLATFORM_GATEWAY_URL: http://gateway-mock:8080
+      INSTANCE_ID: local-instance
+      INSTANCE_HMAC_KEY: local-dev-instance-key
+    depends_on:
+      redis:
+        condition: service_started
+      postgresql:
+        condition: service_started
+      ecommerce-migrate:
+        condition: service_completed_successfully
+      postgresql-provision:
+        condition: service_completed_successfully
+      gateway-mock:
+        condition: service_started
+    ports:
+    - 8001:8001
+    networks:
+    - launch-clinic-network
+    volumes: []
+    working_dir: /app/ecommerce
+    command:
+    - node
+    - --enable-source-maps
+    - /app/ecommerce/production/server.mjs
+    healthcheck:
+      test:
+      - CMD
+      - curl
+      - -f
+      - http://localhost:8001/health
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+  ecommerce-worker:
+    hostname: ecommerce
+    container_name: launch-clinic-ecommerce-node-worker
+    image: launch-clinic-typescript:local
+    restart: always
+    environment:
+      NODE_ENV: development
+      HOST: 0.0.0.0
+      PROTOCOL: http
+      PORT: '8001'
+      VERSION: v1
+      DOCS_PATH: /docs
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_SERVICE_NAME: launch-clinic-ecommerce
+      ENCRYPTION_KEY: 7BWeNminCrRlLxMpVrObGG9/S/js5Xtw2icdASiPuTY=
+      HMAC_SECRET_KEY: ''
+      JWKS_PUBLIC_KEY_URL: http://iam:8000/api/auth/jwks
+      REDIS_URL: redis://redis:6379/1
+      DB_NAME: launch-clinic-ecommerce-dev
+      DB_HOST: postgresql
+      DB_USER: ecommerce_app
+      DB_PASSWORD: postgresql
+      DB_PORT: '5432'
+      JWT_ISSUER: ${JWT_ISSUER:?Configure the trusted IAM session issuer}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:?Configure the trusted IAM session audience}
+    depends_on:
+      redis:
+        condition: service_started
+      postgresql:
+        condition: service_started
+      ecommerce:
+        condition: service_started
+      ecommerce-migrate:
+        condition: service_completed_successfully
+      postgresql-provision:
+        condition: service_completed_successfully
+    networks:
+    - launch-clinic-network
+    volumes: []
+    working_dir: /app/ecommerce
+    command:
+    - node
+    - --enable-source-maps
+    - /app/ecommerce/production/worker.mjs
+  cac:
+    hostname: cac
+    container_name: launch-clinic-cac-node
+    image: launch-clinic-typescript:local
+    restart: always
+    environment:
+      NODE_ENV: development
+      HOST: 0.0.0.0
+      PROTOCOL: http
+      PORT: '8002'
+      VERSION: v1
+      DOCS_PATH: /docs
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_SERVICE_NAME: launch-clinic-cac
+      ENCRYPTION_KEY: 7BWeNminCrRlLxMpVrObGG9/S/js5Xtw2icdASiPuTY=
+      HMAC_SECRET_KEY: ''
+      JWKS_PUBLIC_KEY_URL: http://iam:8000/api/auth/jwks
+      REDIS_URL: redis://redis:6379/2
+      DB_NAME: launch-clinic-cac-dev
+      DB_HOST: postgresql
+      DB_USER: cac_app
+      DB_PASSWORD: postgresql
+      DB_PORT: '5432'
+      JWT_ISSUER: ${JWT_ISSUER:?Configure the trusted IAM session issuer}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:?Configure the trusted IAM session audience}
+    depends_on:
+      postgresql:
+        condition: service_started
+      cac-migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      postgresql-provision:
+        condition: service_completed_successfully
+    ports:
+    - 8002:8002
+    networks:
+    - launch-clinic-network
+    volumes: []
+    working_dir: /app/cac
+    command:
+    - node
+    - --enable-source-maps
+    - /app/cac/production/server.mjs
+    healthcheck:
+      test:
+      - CMD
+      - curl
+      - -f
+      - http://localhost:8002/health
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+  cac-migrate:
+    image: launch-clinic-typescript:local
+    restart: no
+    environment:
+      NODE_ENV: development
+      HOST: 0.0.0.0
+      PROTOCOL: http
+      PORT: '8002'
+      VERSION: v1
+      DOCS_PATH: /docs
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_SERVICE_NAME: launch-clinic-cac
+      ENCRYPTION_KEY: 7BWeNminCrRlLxMpVrObGG9/S/js5Xtw2icdASiPuTY=
+      HMAC_SECRET_KEY: ''
+      JWKS_PUBLIC_KEY_URL: http://iam:8000/api/auth/jwks
+      REDIS_URL: redis://redis:6379/2
+      DB_NAME: launch-clinic-cac-dev
+      DB_HOST: postgresql
+      DB_USER: cac_owner
+      DB_PASSWORD: postgresql
+      DB_PORT: '5432'
+      JWT_ISSUER: ${JWT_ISSUER:?Configure the trusted IAM session issuer}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:?Configure the trusted IAM session audience}
+    depends_on:
+      postgresql:
+        condition: service_started
+      postgresql-provision:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    networks:
+    - launch-clinic-network
+    volumes: []
+    working_dir: /app/cac
+    command:
+    - node
+    - --enable-source-maps
+    - /app/cac/production/migrate.mjs
+  ecommerce-migrate:
+    image: launch-clinic-typescript:local
+    restart: no
+    environment:
+      NODE_ENV: development
+      HOST: 0.0.0.0
+      PROTOCOL: http
+      PORT: '8001'
+      VERSION: v1
+      DOCS_PATH: /docs
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_SERVICE_NAME: launch-clinic-ecommerce
+      ENCRYPTION_KEY: 7BWeNminCrRlLxMpVrObGG9/S/js5Xtw2icdASiPuTY=
+      HMAC_SECRET_KEY: ''
+      JWKS_PUBLIC_KEY_URL: http://iam:8000/api/auth/jwks
+      REDIS_URL: redis://redis:6379/1
+      DB_NAME: launch-clinic-ecommerce-dev
+      DB_HOST: postgresql
+      DB_USER: ecommerce_owner
+      DB_PASSWORD: postgresql
+      DB_PORT: '5432'
+      JWT_ISSUER: ${JWT_ISSUER:?Configure the trusted IAM session issuer}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:?Configure the trusted IAM session audience}
+    depends_on:
+      redis:
+        condition: service_started
+      postgresql:
+        condition: service_started
+      postgresql-provision:
+        condition: service_completed_successfully
+    networks:
+    - launch-clinic-network
+    volumes: []
+    working_dir: /app/ecommerce
+    command:
+    - node
+    - --enable-source-maps
+    - /app/ecommerce/production/migrate.mjs
+  iam-migrate:
+    image: launch-clinic-typescript:local
+    restart: no
+    environment:
+      NODE_ENV: development
+      HOST: 0.0.0.0
+      PROTOCOL: http
+      PORT: '8000'
+      VERSION: v1
+      DOCS_PATH: /docs
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_SERVICE_NAME: launch-clinic-iam
+      ENCRYPTION_KEY: 7BWeNminCrRlLxMpVrObGG9/S/js5Xtw2icdASiPuTY=
+      BETTER_AUTH_SECRET: ''
+      BETTER_AUTH_BASE_PATH: /api/auth
+      CORS_ORIGINS: http://localhost:3001
+      HMAC_SECRET_KEY: ''
+      JWKS_PUBLIC_KEY_URL: http://iam:8000/api/auth/jwks
+      REDIS_URL: redis://redis:6379/0
+      DB_NAME: launch-clinic-iam-dev
+      DB_HOST: postgresql
+      DB_USER: iam_owner
+      DB_PASSWORD: postgresql
+      DB_PORT: '5432'
+      JWT_ISSUER: ${JWT_ISSUER:?Configure the trusted IAM session issuer}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:?Configure the trusted IAM session audience}
+    depends_on:
+      postgresql:
+        condition: service_started
+      postgresql-provision:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    networks:
+    - launch-clinic-network
+    volumes: []
+    working_dir: /app/iam
+    command:
+    - node
+    - --enable-source-maps
+    - /app/iam/production/migrate.mjs
+  visits:
+    hostname: visits
+    container_name: launch-clinic-visits-node
+    image: launch-clinic-typescript:local
+    restart: always
+    environment:
+      NODE_ENV: development
+      HOST: 0.0.0.0
+      PROTOCOL: http
+      PORT: '8003'
+      VERSION: v1
+      DOCS_PATH: /docs
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_SERVICE_NAME: launch-clinic-visits
+      ENCRYPTION_KEY: 7BWeNminCrRlLxMpVrObGG9/S/js5Xtw2icdASiPuTY=
+      HMAC_SECRET_KEY: ''
+      JWKS_PUBLIC_KEY_URL: http://iam:8000/api/auth/jwks
+      REDIS_URL: redis://redis:6379/3
+      DB_NAME: launch-clinic-visits-dev
+      DB_HOST: postgresql
+      DB_USER: visits_app
+      DB_PASSWORD: postgresql
+      DB_PORT: '5432'
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      JWT_ISSUER: ${JWT_ISSUER:?Configure the trusted IAM session issuer}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:?Configure the trusted IAM session audience}
+      IAM_URL: http://iam:8000
+      PLATFORM_GATEWAY_URL: http://gateway-mock:8080
+      INSTANCE_ID: local-instance
+      INSTANCE_HMAC_KEY: local-dev-instance-key
+    depends_on:
+      postgresql:
+        condition: service_started
+      visits-migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      postgresql-provision:
+        condition: service_completed_successfully
+      gateway-mock:
+        condition: service_started
+    ports:
+    - 8003:8003
+    networks:
+    - launch-clinic-network
+    volumes: []
+    working_dir: /app/visits
+    command:
+    - node
+    - --enable-source-maps
+    - /app/visits/production/server.mjs
+    healthcheck:
+      test:
+      - CMD
+      - curl
+      - -f
+      - http://localhost:8003/health
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+  visits-migrate:
+    image: launch-clinic-typescript:local
+    restart: no
+    environment:
+      NODE_ENV: development
+      HOST: 0.0.0.0
+      PROTOCOL: http
+      PORT: '8003'
+      VERSION: v1
+      DOCS_PATH: /docs
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_SERVICE_NAME: launch-clinic-visits
+      ENCRYPTION_KEY: 7BWeNminCrRlLxMpVrObGG9/S/js5Xtw2icdASiPuTY=
+      HMAC_SECRET_KEY: ''
+      JWKS_PUBLIC_KEY_URL: http://iam:8000/api/auth/jwks
+      REDIS_URL: redis://redis:6379/3
+      DB_NAME: launch-clinic-visits-dev
+      DB_HOST: postgresql
+      DB_USER: visits_owner
+      DB_PASSWORD: postgresql
+      DB_PORT: '5432'
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      JWT_ISSUER: ${JWT_ISSUER:?Configure the trusted IAM session issuer}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:?Configure the trusted IAM session audience}
+      IAM_URL: http://iam:8000
+    depends_on:
+      postgresql:
+        condition: service_started
+      postgresql-provision:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    networks:
+    - launch-clinic-network
+    volumes: []
+    working_dir: /app/visits
+    command:
+    - node
+    - --enable-source-maps
+    - /app/visits/production/migrate.mjs
+  postgresql-provision:
+    image: postgres:latest
+    restart: no
+    depends_on:
+      postgresql:
+        condition: service_healthy
+    networks:
+    - launch-clinic-network
+    entrypoint:
+    - sh
+    - -c
+    command:
+    - |
+      set -eu
+      psql -v ON_ERROR_STOP=1 -h postgresql -U postgresql -d postgres <<'SQL'
+      SELECT format('CREATE ROLE %I LOGIN', name) FROM unnest(ARRAY['pricing_owner', 'pricing_app']) AS name WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = name)\gexec
+      SELECT format('CREATE DATABASE %I OWNER %I', 'launch_clinic_pricing', 'pricing_owner') WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'launch_clinic_pricing')\gexec
+      SQL
+      psql -v ON_ERROR_STOP=1 -h postgresql -U postgresql -d 'launch_clinic_pricing' <<'SQL'
+      ALTER SCHEMA public OWNER TO pricing_owner;
+      ALTER DEFAULT PRIVILEGES FOR ROLE pricing_owner GRANT USAGE ON SCHEMAS TO pricing_app;
+      ALTER DEFAULT PRIVILEGES FOR ROLE pricing_owner GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO pricing_app;
+      ALTER DEFAULT PRIVILEGES FOR ROLE pricing_owner GRANT USAGE, SELECT ON SEQUENCES TO pricing_app;
+      SELECT format('GRANT USAGE ON SCHEMA %I TO %I', nspname, 'pricing_app') FROM pg_namespace WHERE nspowner = 'pricing_owner'::regrole\gexec
+      SELECT format('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA %I TO %I', nspname, 'pricing_app') FROM pg_namespace WHERE nspowner = 'pricing_owner'::regrole\gexec
+      SELECT format('GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA %I TO %I', nspname, 'pricing_app') FROM pg_namespace WHERE nspowner = 'pricing_owner'::regrole\gexec
+      SQL
+      psql -v ON_ERROR_STOP=1 -h postgresql -U postgresql -d postgres <<'SQL'
+      SELECT format('CREATE ROLE %I LOGIN', name) FROM unnest(ARRAY['iam_owner', 'iam_app']) AS name WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = name)\gexec
+      SELECT format('CREATE DATABASE %I OWNER %I', 'launch-clinic-iam-dev', 'iam_owner') WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'launch-clinic-iam-dev')\gexec
+      SQL
+      psql -v ON_ERROR_STOP=1 -h postgresql -U postgresql -d 'launch-clinic-iam-dev' <<'SQL'
+      ALTER SCHEMA public OWNER TO iam_owner;
+      ALTER DEFAULT PRIVILEGES FOR ROLE iam_owner GRANT USAGE ON SCHEMAS TO iam_app;
+      ALTER DEFAULT PRIVILEGES FOR ROLE iam_owner GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO iam_app;
+      ALTER DEFAULT PRIVILEGES FOR ROLE iam_owner GRANT USAGE, SELECT ON SEQUENCES TO iam_app;
+      SELECT format('GRANT USAGE ON SCHEMA %I TO %I', nspname, 'iam_app') FROM pg_namespace WHERE nspowner = 'iam_owner'::regrole\gexec
+      SELECT format('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA %I TO %I', nspname, 'iam_app') FROM pg_namespace WHERE nspowner = 'iam_owner'::regrole\gexec
+      SELECT format('GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA %I TO %I', nspname, 'iam_app') FROM pg_namespace WHERE nspowner = 'iam_owner'::regrole\gexec
+      SQL
+      psql -v ON_ERROR_STOP=1 -h postgresql -U postgresql -d postgres <<'SQL'
+      SELECT format('CREATE ROLE %I LOGIN', name) FROM unnest(ARRAY['ecommerce_owner', 'ecommerce_app']) AS name WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = name)\gexec
+      SELECT format('CREATE DATABASE %I OWNER %I', 'launch-clinic-ecommerce-dev', 'ecommerce_owner') WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'launch-clinic-ecommerce-dev')\gexec
+      SQL
+      psql -v ON_ERROR_STOP=1 -h postgresql -U postgresql -d 'launch-clinic-ecommerce-dev' <<'SQL'
+      ALTER SCHEMA public OWNER TO ecommerce_owner;
+      ALTER DEFAULT PRIVILEGES FOR ROLE ecommerce_owner GRANT USAGE ON SCHEMAS TO ecommerce_app;
+      ALTER DEFAULT PRIVILEGES FOR ROLE ecommerce_owner GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ecommerce_app;
+      ALTER DEFAULT PRIVILEGES FOR ROLE ecommerce_owner GRANT USAGE, SELECT ON SEQUENCES TO ecommerce_app;
+      SELECT format('GRANT USAGE ON SCHEMA %I TO %I', nspname, 'ecommerce_app') FROM pg_namespace WHERE nspowner = 'ecommerce_owner'::regrole\gexec
+      SELECT format('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA %I TO %I', nspname, 'ecommerce_app') FROM pg_namespace WHERE nspowner = 'ecommerce_owner'::regrole\gexec
+      SELECT format('GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA %I TO %I', nspname, 'ecommerce_app') FROM pg_namespace WHERE nspowner = 'ecommerce_owner'::regrole\gexec
+      SQL
+      psql -v ON_ERROR_STOP=1 -h postgresql -U postgresql -d postgres <<'SQL'
+      SELECT format('CREATE ROLE %I LOGIN', name) FROM unnest(ARRAY['cac_owner', 'cac_app']) AS name WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = name)\gexec
+      SELECT format('CREATE DATABASE %I OWNER %I', 'launch-clinic-cac-dev', 'cac_owner') WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'launch-clinic-cac-dev')\gexec
+      SQL
+      psql -v ON_ERROR_STOP=1 -h postgresql -U postgresql -d 'launch-clinic-cac-dev' <<'SQL'
+      ALTER SCHEMA public OWNER TO cac_owner;
+      ALTER DEFAULT PRIVILEGES FOR ROLE cac_owner GRANT USAGE ON SCHEMAS TO cac_app;
+      ALTER DEFAULT PRIVILEGES FOR ROLE cac_owner GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO cac_app;
+      ALTER DEFAULT PRIVILEGES FOR ROLE cac_owner GRANT USAGE, SELECT ON SEQUENCES TO cac_app;
+      SELECT format('GRANT USAGE ON SCHEMA %I TO %I', nspname, 'cac_app') FROM pg_namespace WHERE nspowner = 'cac_owner'::regrole\gexec
+      SELECT format('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA %I TO %I', nspname, 'cac_app') FROM pg_namespace WHERE nspowner = 'cac_owner'::regrole\gexec
+      SELECT format('GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA %I TO %I', nspname, 'cac_app') FROM pg_namespace WHERE nspowner = 'cac_owner'::regrole\gexec
+      SQL
+      psql -v ON_ERROR_STOP=1 -h postgresql -U postgresql -d postgres <<'SQL'
+      SELECT format('CREATE ROLE %I LOGIN', name) FROM unnest(ARRAY['visits_owner', 'visits_app']) AS name WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = name)\gexec
+      SELECT format('CREATE DATABASE %I OWNER %I', 'launch-clinic-visits-dev', 'visits_owner') WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'launch-clinic-visits-dev')\gexec
+      SQL
+      psql -v ON_ERROR_STOP=1 -h postgresql -U postgresql -d 'launch-clinic-visits-dev' <<'SQL'
+      ALTER SCHEMA public OWNER TO visits_owner;
+      ALTER DEFAULT PRIVILEGES FOR ROLE visits_owner GRANT USAGE ON SCHEMAS TO visits_app;
+      ALTER DEFAULT PRIVILEGES FOR ROLE visits_owner GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO visits_app;
+      ALTER DEFAULT PRIVILEGES FOR ROLE visits_owner GRANT USAGE, SELECT ON SEQUENCES TO visits_app;
+      SELECT format('GRANT USAGE ON SCHEMA %I TO %I', nspname, 'visits_app') FROM pg_namespace WHERE nspowner = 'visits_owner'::regrole\gexec
+      SELECT format('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA %I TO %I', nspname, 'visits_app') FROM pg_namespace WHERE nspowner = 'visits_owner'::regrole\gexec
+      SELECT format('GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA %I TO %I', nspname, 'visits_app') FROM pg_namespace WHERE nspowner = 'visits_owner'::regrole\gexec
+      SQL
+      psql -v ON_ERROR_STOP=1 -h postgresql -U postgresql -d postgres <<'SQL'
+      SELECT format('CREATE ROLE %I LOGIN', name) FROM unnest(ARRAY['reminders_server_owner', 'reminders_server_app']) AS name WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = name)\gexec
+      SELECT format('CREATE DATABASE %I OWNER %I', 'launch-clinic-reminders-dev', 'reminders_server_owner') WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'launch-clinic-reminders-dev')\gexec
+      SQL
+      psql -v ON_ERROR_STOP=1 -h postgresql -U postgresql -d 'launch-clinic-reminders-dev' <<'SQL'
+      ALTER SCHEMA public OWNER TO reminders_server_owner;
+      ALTER DEFAULT PRIVILEGES FOR ROLE reminders_server_owner GRANT USAGE ON SCHEMAS TO reminders_server_app;
+      ALTER DEFAULT PRIVILEGES FOR ROLE reminders_server_owner GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO reminders_server_app;
+      ALTER DEFAULT PRIVILEGES FOR ROLE reminders_server_owner GRANT USAGE, SELECT ON SEQUENCES TO reminders_server_app;
+      SELECT format('GRANT USAGE ON SCHEMA %I TO %I', nspname, 'reminders_server_app') FROM pg_namespace WHERE nspowner = 'reminders_server_owner'::regrole\gexec
+      SELECT format('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA %I TO %I', nspname, 'reminders_server_app') FROM pg_namespace WHERE nspowner = 'reminders_server_owner'::regrole\gexec
+      SELECT format('GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA %I TO %I', nspname, 'reminders_server_app') FROM pg_namespace WHERE nspowner = 'reminders_server_owner'::regrole\gexec
+      SQL
+      psql -v ON_ERROR_STOP=1 -h postgresql -U postgresql -d postgres <<'SQL'
+      SELECT format('CREATE ROLE %I LOGIN', name) FROM unnest(ARRAY['assistant_owner', 'assistant_app']) AS name WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = name)\gexec
+      SELECT format('CREATE DATABASE %I OWNER %I', 'launch-clinic-assistant-dev', 'assistant_owner') WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'launch-clinic-assistant-dev')\gexec
+      SQL
+      psql -v ON_ERROR_STOP=1 -h postgresql -U postgresql -d 'launch-clinic-assistant-dev' <<'SQL'
+      ALTER SCHEMA public OWNER TO assistant_owner;
+      ALTER DEFAULT PRIVILEGES FOR ROLE assistant_owner GRANT USAGE ON SCHEMAS TO assistant_app;
+      ALTER DEFAULT PRIVILEGES FOR ROLE assistant_owner GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO assistant_app;
+      ALTER DEFAULT PRIVILEGES FOR ROLE assistant_owner GRANT USAGE, SELECT ON SEQUENCES TO assistant_app;
+      SELECT format('GRANT USAGE ON SCHEMA %I TO %I', nspname, 'assistant_app') FROM pg_namespace WHERE nspowner = 'assistant_owner'::regrole\gexec
+      SELECT format('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA %I TO %I', nspname, 'assistant_app') FROM pg_namespace WHERE nspowner = 'assistant_owner'::regrole\gexec
+      SELECT format('GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA %I TO %I', nspname, 'assistant_app') FROM pg_namespace WHERE nspowner = 'assistant_owner'::regrole\gexec
+      SQL
+  pricing:
+    hostname: pricing
+    container_name: launch-clinic-pricing-rust
+    image: launch-clinic-rust:local
+    restart: unless-stopped
+    build:
+      context: .
+      dockerfile: Dockerfile.rust
+    environment:
+      HOST: 0.0.0.0
+      PROTOCOL: http
+      VERSION: v1
+      DOCS_PATH: /docs
+      RUST_LOG: info
+      PORT: '8004'
+      MCP_ENABLED: 'true'
+      PUBLIC_ORIGIN: http://localhost:8004
+      MCP_ALLOWED_HOSTS: localhost
+      DATABASE_URL: ${PRICING_DATABASE_URL:?Configure a restricted service PostgreSQL role}
+      TENANT_ID: ${PRICING_TENANT_ID:?Configure a trusted tenant UUID}
+      STORAGE_ENCRYPTION_NAMESPACE: ${PRICING_STORAGE_ENCRYPTION_NAMESPACE:?Configure a stable service storage namespace}
+      ENCRYPTION_KEY_HEX: ${ENCRYPTION_KEY_HEX:?Configure encryption key}
+      ENCRYPTION_KEY_ID: ${ENCRYPTION_KEY_ID:-primary}
+      ENCRYPTION_PREVIOUS_KEYS_JSON: ${ENCRYPTION_PREVIOUS_KEYS_JSON:-}
+      ENCRYPTION_LEGACY_KEY_HEX: ${ENCRYPTION_LEGACY_KEY_HEX:-disabled}
+      DATABASE_ALLOW_PLAINTEXT_DEVELOPMENT: ${DATABASE_ALLOW_PLAINTEXT_DEVELOPMENT:-false}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+    depends_on:
+      pricing-migrate:
+        condition: service_completed_successfully
+    ports:
+    - 8004:8004
+    networks:
+    - launch-clinic-network
+    working_dir: /app
+    command:
+    - /app/bin/pricing
+    healthcheck:
+      test:
+      - CMD
+      - curl
+      - -f
+      - http://localhost:8004/health
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+  pricing-migrate:
+    image: launch-clinic-rust:local
+    restart: no
+    build:
+      context: .
+      dockerfile: Dockerfile.rust
+    environment:
+      HOST: 0.0.0.0
+      PROTOCOL: http
+      VERSION: v1
+      DOCS_PATH: /docs
+      RUST_LOG: info
+      PORT: '8004'
+      MCP_ENABLED: 'true'
+      PUBLIC_ORIGIN: http://localhost:8004
+      MCP_ALLOWED_HOSTS: localhost
+      DATABASE_URL: ${PRICING_MIGRATION_DATABASE_URL:?Configure the migration owner role}
+      TENANT_ID: ${PRICING_TENANT_ID:?Configure a trusted tenant UUID}
+      STORAGE_ENCRYPTION_NAMESPACE: ${PRICING_STORAGE_ENCRYPTION_NAMESPACE:?Configure a stable service storage namespace}
+      ENCRYPTION_KEY_HEX: ${ENCRYPTION_KEY_HEX:?Configure encryption key}
+      ENCRYPTION_KEY_ID: ${ENCRYPTION_KEY_ID:-primary}
+      ENCRYPTION_PREVIOUS_KEYS_JSON: ${ENCRYPTION_PREVIOUS_KEYS_JSON:-}
+      ENCRYPTION_LEGACY_KEY_HEX: ${ENCRYPTION_LEGACY_KEY_HEX:-disabled}
+      DATABASE_ALLOW_PLAINTEXT_DEVELOPMENT: ${DATABASE_ALLOW_PLAINTEXT_DEVELOPMENT:-false}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      MIGRATION_DATABASE_URL: ${PRICING_MIGRATION_DATABASE_URL:?Configure the migration owner role}
+    depends_on:
+      postgresql-provision:
+        condition: service_completed_successfully
+    networks:
+    - launch-clinic-network
+    working_dir: /app
+    command:
+    - /app/bin/pricing
+    - --migrate
+  reminders-server:
+    hostname: reminders
+    container_name: launch-clinic-reminders-node-server
+    image: launch-clinic-typescript:local
+    restart: always
+    environment:
+      NODE_ENV: development
+      HOST: 0.0.0.0
+      PROTOCOL: http
+      PORT: '8005'
+      VERSION: v1
+      DOCS_PATH: /docs
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_SERVICE_NAME: launch-clinic-reminders
+      ENCRYPTION_KEY: 7BWeNminCrRlLxMpVrObGG9/S/js5Xtw2icdASiPuTY=
+      QUEUE_NAME: launch-clinic-reminders-dev
+      DB_NAME: launch-clinic-reminders-dev
+      DB_HOST: postgresql
+      DB_USER: reminders_server_app
+      DB_PASSWORD: postgresql
+      DB_PORT: '5432'
+      HMAC_SECRET_KEY: ''
+      JWKS_PUBLIC_KEY_URL: http://iam:8000/api/auth/jwks
+      IAM_URL: http://iam:8000
+      JWT_ISSUER: ${JWT_ISSUER:?Configure the trusted IAM session issuer}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:?Configure the trusted IAM session audience}
+      PLATFORM_GATEWAY_URL: http://gateway-mock:8080
+      INSTANCE_ID: local-instance
+      INSTANCE_HMAC_KEY: local-dev-instance-key
+    depends_on:
+      postgresql:
+        condition: service_started
+      reminders-migrate:
+        condition: service_completed_successfully
+      postgresql-provision:
+        condition: service_completed_successfully
+      gateway-mock:
+        condition: service_started
+    ports:
+    - 8005:8005
+    networks:
+    - launch-clinic-network
+    volumes: []
+    working_dir: /app/reminders
+    command:
+    - node
+    - --enable-source-maps
+    - /app/reminders/production/server.mjs
+    healthcheck:
+      test:
+      - CMD
+      - curl
+      - -f
+      - http://localhost:8005/health
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+  reminders-worker:
+    hostname: reminders
+    container_name: launch-clinic-reminders-node-worker
+    image: launch-clinic-typescript:local
+    restart: always
+    environment:
+      NODE_ENV: development
+      HOST: 0.0.0.0
+      PROTOCOL: http
+      PORT: '8005'
+      VERSION: v1
+      DOCS_PATH: /docs
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_SERVICE_NAME: launch-clinic-reminders
+      ENCRYPTION_KEY: 7BWeNminCrRlLxMpVrObGG9/S/js5Xtw2icdASiPuTY=
+      QUEUE_NAME: launch-clinic-reminders-dev
+      DB_NAME: launch-clinic-reminders-dev
+      DB_HOST: postgresql
+      DB_USER: reminders_server_app
+      DB_PASSWORD: postgresql
+      DB_PORT: '5432'
+      HMAC_SECRET_KEY: ''
+      JWKS_PUBLIC_KEY_URL: http://iam:8000/api/auth/jwks
+      IAM_URL: http://iam:8000
+      JWT_ISSUER: ${JWT_ISSUER:?Configure the trusted IAM session issuer}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:?Configure the trusted IAM session audience}
+      PLATFORM_GATEWAY_URL: http://gateway-mock:8080
+      INSTANCE_ID: local-instance
+      INSTANCE_HMAC_KEY: local-dev-instance-key
+    depends_on:
+      postgresql:
+        condition: service_started
+      reminders-server:
+        condition: service_started
+      reminders-migrate:
+        condition: service_completed_successfully
+      postgresql-provision:
+        condition: service_completed_successfully
+      gateway-mock:
+        condition: service_started
+    networks:
+    - launch-clinic-network
+    volumes: []
+    working_dir: /app/reminders
+    command:
+    - node
+    - --enable-source-maps
+    - /app/reminders/production/worker.mjs
+  reminders-migrate:
+    image: launch-clinic-typescript:local
+    restart: no
+    environment:
+      NODE_ENV: development
+      HOST: 0.0.0.0
+      PROTOCOL: http
+      PORT: '8005'
+      VERSION: v1
+      DOCS_PATH: /docs
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_SERVICE_NAME: launch-clinic-reminders
+      ENCRYPTION_KEY: 7BWeNminCrRlLxMpVrObGG9/S/js5Xtw2icdASiPuTY=
+      QUEUE_NAME: launch-clinic-reminders-dev
+      DB_NAME: launch-clinic-reminders-dev
+      DB_HOST: postgresql
+      DB_USER: reminders_server_app
+      DB_PASSWORD: postgresql
+      DB_PORT: '5432'
+      HMAC_SECRET_KEY: ''
+      JWKS_PUBLIC_KEY_URL: http://iam:8000/api/auth/jwks
+      IAM_URL: http://iam:8000
+      JWT_ISSUER: ${JWT_ISSUER:?Configure the trusted IAM session issuer}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:?Configure the trusted IAM session audience}
+    depends_on:
+      postgresql:
+        condition: service_started
+      postgresql-provision:
+        condition: service_completed_successfully
+    networks:
+    - launch-clinic-network
+    volumes: []
+    working_dir: /app/reminders
+    command:
+    - node
+    - --enable-source-maps
+    - /app/reminders/production/migrate.mjs
+  assistant:
+    hostname: assistant
+    container_name: launch-clinic-assistant-node
+    image: launch-clinic-typescript:local
+    restart: always
+    build:
+      context: .
+      dockerfile: Dockerfile.typescript
+    environment:
+      NODE_ENV: development
+      HOST: 0.0.0.0
+      PROTOCOL: http
+      PORT: '8006'
+      VERSION: v1
+      DOCS_PATH: /docs
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_SERVICE_NAME: launch-clinic-assistant
+      ENCRYPTION_KEY: 7BWeNminCrRlLxMpVrObGG9/S/js5Xtw2icdASiPuTY=
+      HMAC_SECRET_KEY: replace-with-hmac-secret
+      JWKS_PUBLIC_KEY_URL: http://iam:8000/api/auth/jwks
+      REDIS_URL: redis://redis:6379/4
+      DB_NAME: launch-clinic-assistant-dev
+      DB_HOST: postgresql
+      DB_USER: assistant_app
+      DB_PASSWORD: postgresql
+      DB_PORT: '5432'
+      VISITS_URL: http://visits:8003
+      IAM_URL: http://iam:8000
+      JWT_ISSUER: ${JWT_ISSUER:?Configure the trusted IAM session issuer}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:?Configure the trusted IAM session audience}
+      PLATFORM_GATEWAY_URL: http://gateway-mock:8080
+      INSTANCE_ID: local-instance
+      INSTANCE_HMAC_KEY: local-dev-instance-key
+    depends_on:
+      postgresql:
+        condition: service_started
+      assistant-migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      postgresql-provision:
+        condition: service_completed_successfully
+      gateway-mock:
+        condition: service_started
+    ports:
+    - 8006:8006
+    networks:
+    - launch-clinic-network
+    volumes: []
+    working_dir: /app/assistant
+    command:
+    - node
+    - --enable-source-maps
+    - /app/assistant/production/server.mjs
+    healthcheck:
+      test:
+      - CMD
+      - curl
+      - -f
+      - http://localhost:8006/health
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+  assistant-migrate:
+    image: launch-clinic-typescript:local
+    restart: no
+    environment:
+      NODE_ENV: development
+      HOST: 0.0.0.0
+      PROTOCOL: http
+      PORT: '8006'
+      VERSION: v1
+      DOCS_PATH: /docs
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_SERVICE_NAME: launch-clinic-assistant
+      ENCRYPTION_KEY: 7BWeNminCrRlLxMpVrObGG9/S/js5Xtw2icdASiPuTY=
+      HMAC_SECRET_KEY: replace-with-hmac-secret
+      JWKS_PUBLIC_KEY_URL: http://iam:8000/api/auth/jwks
+      REDIS_URL: redis://redis:6379/4
+      DB_NAME: launch-clinic-assistant-dev
+      DB_HOST: postgresql
+      DB_USER: assistant_owner
+      DB_PASSWORD: postgresql
+      DB_PORT: '5432'
+      VISITS_URL: http://visits:8003
+      IAM_URL: http://iam:8000
+      JWT_ISSUER: ${JWT_ISSUER:?Configure the trusted IAM session issuer}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:?Configure the trusted IAM session audience}
+    depends_on:
+      postgresql:
+        condition: service_started
+      postgresql-provision:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    networks:
+    - launch-clinic-network
+    volumes: []
+    working_dir: /app/assistant
+    command:
+    - node
+    - --enable-source-maps
+    - /app/assistant/production/migrate.mjs
+  gateway-mock:
+    hostname: gateway-mock
+    image: node:22-alpine
+    environment:
+      PORT: '8080'
+      MOCK_INSTANCE_HMAC_KEY: local-dev-instance-key
+      MOCK_EVENTS_URL_EMAIL: http://visits:8003,http://reminders-server:8005
+      MOCK_EVENTS_URL_SMS: http://visits:8003,http://reminders-server:8005
+      MOCK_EVENTS_URL_PAYMENTS: http://ecommerce:8001
+    ports:
+    - 18088:8080
+    networks:
+    - launch-clinic-network
+    command:
+    - npx
+    - -y
+    - -p
+    - '@forklaunch/core@~4.1.0'
+    - forklaunch-gateway-mock
