@@ -420,6 +420,9 @@ export class BaseVisitsService implements VisitsService {
       // health app only models covered by the platform's agreement.
       const reply = await this.clients.models().chat.completions.create({
         model: this.clients.summaryModel,
+        // Two sentences. Without a limit the gateway sends the whole monthly
+        // budget as the limit and the model refuses the call.
+        max_tokens: 300,
         messages: [
           {
             role: 'system',
