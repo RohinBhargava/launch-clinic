@@ -29,7 +29,8 @@
     "start:production:server": "node --enable-source-maps production/server.mjs",
     "migrate:production": "node --enable-source-maps production/migrate.mjs",
     "sdk:build": "forklaunch sdk build --service iam",
-    "sdk:watch": "forklaunch sdk build --service iam --watch"
+    "sdk:watch": "forklaunch sdk build --service iam --watch",
+    "start:production:retention": "node --enable-source-maps production/retention.mjs"
   },
   "dependencies": {
     "@forklaunch/better-auth-mikro-orm-fork": "~0.5.12",

@@ -22,7 +22,8 @@ import { STORE_ENCRYPTION_TENANT } from './domain/utils/storeEncryptionTenant.ut
 import {
   createConfigInjector,
   getEnvVar,
-  Lifetime
+  Lifetime,
+  RetentionService
 } from '@forklaunch/core/services';
 import {
   BaseCartService,
@@ -339,6 +340,12 @@ const runtimeDependencies = environmentConfig.chain({
     lifetime: Lifetime.Singleton,
     type: MikroORM,
     factory: () => new MikroORM(mikroOrmOptionsConfig)
+  },
+  RetentionService: {
+    lifetime: Lifetime.Singleton,
+    type: RetentionService,
+    factory: ({ Orm, OtelCollector }) =>
+      new RetentionService(Orm, OtelCollector)
   },
   OtelCollector: {
     lifetime: Lifetime.Singleton,
