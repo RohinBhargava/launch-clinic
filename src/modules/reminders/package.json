@@ -28,7 +28,9 @@
     "sdk:watch": "forklaunch sdk build --service reminders --watch",
     "start:production:server": "node --enable-source-maps production/server.mjs",
     "start:production:worker": "node --enable-source-maps production/worker.mjs",
-    "migrate:production": "node --enable-source-maps production/migrate.mjs"
+    "retention:enforce": "pnpm tsx scripts/enforce-retention.ts",
+    "migrate:production": "node --enable-source-maps production/migrate.mjs",
+    "start:production:retention": "node --enable-source-maps production/retention.mjs"
   },
   "dependencies": {
     "@launch-clinic/core": "workspace:*",
