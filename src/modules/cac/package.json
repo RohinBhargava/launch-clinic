@@ -28,7 +28,8 @@
     "retention:enforce": "pnpm tsx scripts/enforce-retention.ts",
     "code-sets:refresh": "pnpm tsx scripts/refresh-code-sets.ts",
     "start:production:server": "node --enable-source-maps production/server.mjs",
-    "migrate:production": "node --enable-source-maps production/migrate.mjs"
+    "migrate:production": "node --enable-source-maps production/migrate.mjs",
+    "start:production:retention": "node --enable-source-maps production/retention.mjs"
   },
   "dependencies": {
     "@launch-clinic/core": "workspace:*",

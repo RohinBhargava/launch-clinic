@@ -6,7 +6,7 @@ sdkTargets = [
 ]
 cargoWorkspace = "Cargo.toml"
 id = "946cd835-5bef-4f39-a9ce-ac2e61661892"
-cli_version = "1.38.0"
+cli_version = "1.39.0"
 app_name = "launch-clinic"
 modules_path = "src/modules"
 app_description = "Sample clinic app for 21 Days of ForkLaunch"

@@ -27,7 +27,8 @@
     "sdk:build": "forklaunch sdk build --service assistant",
     "sdk:watch": "forklaunch sdk build --service assistant --watch",
     "start:production:server": "node --enable-source-maps production/server.mjs",
-    "migrate:production": "node --enable-source-maps production/migrate.mjs"
+    "migrate:production": "node --enable-source-maps production/migrate.mjs",
+    "start:production:retention": "node --enable-source-maps production/retention.mjs"
   },
   "dependencies": {
     "@launch-clinic/core": "workspace:*",
