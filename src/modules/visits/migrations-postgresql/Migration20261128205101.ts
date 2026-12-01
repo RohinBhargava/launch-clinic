@@ -20,4 +20,9 @@ export class Migration20261128205101 extends Migration {
     this.addSql(`alter table "visit" add constraint "visit_patient_id_foreign" foreign key ("patient_id") references "patient" ("id");`);
   }
 
+  override down(): void | Promise<void> {
+    this.addSql(`drop table if exists "visit" cascade;`);
+    this.addSql(`drop table if exists "patient" cascade;`);
+    this.addSql(`drop table if exists "clinic" cascade;`);
+  }
 }

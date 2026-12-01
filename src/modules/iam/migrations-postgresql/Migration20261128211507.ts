@@ -35,4 +35,17 @@ export class Migration20261128211507 extends Migration {
     this.addSql(`alter table "account" add constraint "account_user_id_foreign" foreign key ("user_id") references "user" ("id");`);
   }
 
+  override down(): void | Promise<void> {
+    this.addSql(`drop table if exists "verification" cascade;`);
+    this.addSql(`drop table if exists "account" cascade;`);
+    this.addSql(`drop table if exists "session" cascade;`);
+    this.addSql(`drop table if exists "user" cascade;`);
+    this.addSql(`drop table if exists "team_member" cascade;`);
+    this.addSql(`drop table if exists "team" cascade;`);
+    this.addSql(`drop table if exists "organization_role" cascade;`);
+    this.addSql(`drop table if exists "organization" cascade;`);
+    this.addSql(`drop table if exists "member" cascade;`);
+    this.addSql(`drop table if exists "jwks" cascade;`);
+    this.addSql(`drop table if exists "invitation" cascade;`);
+  }
 }
