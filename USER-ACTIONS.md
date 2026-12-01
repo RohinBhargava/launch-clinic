@@ -71,9 +71,6 @@ item says what to do and what it unlocks.
 
 ## Framework items (ForkLaunch, not this repository)
 
-- `@forklaunch/core` 4.1.0's `RetentionService` reads an empty policy
-  registry, so declared retention is not enforced until the app moves to
-  core 4.1.1+ (with `@forklaunch/common` 2.x). Plan that upgrade.
 - The Rust framework depends on `chrono` (RUSTSEC-2026-0543, unmaintained, no
   fixed version) and generates SDK manifests that pin TypeScript 5.9.3.
 - `forklaunch score`'s `better-auth-encryption-context` check does not
