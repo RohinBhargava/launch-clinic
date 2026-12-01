@@ -255,3 +255,51 @@ export function effectiveLogLevel(
     ? 'info'
     : requested;
 }
+
+const LOG_LEVELS = new Set(['info', 'warn', 'error', 'debug', 'trace']);
+const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null &&
+  typeof value === 'object' &&
+  !Array.isArray(value) &&
+  !(value instanceof Error) &&
+  Object.getPrototypeOf(value) === Object.prototype;
+
+/**
+ * The service logger every module resolves from DI, bound to the request (or
+ * job) being handled: each log line gets `correlation.id`, and the trace and
+ * span ids, of the active request, whatever code path writes it.
+ */
+export function withRequestContext<T extends object>(collector: T): T {
+  return new Proxy(collector, {
+    get(target, property, receiver) {
+      const value = Reflect.get(target, property, receiver);
+      if (typeof property !== 'string' || !LOG_LEVELS.has(property)) {
+        return typeof value === 'function' ? value.bind(target) : value;
+      }
+      return (message: unknown, ...args: unknown[]) => {
+        const context = requestLogContext();
+        if (Object.keys(context).length === 0) {
+          return (value as (...a: unknown[]) => unknown).call(target, message, ...args);
+        }
+        const last = args[args.length - 1];
+        const withContext = isPlainRecord(last)
+          ? [...args.slice(0, -1), { ...context, ...last }]
+          : [...args, context];
+        return (value as (...a: unknown[]) => unknown).call(target, message, ...withContext);
+      };
+    }
+  });
+}
+
+/** The request or job identifiers a log line should carry right now. */
+export function requestLogContext(): Record<string, string> {
+  const context: Record<string, string> = {};
+  const correlationId = currentCorrelationId();
+  if (correlationId) context[CORRELATION_ATTRIBUTE] = correlationId;
+  const spanContext = trace.getActiveSpan()?.spanContext();
+  if (spanContext && trace.isSpanContextValid(spanContext)) {
+    context.trace_id = spanContext.traceId;
+    context.span_id = spanContext.spanId;
+  }
+  return context;
+}

@@ -16,7 +16,8 @@ export const TeamMember = defineComplianceEntity({
     userId: fp.string().index().compliance('none'),
     // better-auth >= 1.7.0 stores an optional membershipKey on team members.
     membershipKey: fp.string().nullable().compliance('none')
-  }
+  },
+  uniques: [{ properties: ['teamId', 'userId'] }]
 });
 
 export type TeamMember = InferEntity<typeof TeamMember>;

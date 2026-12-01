@@ -11,7 +11,7 @@ import {
   SchemaValidator,
   string
 } from './schema';
-import { Metrics, metrics, effectiveLogLevel } from '@launch-clinic/monitoring';
+import { Metrics, metrics, effectiveLogLevel, withRequestContext } from '@launch-clinic/monitoring';
 import {
   OpenTelemetryCollector,
   type HmacNonceStore,
@@ -427,10 +427,12 @@ const runtimeDependencies = environmentConfig.chain({
     lifetime: Lifetime.Singleton,
     type: OpenTelemetryCollector<Metrics>,
     factory: ({ OTEL_SERVICE_NAME, OTEL_LEVEL }) =>
-      new OpenTelemetryCollector(
+      withRequestContext(
+        new OpenTelemetryCollector(
         OTEL_SERVICE_NAME,
         effectiveLogLevel(OTEL_LEVEL),
         metrics
+      )
       )
   },
   EntityManager: {

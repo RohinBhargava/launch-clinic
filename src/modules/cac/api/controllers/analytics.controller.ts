@@ -45,8 +45,8 @@ export const getClaimAnalyticsSummary = handlers.get(
       allowedPermissions: VIEW_ANALYTICS_PERMISSIONS
     },
     query: {
-      since: optional(string),
-      until: optional(string)
+      since: optional(string.max(40)),
+      until: optional(string.max(40))
     },
     responses: {
       200: {

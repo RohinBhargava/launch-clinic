@@ -13,15 +13,26 @@ export class Migration20261201201234 extends Migration {
   }
 
   override async up(): Promise<void> {
-    const duplicated = (await this.execute(
-      `select "customer_id" from "cart" where "status" = 'open' and "customer_id" is not null group by "customer_id" having count(*) > 1`
-    )) as Array<{ customer_id: string }>;
-    for (const { customer_id } of duplicated) {
+    // Older open carts are found and superseded a bounded page at a time,
+    // each page committed on its own.
+    const batchSize = 500;
+    for (;;) {
+      const stale = (await this.execute(
+        `select "id" from (
+           select "id", row_number() over (
+             partition by "customer_id" order by "created_at" desc, "id" desc
+           ) as rank
+           from "cart"
+           where "status" = 'open' and "customer_id" is not null
+         ) ranked
+         where rank > 1
+         limit ?`,
+        [batchSize]
+      )) as Array<{ id: string }>;
+      if (stale.length === 0) break;
       await this.execute(
-        `update "cart" set "status" = 'superseded', "updated_at" = now()
-          where "status" = 'open' and "customer_id" = ?
-            and "id" <> (select "id" from "cart" where "status" = 'open' and "customer_id" = ? order by "created_at" desc, "id" desc limit 1)`,
-        [customer_id, customer_id]
+        `update "cart" set "status" = 'superseded', "updated_at" = now() where "id" in (?)`,
+        [stale.map((row) => row.id)]
       );
     }
     await this.execute(

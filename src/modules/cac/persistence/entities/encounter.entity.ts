@@ -25,7 +25,7 @@ export const Encounter = defineComplianceEntity({
     // and analytics (§11's date-range summary) both need range queries
     // against this column, which an EncryptedType column can't support.
     // Recorded here per plan/cac/ §4's compliance-classification review.
-    visitDate: fp.datetime().compliance('none'),
+    visitDate: fp.datetime().compliance('phi'),
     diagnoses: () => fp.oneToMany(Diagnosis).mappedBy('encounter'),
     charges: () => fp.oneToMany(Charge).mappedBy('encounter')
   },

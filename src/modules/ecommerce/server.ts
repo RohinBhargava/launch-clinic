@@ -24,17 +24,10 @@ import { variantRouter } from './api/routes/variant.routes';
 import { webhookRouter } from './api/routes/webhook.routes';
 import { shopRouter } from './api/routes/shop.routes';
 import { demoRouter } from './api/routes/demo.routes';
+import { demoRoutesEnabled } from '@launch-clinic/core';
 import { ci, tokens } from './bootstrapper';
 import { platformEventsRouter } from './api/routes/platformEvents.routes';
 import { complianceRouter } from './api/routes/compliance.routes';
-
-/** Development, or a deployment of the public demo (DEMO_LOCKED=true). */
-function demoRoutesEnabled(): boolean {
-  return (
-    process.env.NODE_ENV !== 'production' ||
-    process.env.DEMO_LOCKED?.trim().toLowerCase() === 'true'
-  );
-}
 
 //! resolves the openTelemetryCollector from the configuration
 const openTelemetryCollector = ci.resolve(tokens.OtelCollector);

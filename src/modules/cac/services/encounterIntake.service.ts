@@ -91,7 +91,7 @@ export class EncounterIntakeService {
         recordId: id,
         changedFields: ['visitDate', 'diagnoses', 'charges'],
         previousValues: {
-          visitDate: existing.visitDate.toISOString(),
+          visitDate: existing.visitDate.deanon.toISOString(),
           diagnoses: existing.diagnoses
             .getItems()
             .map((diagnosis) => diagnosis.icd10Code.deanon),
@@ -102,7 +102,7 @@ export class EncounterIntakeService {
           }))
         }
       });
-      existing.visitDate = command.visitDate;
+      this.em.assign(existing, { visitDate: command.visitDate });
       this.em.remove([
         ...existing.charges.getItems(),
         ...existing.diagnoses.getItems()

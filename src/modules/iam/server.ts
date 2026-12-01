@@ -7,7 +7,7 @@ import { installGracefulShutdown } from '@launch-clinic/core';
 import { healthRouter } from './api/routes/health.routes';
 
 import { getEnvVar } from '@forklaunch/common';
-import { securityHeaders } from '@launch-clinic/core';
+import { demoRoutesEnabled, securityHeaders } from '@launch-clinic/core';
 import { betterAuthSurface } from './api/contracts/auth.surface';
 import {
   forklaunchExpress,
@@ -131,7 +131,10 @@ app.use(healthRouter);
 app.use(discoveryRouter);
 app.use(userRouter);
 app.use(complianceRouter);
-app.use(demoRouter);
+// The demo seed route exists for development and the public demo only.
+if (demoRoutesEnabled()) {
+  app.use(demoRouter);
+}
 
 //! register the sdk client
 app.registerSdks(iamSdkClient);

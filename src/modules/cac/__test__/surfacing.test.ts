@@ -134,3 +134,24 @@ describe('createSurfaceRoles', () => {
     );
   });
 });
+describe('a failing IAM is cut off and callers are denied, not left waiting', () => {
+  it('opens the IAM circuit after repeated failures', async () => {
+    const { iamBreaker } = await import('../surfacing');
+    const iamUrl = 'http://iam-down.local';
+    surfacePermissions.mockRejectedValue(new Error('IAM down'));
+    const authCacheService = {
+      getCachedPermissions: async () => null,
+      setCachedPermissions: async () => undefined
+    } as unknown as Parameters<typeof createSurfacePermissions>[0]['authCacheService'];
+    const surface = createSurfacePermissions({
+      authCacheService,
+      iamUrl,
+      hmacSecretKey: 'test-secret'
+    });
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      expect(await surface({ sub: 'user-1' })).toEqual(new Set());
+    }
+    expect(iamBreaker(iamUrl).currentState).toBe('open');
+    expect(surfacePermissions).toHaveBeenCalledTimes(5);
+  });
+});

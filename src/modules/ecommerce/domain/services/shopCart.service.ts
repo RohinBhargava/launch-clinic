@@ -6,6 +6,7 @@ import {
 
 /** Rows read per query when walking every cart. */
 const CART_BATCH_SIZE = 500;
+import { deleteInBatches } from '@launch-clinic/core';
 import { Cart } from '../../persistence/entities/cart.entity';
 import { Inventory } from '../../persistence/entities/inventory.entity';
 import { Order } from '../../persistence/entities/order.entity';
@@ -108,14 +109,14 @@ export class ShopCartService {
   async restoreDemoShop(
     stockByVariantExternalId: Map<string, number>
   ): Promise<{ ordersRemoved: number }> {
-    // One transaction that locks the inventory rows before resetting them:
-    // a stock adjustment the worker is applying at the same moment either
-    // commits first (and is then reset) or waits for the reset and applies
-    // on top of it. Neither write is lost half-way, and the orders and
-    // payments go in the same commit as the stock they accounted for.
-    return this.em.transactional(async (em) => {
-      await em.nativeDelete(Payment, {});
-      const ordersRemoved = await em.nativeDelete(Order, {});
+    // Payments and orders go first, a bounded page per statement.
+    await deleteInBatches(this.em, Payment);
+    const ordersRemoved = await deleteInBatches(this.em, Order);
+    // Then one transaction that locks the inventory rows before resetting
+    // them: a stock adjustment the worker is applying at the same moment
+    // either commits first (and is then reset) or waits for the reset and
+    // applies on top of it.
+    await this.em.transactional(async (em) => {
       const variants = await em.find(
         Variant,
         { externalId: { $in: [...stockByVariantExternalId.keys()] } },
@@ -139,7 +140,7 @@ export class ShopCartService {
         em.assign(row, { stock });
       }
       await em.flush();
-      return { ordersRemoved };
     });
+    return { ordersRemoved };
   }
 }

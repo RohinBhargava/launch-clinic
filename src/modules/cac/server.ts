@@ -25,16 +25,9 @@ import { complianceRouter } from './api/routes/compliance.routes';
 import { demoRouter } from './api/routes/demo.routes';
 import { denialRouter } from './api/routes/denial.routes';
 import { encounterRouter } from './api/routes/encounter.routes';
+import { demoRoutesEnabled } from '@launch-clinic/core';
 import { ci, tokens } from './bootstrapper';
 import { cacSdkClient } from './sdk';
-
-/** Development, or a deployment of the public demo (DEMO_LOCKED=true). */
-function demoRoutesEnabled(): boolean {
-  return (
-    process.env.NODE_ENV !== 'production' ||
-    process.env.DEMO_LOCKED?.trim().toLowerCase() === 'true'
-  );
-}
 
 //! resolves the openTelemetryCollector from the configuration
 const openTelemetryCollector = ci.resolve(tokens.OtelCollector);

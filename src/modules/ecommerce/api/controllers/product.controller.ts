@@ -41,6 +41,11 @@ const productRemovalServiceFactory = ci.scopedResolver(
  * replace — not something to serve faster.
  */
 const CATALOG_MAX_LIMIT = 100;
+/**
+ * Offset paging stops here: deeper pages are reached with the `after`
+ * cursor, whose cost does not grow with depth.
+ */
+export const CATALOG_MAX_OFFSET = 1_000;
 const CATALOG_DEFAULT_LIMIT = 24;
 const HMAC_SECRET_KEY = ci.resolve(tokens.HMAC_SECRET_KEY);
 const HMAC_NONCE_STORE = ci.resolve(tokens.HmacNonceStore);
@@ -178,7 +183,7 @@ export async function loadCatalogPage(query: {
     Math.max(query.limit ?? CATALOG_DEFAULT_LIMIT, 1),
     CATALOG_MAX_LIMIT
   );
-  const offset = Math.max(query.offset ?? 0, 0);
+  const offset = Math.min(Math.max(query.offset ?? 0, 0), CATALOG_MAX_OFFSET);
 
   // The page is taken in SQL, not sliced out of the whole catalog in
   // memory: the response was already bounded, but reading every product to

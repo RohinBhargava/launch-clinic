@@ -4,7 +4,7 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 import { outboundRequestHeaders } from '@launch-clinic/monitoring';
-import { withDeadline } from '@launch-clinic/core';
+import { CircuitBreaker } from '@launch-clinic/core';
 
 /** How long a request waits for IAM to answer who the caller is. */
 const IAM_LOOKUP_DEADLINE_MS = 5_000;
@@ -46,76 +46,92 @@ type RemoteParameters = {
 // Deliberately never cache authorization decisions. Each call checks current
 // session and membership, so removal/role changes take effect immediately.
 // Keep authCacheService in the factory contract for generated service compatibility.
-export async function createSurfaceRoles(params: RemoteParameters) {
-  const sdk = await getIamSdk(params.iamUrl);
+const breakers = new Map<string, CircuitBreaker>();
+/**
+ * One breaker per IAM address: after repeated failures or timeouts, lookups
+ * fail fast (the caller is denied) instead of every request waiting on IAM,
+ * and a trial call after 30 s decides whether IAM is back.
+ */
+export function iamBreaker(iamUrl: string): CircuitBreaker {
+  let breaker = breakers.get(iamUrl);
+  if (!breaker) {
+    breaker = new CircuitBreaker(`IAM at ${iamUrl}`, {
+      failureThreshold: 5,
+      resetAfterMs: 30_000,
+      timeoutMs: IAM_LOOKUP_DEADLINE_MS
+    });
+    breakers.set(iamUrl, breaker);
+  }
+  return breaker;
+}
+
+function surfaceRemotely<T extends { name?: string; slug?: string }>(
+  params: RemoteParameters,
+  kind: 'roles' | 'permissions',
+  lookup: (
+    sdk: IamSdkClient,
+    request: {
+      params: { id: string; organizationId: string; sessionId: string };
+      headers: ReturnType<typeof generateHmacAuthHeaders> &
+        Record<string, string>;
+    }
+  ) => Promise<{ code: number; response?: unknown }>,
+  pick: (item: T) => string
+) {
   return async (payload: AuthorizationPayload): Promise<Set<string>> => {
     const scope = getAuthorizationScope(payload);
     if (!scope) return new Set();
-    try {
-      const response = await withDeadline(sdk.user.surfaceScopedRoles({
-        params: {
-          id: scope.userId,
+    return iamBreaker(params.iamUrl).runOr(
+      async () => {
+        const sdk = await getIamSdk(params.iamUrl);
+        const response = await lookup(sdk, {
+          params: {
+            id: scope.userId,
+            organizationId: scope.organizationId,
+            sessionId: scope.sessionId
+          },
+          headers: {
+            ...outboundRequestHeaders(),
+            ...generateHmacAuthHeaders({
+              secretKey: params.hmacSecretKey,
+              method: 'GET',
+              path: authorizationScopePath(scope, kind)
+            })
+          }
+        });
+        return response.code === 200 && Array.isArray(response.response)
+          ? new Set((response.response as T[]).map(pick))
+          : new Set<string>();
+      },
+      (error) => {
+        params.logger?.warn('IAM authorization lookup failed; denying', {
           organizationId: scope.organizationId,
-          sessionId: scope.sessionId
-        },
-        headers: {
-          ...outboundRequestHeaders(),
-          ...generateHmacAuthHeaders({
-            secretKey: params.hmacSecretKey,
-            method: 'GET',
-            path: authorizationScopePath(scope, 'roles')
-          })
-        }
-      }), IAM_LOOKUP_DEADLINE_MS, 'IAM roles lookup');
-      return response.code === 200 && response.response
-        ? new Set(response.response.map((role: { name: string }) => role.name))
-        : new Set();
-    } catch (error) {
-      params.logger?.warn('IAM authorization lookup failed; denying', {
-        organizationId: scope.organizationId,
-        error: error instanceof Error ? error.message : String(error)
-      });
-      return new Set();
-    }
+          kind,
+          error: error instanceof Error ? error.message : String(error)
+        });
+        return new Set<string>();
+      }
+    );
   };
 }
 
+// Keep authCacheService in the factory contract for generated service compatibility.
+export async function createSurfaceRoles(params: RemoteParameters) {
+  return surfaceRemotely<{ name: string }>(
+    params,
+    'roles',
+    (sdk, request) => sdk.user.surfaceScopedRoles(request),
+    (role) => role.name
+  );
+}
+
 export async function createSurfacePermissions(params: RemoteParameters) {
-  const sdk = await getIamSdk(params.iamUrl);
-  return async (payload: AuthorizationPayload): Promise<Set<string>> => {
-    const scope = getAuthorizationScope(payload);
-    if (!scope) return new Set();
-    try {
-      const response = await withDeadline(sdk.user.surfaceScopedPermissions({
-        params: {
-          id: scope.userId,
-          organizationId: scope.organizationId,
-          sessionId: scope.sessionId
-        },
-        headers: {
-          ...outboundRequestHeaders(),
-          ...generateHmacAuthHeaders({
-            secretKey: params.hmacSecretKey,
-            method: 'GET',
-            path: authorizationScopePath(scope, 'permissions')
-          })
-        }
-      }), IAM_LOOKUP_DEADLINE_MS, 'IAM permissions lookup');
-      return response.code === 200 && response.response
-        ? new Set(
-            response.response.map(
-              (permission: { slug: string }) => permission.slug
-            )
-          )
-        : new Set();
-    } catch (error) {
-      params.logger?.warn('IAM authorization lookup failed; denying', {
-        organizationId: scope.organizationId,
-        error: error instanceof Error ? error.message : String(error)
-      });
-      return new Set();
-    }
-  };
+  return surfaceRemotely<{ slug: string }>(
+    params,
+    'permissions',
+    (sdk, request) => sdk.user.surfaceScopedPermissions(request),
+    (permission) => permission.slug
+  );
 }
 
 // Older user-only local services cannot satisfy this explicit scoped contract.

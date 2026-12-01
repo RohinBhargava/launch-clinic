@@ -11,7 +11,7 @@ import {
   string,
   type
 } from '@launch-clinic/core';
-import { Metrics, metrics, effectiveLogLevel } from '@launch-clinic/monitoring';
+import { Metrics, metrics, effectiveLogLevel, withRequestContext } from '@launch-clinic/monitoring';
 import {
   type HmacNonceStore,
   ttlCacheHmacNonceStore
@@ -131,10 +131,12 @@ const runtimeDependencies = environmentConfig.chain({
     lifetime: Lifetime.Singleton,
     type: OpenTelemetryCollector<Metrics>,
     factory: ({ OTEL_SERVICE_NAME, OTEL_LEVEL }) =>
-      new OpenTelemetryCollector(
+      withRequestContext(
+        new OpenTelemetryCollector(
         OTEL_SERVICE_NAME,
         effectiveLogLevel(OTEL_LEVEL),
         metrics
+      )
       )
   },
   // Backs AuthCacheService (§12 item 8, closed) — caches IAM permission/role

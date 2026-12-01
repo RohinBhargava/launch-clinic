@@ -5,6 +5,7 @@
  */
 
 import {
+  createAuthCacheService,
   handlers,
   PLATFORM_SYSTEM_ROLES,
   schemaValidator,
@@ -17,6 +18,10 @@ import { ci, tokens } from '../../bootstrapper';
 
 const complianceDataService = ci.resolve(tokens.ComplianceDataService);
 const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
+const authCacheService = createAuthCacheService(
+  ci.resolve(tokens.TtlCache),
+  openTelemetryCollector
+);
 const entityManagerFactory = ci.scopedResolver(tokens.EntityManager);
 const JWKS_PUBLIC_KEY_URL = ci.resolve(tokens.JWKS_PUBLIC_KEY_URL);
 
@@ -103,6 +108,9 @@ export const eraseUserData = handlers.delete(
   },
   async (req, res) => {
     const { userId } = req.params;
+    // Roles and permissions this service cached for the erased person go
+    // with the erasure, whether or not they also had patient records here.
+    await authCacheService.deleteAllCachedData(userId);
     const organizationId = await patientOrganization(
       userId,
       req.session.organizationId

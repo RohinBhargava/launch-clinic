@@ -10,15 +10,11 @@ export class Migration20261201185136 extends Migration {
 
     this.addSql(`alter table "user" add "two_factor_enabled" boolean null default false;`);
 
-    this.addSql(`alter table "session" add constraint "session_token_unique" unique ("token");`);
-
     this.addSql(`alter table "two_factor" add constraint "two_factor_user_id_foreign" foreign key ("user_id") references "user" ("id");`);
   }
 
   override down(): void | Promise<void> {
     this.addSql(`drop table if exists "two_factor" cascade;`);
-
-    this.addSql(`alter table "session" drop constraint "session_token_unique";`);
 
     this.addSql(`alter table "user" drop column "two_factor_enabled";`);
   }

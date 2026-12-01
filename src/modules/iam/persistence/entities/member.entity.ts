@@ -15,7 +15,8 @@ export const Member = defineComplianceEntity({
     organizationId: fp.string().index().compliance('none'),
     userId: fp.string().index().compliance('none'),
     role: fp.string().default('member').compliance('none')
-  }
+  },
+  uniques: [{ properties: ['organizationId', 'userId'] }]
 });
 
 export type Member = InferEntity<typeof Member>;

@@ -66,7 +66,7 @@ export const listDenials = handlers.get(
     },
     query: {
       claimId: optional(uuid),
-      worklistStatus: optional(string),
+      worklistStatus: optional(string.max(32)),
       limit: optional(number),
       offset: optional(number),
       after: optional(uuid)
