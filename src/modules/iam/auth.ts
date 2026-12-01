@@ -18,6 +18,7 @@ import {
 } from './domain/utils/demoLock.util';
 import { PERMISSIONS, ROLES } from '@launch-clinic/core';
 import { Metrics } from '@launch-clinic/monitoring';
+import { randomUUID } from 'node:crypto';
 import { getEnvVar } from '@forklaunch/common';
 import { OpenTelemetryCollector } from '@forklaunch/core/http';
 import type { AnyMikroORM } from '@forklaunch/core/persistence';
@@ -29,7 +30,8 @@ import {
   memberAc,
   ownerAc
 } from 'better-auth/plugins/organization/access';
-import { jwt, openAPI, organization } from 'better-auth/plugins';
+import { jwt, openAPI, organization, twoFactor } from 'better-auth/plugins';
+import { createAuthSecurityHooks } from './domain/utils/authSecurityHooks.util';
 
 // Better Auth's own organization permissions (who may invite members, change
 // roles, update or delete the organization) plus this app's platform
@@ -78,8 +80,18 @@ const sessionTokenAudience = getEnvVar('JWT_AUDIENCE') || undefined;
 // (domain/services/demoSeed.service.ts), which works on the server.
 const demoLocked = isDemoLocked();
 
+// Signing keys rotate; a rotated key keeps verifying tokens for the grace
+// period so services that cached the JWKS do not reject live tokens.
+const JWKS_ROTATION_DAYS = 30;
+const JWKS_GRACE_DAYS = 30;
+const DAY_SECONDS = 24 * 60 * 60;
+
 const plugins = [
   jwt({
+    jwks: {
+      rotationInterval: JWKS_ROTATION_DAYS * DAY_SECONDS,
+      gracePeriod: JWKS_GRACE_DAYS * DAY_SECONDS
+    },
     jwt: {
       ...(sessionTokenIssuer ? { issuer: sessionTokenIssuer } : {}),
       ...(sessionTokenAudience ? { audience: sessionTokenAudience } : {}),
@@ -106,6 +118,10 @@ const plugins = [
   }),
   openAPI({
     disableDefaultReference: true
+  }),
+  // TOTP authenticator apps, with single-use backup codes.
+  twoFactor({
+    issuer: getEnvVar('TWO_FACTOR_ISSUER') || 'Launch Clinic'
   }),
   organization({
     // Better Auth still lets the server create one for a user (the demo seed).
@@ -229,8 +245,21 @@ export const betterAuthConfig = ({
     }),
     emailAndPassword: {
       enabled: true,
-      disableSignUp: demoLocked
+      disableSignUp: demoLocked,
+      // Sign-up never signs in: Better Auth then answers a sign-up for an
+      // address that already has an account exactly as it answers a new one,
+      // so the response does not reveal which addresses are registered. The
+      // web app signs in with the same credentials right after.
+      autoSignIn: false,
+      customSyntheticUser: ({ coreFields, additionalFields }) => ({
+        ...coreFields,
+        ...additionalFields,
+        id: randomUUID()
+      }),
+      // A password reset ends every session the account had.
+      revokeSessionsOnPasswordReset: true
     },
+    hooks: createAuthSecurityHooks(openTelemetryCollector),
     // Routes that create or change accounts and clinics answer 404 when the
     // demo is locked. Paths with a parameter are never matched by this list;
     // they are unreachable anyway, because the routes that start them are here.

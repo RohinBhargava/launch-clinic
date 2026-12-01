@@ -36,6 +36,7 @@ import { createAuthEncryptionOrm } from './domain/utils/authEncryptionPolicy.uti
 import { BetterAuth, betterAuthConfig } from './auth';
 import { SurfacingService } from './domain/services/surfacing.service';
 import mikroOrmOptionsConfig from './mikro-orm.config';
+import { apiDocsEnabled } from './domain/utils/apiDocs.util';
 
 //! defines the configuration schema for the application
 const configInjector = createConfigInjector(schemaValidator, {
@@ -179,9 +180,10 @@ const expressApplicationOptions = serviceDependencies.chain({
       >()
     ),
     factory: async ({ CORS_ORIGINS, BetterAuth, SurfacingService }) => {
-      const betterAuthOpenAPIContent = await (
-        BetterAuth as BetterAuth
-      ).api.generateOpenAPISchema();
+      const docsEnabled = apiDocsEnabled();
+      const betterAuthOpenAPIContent = docsEnabled
+        ? await (BetterAuth as BetterAuth).api.generateOpenAPISchema()
+        : undefined;
 
       const options: ExpressApplicationOptions<
         SchemaValidator,
@@ -211,17 +213,21 @@ const expressApplicationOptions = serviceDependencies.chain({
           methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
           credentials: true
         },
-        docs: {
-          type: 'scalar' as const,
-          sources: [
-            {
-              title: 'BetterAuth',
-              // The auth schema's server URL already includes its base path.
-              // Prefixing paths too makes Scalar send requests to it twice.
-              content: betterAuthOpenAPIContent
+        ...(docsEnabled
+          ? {
+              docs: {
+                type: 'scalar' as const,
+                sources: [
+                  {
+                    title: 'BetterAuth',
+                    // The auth schema's server URL already includes its base path.
+                    // Prefixing paths too makes Scalar send requests to it twice.
+                    content: betterAuthOpenAPIContent
+                  }
+                ]
+              }
             }
-          ]
-        }
+          : { openapi: false as const })
       };
 
       return options;

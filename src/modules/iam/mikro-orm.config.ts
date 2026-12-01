@@ -96,7 +96,19 @@ const mikroOrmOptionsConfig = defineConfig({
   port: validConfigInjector.resolve(
     tokens.DB_PORT
   ),
+  // instances x pool max must stay under the database's connection limit
+  pool: {
+    min: 0,
+    max: 10,
+    idleTimeoutMillis: 30_000
+  },
   driverOptions: {
+    // waiting for a free pooled connection fails after this long
+    connectionTimeoutMillis: 5_000,
+    // the server cancels any statement running longer than this
+    statement_timeout: 30_000,
+    query_timeout: 35_000,
+    idle_in_transaction_session_timeout: 60_000,
     // DB_SSL=true enables TLS with FULL certificate verification — never
     // disable rejectUnauthorized; RDS trust comes from the CA bundle baked
     // into the image via NODE_EXTRA_CA_CERTS

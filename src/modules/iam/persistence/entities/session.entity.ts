@@ -14,7 +14,7 @@ export const Session = defineComplianceEntity({
   properties: {
     ...sqlBaseProperties,
     user: () => fp.manyToOne(User),
-    token: fp.string().compliance('none'),
+    token: fp.string().unique().compliance('none'),
     expiresAt: fp.datetime().compliance('none'),
     ipAddress: fp.string().nullable().compliance('none'),
     userAgent: fp.string().nullable().compliance('none'),

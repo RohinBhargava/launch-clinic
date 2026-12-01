@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest';
+import { APIError } from 'better-auth/api';
+import {
+  accountFingerprint,
+  securityEventFor,
+  withoutNullFields
+} from '../domain/utils/authSecurityHooks.util';
+import { apiDocsEnabled } from '../domain/utils/apiDocs.util';
+import { enabledSocialProviders } from '../api/controllers/authCallbacks.controller';
+import type { BetterAuth } from '../auth';
+
+const headers = new Headers({ 'x-forwarded-for': '203.0.113.7' });
+const options = {} as never;
+
+describe('auth security events', () => {
+  it('logs a failed sign-in with a hashed account and the client address, never the password', () => {
+    const event = securityEventFor({
+      path: '/sign-in/email',
+      body: { email: 'Ada@Example.com', password: 'hunter22' },
+      headers,
+      context: {
+        returned: new APIError('UNAUTHORIZED', {
+          message: 'Invalid email or password',
+          code: 'INVALID_EMAIL_OR_PASSWORD'
+        }),
+        options
+      }
+    });
+    expect(event?.type).toBe('auth.sign_in_failed');
+    expect(event?.attributes['auth.account_hash']).toBe(
+      accountFingerprint('ada@example.com')
+    );
+    expect(event?.attributes['auth.reason']).toBe('INVALID_EMAIL_OR_PASSWORD');
+    expect(JSON.stringify(event)).not.toContain('hunter22');
+    expect(JSON.stringify(event)).not.toContain('Example.com');
+  });
+
+  it('records a password change and ignores unrelated successes', () => {
+    expect(
+      securityEventFor({
+        path: '/change-password',
+        headers,
+        context: { returned: { token: 't' }, options, session: { user: { id: 'u1' } } }
+      })?.type
+    ).toBe('auth.password_changed');
+    expect(
+      securityEventFor({ path: '/get-session', headers, context: { returned: {}, options } })
+    ).toBeUndefined();
+  });
+
+  it('fingerprints are stable, keyed and short', () => {
+    expect(accountFingerprint('a@b.co', 'k1')).toBe(accountFingerprint(' A@B.CO ', 'k1'));
+    expect(accountFingerprint('a@b.co', 'k1')).not.toBe(accountFingerprint('a@b.co', 'k2'));
+    expect(accountFingerprint('a@b.co', 'k1')).toHaveLength(16);
+    expect(accountFingerprint(undefined)).toBeUndefined();
+  });
+
+  it('gives the stand-in and a real new user the same shape', () => {
+    expect(
+      withoutNullFields({ id: '1', email: 'a', image: null, phoneNumber: null })
+    ).toEqual({ id: '1', email: 'a' });
+  });
+});
+
+describe('API reference exposure', () => {
+  it('is off in production unless enabled, on in development', () => {
+    expect(apiDocsEnabled({ NODE_ENV: 'production' })).toBe(false);
+    expect(apiDocsEnabled({ NODE_ENV: 'production', API_DOCS_ENABLED: 'true' })).toBe(true);
+    expect(apiDocsEnabled({ NODE_ENV: 'development' })).toBe(true);
+    expect(apiDocsEnabled({ NODE_ENV: 'development', API_DOCS_ENABLED: 'false' })).toBe(false);
+  });
+});
+
+describe('OAuth popup providers', () => {
+  it('lists only configured, enabled providers', () => {
+    const auth = {
+      options: {
+        socialProviders: { google: { enabled: true }, github: { enabled: false } }
+      }
+    } as unknown as BetterAuth;
+    expect(enabledSocialProviders(auth)).toEqual(['google']);
+  });
+});

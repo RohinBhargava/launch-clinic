@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { HashRouter, Routes, Route, NavLink, Navigate } from 'react-router-dom';
+import { HashRouter, Routes, Route, NavLink, Navigate, useLocation } from 'react-router-dom';
+import { ErrorBoundary, installGlobalErrorReporting } from './errorBoundary';
 import { productName } from './product';
 import { Landing } from './landing';
 import { switchClinic, useClinics } from './clinic';
@@ -73,6 +74,12 @@ function Screen({ clinics, children }: { clinics: Clinics; children: React.React
   );
 }
 
+/** A failing screen is replaced by a fallback; moving to another screen clears it. */
+function RouteErrorBoundary({ children }: { children: React.ReactNode }) {
+  const location = useLocation();
+  return <ErrorBoundary resetKey={location.pathname}>{children}</ErrorBoundary>;
+}
+
 function App() {
   const clinics = useClinics();
   const signedIn = Boolean(clinics.user);
@@ -111,30 +118,63 @@ function App() {
         {signedIn && <ClinicSwitcher clinics={clinics} />}
       </header>
       <main id="main">
-        <Routes>
-          <Route path="/" element={<Landing />} />
-          <Route path="/account" element={<Account clinics={clinics} />} />
-          <Route path="/visits" element={<Screen clinics={clinics}><Visits /></Screen>} />
-          <Route path="/patients" element={<Screen clinics={clinics}><Patients /></Screen>} />
-          <Route path="/shop" element={<Screen clinics={clinics}><Shop /></Screen>} />
-          <Route path="/assistant" element={<Screen clinics={clinics}><Assistant /></Screen>} />
-          <Route
-            path="*"
-            element={
-              <section>
-                <h1>Page not found</h1>
-                <NavLink to="/">Go home</NavLink>
-              </section>
-            }
-          />
-        </Routes>
+        <RouteErrorBoundary>
+          <Routes>
+            <Route path="/" element={<Landing />} />
+            <Route path="/account" element={<Account clinics={clinics} />} />
+            <Route
+              path="/visits"
+              element={
+                <Screen clinics={clinics}>
+                  <Visits />
+                </Screen>
+              }
+            />
+            <Route
+              path="/patients"
+              element={
+                <Screen clinics={clinics}>
+                  <Patients />
+                </Screen>
+              }
+            />
+            <Route
+              path="/shop"
+              element={
+                <Screen clinics={clinics}>
+                  <Shop />
+                </Screen>
+              }
+            />
+            <Route
+              path="/assistant"
+              element={
+                <Screen clinics={clinics}>
+                  <Assistant />
+                </Screen>
+              }
+            />
+            <Route
+              path="*"
+              element={
+                <section>
+                  <h1>Page not found</h1>
+                  <NavLink to="/">Go home</NavLink>
+                </section>
+              }
+            />
+          </Routes>
+        </RouteErrorBoundary>
       </main>
     </HashRouter>
   );
 }
 document.title = productName;
+installGlobalErrorReporting();
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
   </React.StrictMode>,
 );

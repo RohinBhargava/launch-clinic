@@ -1,5 +1,5 @@
 import { createAuthClient } from 'better-auth/react';
-import { inferAdditionalFields, jwtClient, organizationClient } from 'better-auth/client/plugins';
+import { inferAdditionalFields, jwtClient, organizationClient, twoFactorClient } from 'better-auth/client/plugins';
 // Only a public service address belongs here. Sessions use server cookies.
 // VITE_IAM_URL may be a full address, a path on this website (a preview is
 // served under one) or empty (a published website reaches IAM on its own
@@ -15,7 +15,11 @@ export const auth = createAuthClient({
     jwtClient(),
     // A clinic is an organization in IAM. Every other service needs one to be active.
     organizationClient(),
+    // Accounts with an authenticator app finish sign-in with a six-digit code.
+    twoFactorClient(),
     // IAM requires a first and last name when an account is created.
-    inferAdditionalFields({ user: { firstName: { type: 'string' }, lastName: { type: 'string' } } }),
+    inferAdditionalFields({
+      user: { firstName: { type: 'string' }, lastName: { type: 'string' } },
+    }),
   ],
 });

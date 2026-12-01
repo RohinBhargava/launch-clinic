@@ -4,12 +4,23 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { defineComplianceEntity, fp } from '@forklaunch/core/persistence';
+import {
+  defineComplianceEntity,
+  fp,
+  RetentionDuration
+} from '@forklaunch/core/persistence';
 import type { InferEntity } from '@mikro-orm/core';
 import { sqlBaseProperties } from '@launch-clinic/core';
 
 export const Jwks = defineComplianceEntity({
   name: 'Jwks',
+  // Signing keys rotate every JWKS_ROTATION_DAYS and stay published for
+  // JWKS_GRACE_DAYS after that (auth.ts); a key this old has not signed or
+  // verified anything for months.
+  retention: {
+    duration: RetentionDuration.days(180),
+    action: 'delete'
+  },
   properties: {
     ...sqlBaseProperties,
     // Null marks legacy ciphertext; never guess a new owner key for old rows.

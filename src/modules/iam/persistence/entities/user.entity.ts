@@ -19,6 +19,7 @@ export const User = defineComplianceEntity({
     lastName: fp.string().compliance('none'),
     image: fp.string().nullable().compliance('none'),
     phoneNumber: fp.string().nullable().compliance('none'),
+    twoFactorEnabled: fp.boolean().nullable().default(false).compliance('none'),
     subscription: fp.string().unique().nullable().compliance('none'),
     providerFields: fp.json<unknown>().nullable().compliance('none')
   }
