@@ -28,7 +28,8 @@ export const OrderEventRecord = defineComplianceEntity({
     items: fp.json<OrderItemDto[]>().compliance('none'),
     processed: fp.boolean().compliance('none'),
     retryCount: fp.integer().compliance('none')
-  }
+  },
+  indexes: [{ properties: ['orderId'] }]
 });
 
 export type OrderEventRecord = InferEntity<typeof OrderEventRecord> & {

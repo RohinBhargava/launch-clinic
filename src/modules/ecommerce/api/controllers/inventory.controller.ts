@@ -19,6 +19,7 @@ import {
 
 const serviceFactory = ci.scopedResolver(tokens.InventoryService);
 const HMAC_SECRET_KEY = ci.resolve(tokens.HMAC_SECRET_KEY);
+const HMAC_NONCE_STORE = ci.resolve(tokens.HmacNonceStore);
 
 /** Creates the stock record for a variant; one record per variant. */
 export const createInventory = handlers.post(
@@ -28,7 +29,12 @@ export const createInventory = handlers.post(
     name: 'Create Inventory',
     access: 'internal',
     summary: 'Create the stock record for a variant',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
     body: CreateInventoryMapper.schema,
     responses: { 200: InventoryMapper.schema }
   },
@@ -44,7 +50,12 @@ export const getInventory = handlers.get(
     name: 'Get Inventory',
     access: 'internal',
     summary: 'Get inventory for a variant',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
     params: { variantId: string },
     responses: { 200: InventoryMapper.schema }
   },
@@ -61,7 +72,12 @@ export const adjustStock = handlers.put(
     name: 'Adjust Stock',
     access: 'internal',
     summary: 'Adjust stock for a variant',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
     body: { variantId: string.max(64), delta: number },
     responses: { 200: InventoryMapper.schema }
   },
@@ -78,7 +94,12 @@ export const checkStock = handlers.post(
     name: 'Check Stock',
     access: 'internal',
     summary: 'Check whether requested quantity is available',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
     body: { variantId: string.max(64), requested: number },
     responses: {
       200: { variantId: string, available: boolean, stock: number }

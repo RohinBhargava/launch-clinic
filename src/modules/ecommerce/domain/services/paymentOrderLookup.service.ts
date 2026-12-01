@@ -64,6 +64,23 @@ export class PaymentOrderLookupService {
   }
 
   /** How many payment records this order has, of any status. */
+  async findPaymentIdByIdempotencyKey(key: string): Promise<string | null> {
+    const payment = await this.em.findOne(
+      Payment,
+      { idempotencyKey: key },
+      { fields: ['id'] }
+    );
+    return payment?.id ?? null;
+  }
+
+  async recordIdempotencyKey(paymentId: string, key: string): Promise<void> {
+    await this.em.nativeUpdate(
+      Payment,
+      { id: paymentId, idempotencyKey: null },
+      { idempotencyKey: key }
+    );
+  }
+
   async countPaymentsForOrder(orderId: string): Promise<number> {
     return this.em.count(Payment, { orderId });
   }

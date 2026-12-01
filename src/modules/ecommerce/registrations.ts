@@ -14,6 +14,8 @@ import {
 import { Metrics, metrics } from '@launch-clinic/monitoring';
 import {
   OpenTelemetryCollector,
+  type HmacNonceStore,
+  ttlCacheHmacNonceStore,
   createPaymentsClient,
   createStripeClient,
   type PaymentsClient
@@ -387,6 +389,14 @@ const runtimeDependencies = environmentConfig.chain({
         { enabled: true, level: OTEL_LEVEL || 'info' },
         { encryptor: new FieldEncryptor(ENCRYPTION_KEY) }
       )
+  },
+  // Nonces of signed internal requests, shared by every copy of the service
+  // (Redis SET NX), so a captured request cannot be replayed on another one.
+  HmacNonceStore: {
+    lifetime: Lifetime.Singleton,
+    type: type<HmacNonceStore>(),
+    factory: ({ TtlCache }) =>
+      ttlCacheHmacNonceStore(TtlCache, 'hmac-nonce:ecommerce:')
   },
   Orm: {
     lifetime: Lifetime.Singleton,

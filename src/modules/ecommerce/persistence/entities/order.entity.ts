@@ -67,6 +67,10 @@ export const Order = defineComplianceEntity({
     giftCardCents: fp.integer().compliance('none'),
     totalCents: fp.integer().compliance('none')
   },
+  indexes: [
+    { properties: ['customerId', 'createdAt'] },
+    { properties: ['createdAt'] }
+  ],
   uniques: [
     {
       name: 'order_cart_id_pending_unique',

@@ -1,5 +1,6 @@
 import type { PlatformEvent } from '@forklaunch/core/http';
 import type Stripe from 'stripe';
+import { NotFoundError } from '@mikro-orm/core';
 import { OrderStatus } from '@forklaunch/interfaces-ecommerce/types';
 import { ci, tokens } from '../../bootstrapper';
 import { errorFields } from '../../domain/utils/errorFields.util';
@@ -112,8 +113,18 @@ async function checkoutSessionExpired(
 ): Promise<void> {
   try {
     await paymentServiceFactory().failPayment({ providerRef: session.id });
-  } catch {
-    // No record for it: nothing to retire.
+  } catch (error) {
+    if (error instanceof NotFoundError) {
+      openTelemetryCollector.info('Expired checkout session has no payment', {
+        sessionId: session.id
+      });
+      return;
+    }
+    openTelemetryCollector.error('Could not retire an expired checkout payment', {
+      sessionId: session.id,
+      ...errorFields(error)
+    });
+    throw error;
   }
 }
 

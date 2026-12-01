@@ -4,6 +4,7 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
+import { recordPhiAudit, recordPhiReads } from './phiAudit';
 import {
   MetricsDefinition,
   OpenTelemetryCollector
@@ -36,7 +37,8 @@ export class DenialWorklistService {
 
   async listDenials(
     organizationId: string,
-    filter?: DenialListFilter
+    filter?: DenialListFilter,
+    actorId?: string
   ): Promise<Denial[]> {
     const where: {
       organizationId: string;
@@ -63,19 +65,53 @@ export class DenialWorklistService {
       offset,
       count: denials.length
     });
+    if (actorId) {
+      await recordPhiReads(
+        this.em,
+        { organizationId, actorId, entityType: 'Denial' },
+        denials.map((denial) => denial.id)
+      );
+    }
     return denials;
   }
 
-  async getDenial(organizationId: string, id: string): Promise<Denial | null> {
-    return this.em.findOne(Denial, { id, organizationId });
+  async getDenial(
+    organizationId: string,
+    id: string,
+    actorId?: string
+  ): Promise<Denial | null> {
+    const denial = await this.em.findOne(Denial, { id, organizationId });
+    if (denial && actorId) {
+      await recordPhiReads(
+        this.em,
+        { organizationId, actorId, entityType: 'Denial' },
+        [denial.id]
+      );
+    }
+    return denial;
   }
 
   async resolveDenial(
     organizationId: string,
-    id: string
+    id: string,
+    actorId?: string
   ): Promise<Denial | null> {
     const denial = await this.em.findOne(Denial, { id, organizationId });
     if (!denial) return null;
+    if (actorId) {
+      recordPhiAudit(this.em, {
+        organizationId,
+        actorId,
+        action: 'update',
+        entityType: 'Denial',
+        recordId: denial.id,
+        changedFields: ['worklistStatus', 'resolvedAt'],
+        previousValues: {
+          worklistStatus: denial.worklistStatus,
+          resolvedAt: denial.resolvedAt?.toISOString() ?? null
+        }
+      });
+    }
 
     denial.worklistStatus = WorklistStatus.RESOLVED;
     denial.resolvedAt = new Date();

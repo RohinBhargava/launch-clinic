@@ -8,9 +8,14 @@ import {
   number,
   optional,
   schemaValidator,
-  string
+  string,
+  type
 } from '@launch-clinic/core';
 import { Metrics, metrics } from '@launch-clinic/monitoring';
+import {
+  type HmacNonceStore,
+  ttlCacheHmacNonceStore
+} from '@forklaunch/core/http';
 import { OpenTelemetryCollector } from '@forklaunch/core/http';
 import {
   FieldEncryptor,
@@ -153,6 +158,14 @@ const runtimeDependencies = environmentConfig.chain({
           encryptor: new FieldEncryptor(ENCRYPTION_KEY)
         }
       )
+  },
+  // Nonces of signed internal requests, shared by every copy of the service
+  // (Redis SET NX), so a captured request cannot be replayed on another one.
+  HmacNonceStore: {
+    lifetime: Lifetime.Singleton,
+    type: type<HmacNonceStore>(),
+    factory: ({ TtlCache }) =>
+      ttlCacheHmacNonceStore(TtlCache, 'hmac-nonce:cac:')
   },
   EntityManager: {
     lifetime: Lifetime.Scoped,

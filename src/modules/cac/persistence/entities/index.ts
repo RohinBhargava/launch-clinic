@@ -18,4 +18,5 @@ export { HcpcsCode } from './hcpcsCode.entity';
 export { Icd10Code } from './icd10Code.entity';
 export { Insurance } from './insurance.entity';
 export { Patient } from './patient.entity';
+export { PhiAuditEvent } from './phiAuditEvent.entity';
 export { Remittance } from './remittance.entity';

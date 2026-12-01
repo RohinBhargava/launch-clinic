@@ -4,6 +4,7 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
+import { recordPhiAudit } from './phiAudit';
 import {
   MetricsDefinition,
   OpenTelemetryCollector
@@ -62,7 +63,7 @@ export class ClaimService {
     const encounter = await this.em.findOne(
       Encounter,
       { id: encounterId, organizationId },
-      { populate: ['charges', 'diagnoses', 'patient'] }
+      { fields: ['id', 'organizationId', 'patient'] }
     );
     if (!encounter) {
       return null;
@@ -82,7 +83,7 @@ export class ClaimService {
     const claim = this.em.create(Claim, {
       organizationId: encounter.organizationId,
       patient: encounter.patient,
-      encounter,
+      encounter: this.em.getReference(Encounter, encounter.id),
       status: ClaimStatus.DRAFT,
       codeSetType
     });
@@ -104,7 +105,8 @@ export class ClaimService {
 
   async scrubClaim(
     organizationId: string,
-    claimId: string
+    claimId: string,
+    actorId?: string
   ): Promise<ScrubClaimResult | null> {
     const claim = await this.em.findOne(
       Claim,
@@ -113,6 +115,16 @@ export class ClaimService {
     );
     if (!claim) {
       return null;
+    }
+    if (actorId) {
+      // Written with the scrub's own flush below.
+      recordPhiAudit(this.em, {
+        organizationId,
+        actorId,
+        action: 'read',
+        entityType: 'Encounter',
+        recordId: claim.encounter.id
+      });
     }
 
     // Codes are normalized once, here, before the provider lookup, the
@@ -127,13 +139,13 @@ export class ClaimService {
     // the next.
     const lines = inEntryOrder(claim.encounter.charges.getItems()).map(
       (charge) => ({
-        procedureCode: normalizeCode(charge.procedureCode),
+        procedureCode: normalizeCode(charge.procedureCode.deanon),
         units: charge.units
       })
     );
     const diagnosisCodes = inEntryOrder(
       claim.encounter.diagnoses.getItems()
-    ).map((diagnosis) => normalizeCode(diagnosis.icd10Code));
+    ).map((diagnosis) => normalizeCode(diagnosis.icd10Code.deanon));
 
     // Unknown-procedure-code check. ScrubbingService is a pure function
     // with no DB dependency (see the class comment above) and can't answer

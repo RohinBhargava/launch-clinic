@@ -14,10 +14,7 @@ import {
   string
 } from '../../schema';
 import { ci, tokens } from '../../bootstrapper';
-import {
-  paymentIdempotencyKey,
-  withIdempotencyKey
-} from '../../domain/utils/idempotencyKey.util';
+import { withIdempotencyKey } from '../../domain/utils/idempotencyKey.util';
 import { PaymentProvider } from '../../domain/enum/paymentProvider.enum';
 import { PaymentMapper } from '../../domain/mappers/payment.mappers';
 
@@ -27,6 +24,7 @@ const paymentOrderLookupServiceFactory = ci.scopedResolver(
   tokens.PaymentOrderLookupService
 );
 const HMAC_SECRET_KEY = ci.resolve(tokens.HMAC_SECRET_KEY);
+const HMAC_NONCE_STORE = ci.resolve(tokens.HmacNonceStore);
 
 /** Provider is a routing choice, not a persisted field — Payment has no
  *  "provider" column, only providerRef (the chosen provider's own id). */
@@ -38,29 +36,52 @@ export const createPayment = handlers.post(
     access: 'internal',
     summary:
       'Create a payment for an order (drives it toward paid). provider defaults to stripe.',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
     body: {
       orderId: string.max(64),
       amountCents: number,
       currency: string.max(3),
       provider: optional(enum_(PaymentProvider))
     },
+    requestHeaders: { 'idempotency-key': string.min(1).max(255) },
     responses: { 200: PaymentMapper.schema }
   },
   async (req, res) => {
     const { provider, ...paymentDto } = req.body;
+    const key = req.headers['idempotency-key'];
     const serviceFactory =
       provider === PaymentProvider.PAYPAL
         ? paypalServiceFactory
         : stripeServiceFactory;
-    const attempt =
-      await paymentOrderLookupServiceFactory().countPaymentsForOrder(
-        paymentDto.orderId
+    const lookup = paymentOrderLookupServiceFactory();
+    const existingId = await lookup.findPaymentIdByIdempotencyKey(key);
+    if (existingId) {
+      res
+        .status(200)
+        .json(await stripeServiceFactory().getPayment({ id: existingId }));
+      return;
+    }
+    let payment;
+    try {
+      // The provider gets a key derived from the caller's, so a retry reuses
+      // the provider's first object as well as this payment row.
+      payment = await withIdempotencyKey(`payment-${key}`, () =>
+        serviceFactory().createPayment(paymentDto)
       );
-    const payment = await withIdempotencyKey(
-      paymentIdempotencyKey({ ...paymentDto, attempt }),
-      () => serviceFactory().createPayment(paymentDto)
-    );
+    } catch (error) {
+      const winnerId = await lookup.findPaymentIdByIdempotencyKey(key);
+      if (!winnerId) throw error;
+      res
+        .status(200)
+        .json(await stripeServiceFactory().getPayment({ id: winnerId }));
+      return;
+    }
+    await lookup.recordIdempotencyKey(payment.id, key);
     res.status(200).json(payment);
   }
 );
@@ -72,7 +93,12 @@ export const getPayment = handlers.get(
     name: 'Get Payment',
     access: 'internal',
     summary: 'Get a payment',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
     params: IdSchema,
     responses: { 200: PaymentMapper.schema }
   },

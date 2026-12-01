@@ -9,7 +9,9 @@ import {
   IdSchema,
   number,
   schemaValidator,
-  string
+  string,
+  MAX_CART_LINES,
+  MAX_ITEM_QUANTITY
 } from '../../schema';
 import { CartValidationError } from '@forklaunch/implementation-ecommerce-base/services';
 import { ci, tokens } from '../../bootstrapper';
@@ -22,6 +24,7 @@ import {
 const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
 const serviceFactory = ci.scopedResolver(tokens.CartService);
 const HMAC_SECRET_KEY = ci.resolve(tokens.HMAC_SECRET_KEY);
+const HMAC_NONCE_STORE = ci.resolve(tokens.HmacNonceStore);
 
 export const createCart = handlers.post(
   schemaValidator,
@@ -30,7 +33,12 @@ export const createCart = handlers.post(
     name: 'Create Cart',
     access: 'internal',
     summary: 'Create a cart',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
     body: CreateCartMapper.schema,
     responses: { 200: CartMapper.schema }
   },
@@ -46,7 +54,12 @@ export const getCart = handlers.get(
     name: 'Get Cart',
     access: 'internal',
     summary: 'Get a cart',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
     params: IdSchema,
     responses: { 200: CartMapper.schema }
   },
@@ -71,7 +84,12 @@ export const addCartItem = handlers.post(
     name: 'Add Cart Item',
     access: 'internal',
     summary: 'Add an item to a cart',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
     body: {
       cartId: string.max(64),
       variantId: string.max(64),
@@ -80,6 +98,18 @@ export const addCartItem = handlers.post(
     responses: { 200: CartMapper.schema, 400: string }
   },
   async (req, res) => {
+    const current = await serviceFactory().getCart({ id: req.body.cartId });
+    if (
+      current.items.length >= MAX_CART_LINES &&
+      !current.items.some((item) => item.variantId === req.body.variantId)
+    ) {
+      res.status(400).send(`A cart holds at most ${MAX_CART_LINES} different items.`);
+      return;
+    }
+    if (req.body.quantity > MAX_ITEM_QUANTITY) {
+      res.status(400).send(`At most ${MAX_ITEM_QUANTITY} of one item.`);
+      return;
+    }
     try {
       res.status(200).json(await serviceFactory().addItem(req.body));
     } catch (error) {
@@ -105,7 +135,12 @@ export const removeCartItem = handlers.delete(
     name: 'Remove Cart Item',
     access: 'internal',
     summary: 'Remove an item from a cart',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
     params: { cartId: string, variantId: string },
     responses: { 200: CartMapper.schema }
   },
@@ -121,7 +156,12 @@ export const clearCart = handlers.delete(
     name: 'Clear Cart',
     access: 'internal',
     summary: 'Clear all items from a cart',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
     params: IdSchema,
     responses: { 200: string }
   },

@@ -57,6 +57,7 @@ export const buildClaim = handlers.post(
         jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL
       },
       sessionSchema: {
+        sub: string,
         organizationId: string
       },
       allowedPermissions: MANAGE_CLAIMS_PERMISSIONS
@@ -116,6 +117,7 @@ export const scrubClaim = handlers.post(
         jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL
       },
       sessionSchema: {
+        sub: string,
         organizationId: string
       },
       allowedPermissions: MANAGE_CLAIMS_PERMISSIONS
@@ -146,7 +148,7 @@ export const scrubClaim = handlers.post(
     openTelemetryCollector.debug('Scrubbing claim', { id });
     const result = await serviceFactory({
       context: { tenantId: organizationId }
-    }).scrubClaim(organizationId, id);
+    }).scrubClaim(organizationId, id, req.session.sub);
     if (!result) {
       res.status(404).send(`Claim '${id}' not found`);
       return;
@@ -156,9 +158,9 @@ export const scrubClaim = handlers.post(
       denials: result.denials.map((denial) => ({
         carcCode: denial.carcCode,
         category: denial.category,
-        message: denial.message,
+        message: denial.message.deanon,
         chargeLine: denial.chargeLine ?? undefined,
-        code: denial.code ?? undefined
+        code: denial.code?.deanon ?? undefined
       }))
     });
   }

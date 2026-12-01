@@ -23,12 +23,15 @@ const JWKS_PUBLIC_KEY_URL = ci.resolve(tokens.JWKS_PUBLIC_KEY_URL);
 // under that tenant: core 3's erase/export take it as `{ tenantIds }`. The
 // organization is read with one plain query on the unencrypted column;
 // loading the Patient entity unscoped would try to decrypt its PHI.
-async function patientOrganization(patientId: string): Promise<string | undefined> {
+async function patientOrganization(
+  patientId: string,
+  organizationId: string
+): Promise<string | undefined> {
   const rows = await entityManagerFactory()
     .getConnection()
     .execute<{ organization_id: string }[]>(
-      'select organization_id from patient where id = ? limit 1',
-      [patientId]
+      'select organization_id from patient where id = ? and organization_id = ? limit 1',
+      [patientId, organizationId]
     );
   return rows[0]?.organization_id;
 }
@@ -60,6 +63,10 @@ export const eraseUserData = handlers.delete(
     params: {
       userId: uuid
     },
+    // The clinic the patient belongs to: the lookup is scoped to it.
+    query: {
+      organizationId: uuid
+    },
     responses: {
       200: {
         entitiesAffected: schemaValidator.array(string),
@@ -75,7 +82,10 @@ export const eraseUserData = handlers.delete(
   },
   async (req, res) => {
     const { userId } = req.params;
-    const organizationId = await patientOrganization(userId);
+    const organizationId = await patientOrganization(
+      userId,
+      req.query.organizationId
+    );
     if (!organizationId) {
       res.status(404).send('User not found or no PII data to erase');
       return;
@@ -124,6 +134,10 @@ export const exportUserData = handlers.get(
     params: {
       userId: uuid
     },
+    // The clinic the patient belongs to: the lookup is scoped to it.
+    query: {
+      organizationId: uuid
+    },
     responses: {
       200: {
         userId: string,
@@ -139,7 +153,10 @@ export const exportUserData = handlers.get(
   },
   async (req, res) => {
     const { userId } = req.params;
-    const organizationId = await patientOrganization(userId);
+    const organizationId = await patientOrganization(
+      userId,
+      req.query.organizationId
+    );
     if (!organizationId) {
       res.status(404).send('User not found or no PII data to export');
       return;

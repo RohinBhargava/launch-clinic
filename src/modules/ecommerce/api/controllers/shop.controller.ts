@@ -31,7 +31,9 @@ import {
   optional,
   PLATFORM_VIEWER_ROLES,
   schemaValidator,
-  string
+  string,
+  MAX_CART_LINES,
+  MAX_ITEM_QUANTITY
 } from '../../schema';
 import { UniqueConstraintViolationException } from '@mikro-orm/core';
 import { InstanceGatewayRequestError } from '@forklaunch/core/http';
@@ -137,7 +139,10 @@ export const shopAddCartItem = handlers.post(
     access: 'protected',
     summary: "Adds an item to the signed-in user's cart",
     auth,
-    body: { variantId: string.max(64), quantity: number },
+    body: {
+      variantId: string.max(64),
+      quantity: number
+    },
     responses: { 200: CartMapper.schema, 400: string, 401: string }
   },
   async (req, res) => {
@@ -147,6 +152,18 @@ export const shopAddCartItem = handlers.post(
       return;
     }
     const cartId = await shopCartServiceFactory().openCartId(userId);
+    const current = await cartServiceFactory().getCart({ id: cartId });
+    if (
+      current.items.length >= MAX_CART_LINES &&
+      !current.items.some((item) => item.variantId === req.body.variantId)
+    ) {
+      res.status(400).send(`A cart holds at most ${MAX_CART_LINES} different items.`);
+      return;
+    }
+    if (req.body.quantity > MAX_ITEM_QUANTITY) {
+      res.status(400).send(`At most ${MAX_ITEM_QUANTITY} of one item.`);
+      return;
+    }
     try {
       res
         .status(200)
@@ -305,7 +322,7 @@ async function paymentsStatus(): Promise<{
     if (error instanceof InstanceGatewayRequestError) {
       openTelemetryCollector.warn('Payments status was refused', {
         status: error.status,
-        message: error.message
+        ...errorFields(error)
       });
       return {
         ready: false,
@@ -380,7 +397,7 @@ export const shopPaymentsOnboardingLink = handlers.post(
       if (error instanceof InstanceGatewayRequestError) {
         openTelemetryCollector.warn('Onboarding link was refused', {
           status: error.status,
-          message: error.message
+          ...errorFields(error)
         });
         res.status(502).send('Stripe sign-up could not be started. Try again.');
         return;

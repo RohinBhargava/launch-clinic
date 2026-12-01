@@ -11,7 +11,7 @@ import {
   handlers,
   IdSchema,
   IdsSchema,
-  optional,
+  MAX_IDS_PER_REQUEST,
   schemaValidator,
   string
 } from '../../schema';
@@ -35,6 +35,7 @@ const orderCartLookupServiceFactory = ci.scopedResolver(
   tokens.OrderCartLookupService
 );
 const HMAC_SECRET_KEY = ci.resolve(tokens.HMAC_SECRET_KEY);
+const HMAC_NONCE_STORE = ci.resolve(tokens.HmacNonceStore);
 
 export const createOrder = handlers.post(
   schemaValidator,
@@ -43,21 +44,18 @@ export const createOrder = handlers.post(
     name: 'Create Order',
     access: 'internal',
     summary: 'Create an order',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
     body: CreateOrderMapper.schema,
-    requestHeaders: { 'idempotency-key': optional(string) },
+    requestHeaders: { 'idempotency-key': string.min(1).max(255) },
     responses: { 200: OrderMapper.schema, 400: string }
   },
   async (req, res) => {
     const key = req.headers['idempotency-key'];
-    if (!key) {
-      res.status(200).json(await serviceFactory().createOrder(req.body));
-      return;
-    }
-    if (key.length > 255) {
-      res.status(400).send('Idempotency-Key must be at most 255 characters');
-      return;
-    }
     const existingId =
       await orderCartLookupServiceFactory().findOrderIdByIdempotencyKey(key);
     if (existingId) {
@@ -97,7 +95,12 @@ export const getOrder = handlers.get(
     name: 'Get Order',
     access: 'internal',
     summary: 'Get an order',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
     params: IdSchema,
     responses: { 200: OrderMapper.schema }
   },
@@ -113,18 +116,24 @@ export const listOrders = handlers.get(
     name: 'List Orders',
     access: 'internal',
     summary: 'List orders',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
     query: IdsSchema,
     responses: { 200: array(OrderMapper.schema) }
   },
   async (req, res) => {
+    const ids = req.query.ids?.length
+      ? req.query.ids
+      : await orderCartLookupServiceFactory().listRecentOrderIds(
+          MAX_IDS_PER_REQUEST
+        );
     res
       .status(200)
-      .json(
-        await serviceFactory().listOrders(
-          req.query.ids ? (req.query as { ids: string[] }) : undefined
-        )
-      );
+      .json(ids.length ? await serviceFactory().listOrders({ ids }) : []);
   }
 );
 
@@ -141,7 +150,12 @@ export const transitionOrder = handlers.put(
     name: 'Transition Order',
     access: 'internal',
     summary: 'Transition an order to a new status',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
     params: IdSchema,
     body: { to: enum_(OrderStatus) },
     responses: { 200: OrderMapper.schema, 400: string }

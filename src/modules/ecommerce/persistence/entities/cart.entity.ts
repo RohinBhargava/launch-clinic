@@ -17,5 +17,6 @@ export const Cart = defineComplianceEntity({
     customerId: fp.string().nullable().compliance('none'),
     status: fp.string().compliance('none'),
     items: fp.json<CartItemDto[]>().compliance('none')
-  }
+  },
+  indexes: [{ properties: ['customerId', 'status', 'createdAt'] }]
 });

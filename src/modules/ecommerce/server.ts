@@ -11,6 +11,7 @@ import {
   schemaValidator
 } from './schema';
 import { setupRls, setupTenantFilter } from '@forklaunch/core/persistence';
+import { securityHeaders } from '@launch-clinic/core';
 import { cartRouter } from './api/routes/cart.routes';
 import { catalogImportRouter } from './api/routes/catalogImport.routes';
 import { checkoutRouter } from './api/routes/checkout.routes';
@@ -25,6 +26,14 @@ import { demoRouter } from './api/routes/demo.routes';
 import { ci, tokens } from './bootstrapper';
 import { platformEventsRouter } from './api/routes/platformEvents.routes';
 import { complianceRouter } from './api/routes/compliance.routes';
+
+/** Development, or a deployment of the public demo (DEMO_LOCKED=true). */
+function demoRoutesEnabled(): boolean {
+  return (
+    process.env.NODE_ENV !== 'production' ||
+    process.env.DEMO_LOCKED?.trim().toLowerCase() === 'true'
+  );
+}
 
 //! resolves the openTelemetryCollector from the configuration
 const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
@@ -55,6 +64,9 @@ const port = ci.resolve(tokens.PORT);
 const version = ci.resolve(tokens.VERSION);
 const docsPath = ci.resolve(tokens.DOCS_PATH);
 
+//! security headers on every response (the API reference keeps its own policy)
+app.internal.use(securityHeaders({ htmlPaths: [`/api/${version}${docsPath}`] }));
+
 app.use(productRouter);
 app.use(platformEventsRouter);
 app.use(variantRouter);
@@ -66,7 +78,10 @@ app.use(orderRouter);
 app.use(paymentRouter);
 app.use(webhookRouter);
 app.use(shopRouter);
-app.use(demoRouter);
+// The demo seed route exists for development and the public demo only.
+if (demoRoutesEnabled()) {
+  app.use(demoRouter);
+}
 app.use(complianceRouter);
 
 const serviceMetadata = ci.resolve(tokens.SERVICE_METADATA);

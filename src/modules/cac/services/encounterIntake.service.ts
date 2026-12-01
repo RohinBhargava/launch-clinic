@@ -11,6 +11,8 @@ import { Claim } from '../persistence/entities/claim.entity';
 import { Diagnosis } from '../persistence/entities/diagnosis.entity';
 import { Encounter } from '../persistence/entities/encounter.entity';
 import { Patient } from '../persistence/entities/patient.entity';
+import { recordPhiAudit } from './phiAudit';
+import { randomUUID } from 'node:crypto';
 
 export interface RecordEncounterCommand {
   /** The caller's own identifier for the patient. Stored as the MRN. */
@@ -56,11 +58,20 @@ export class EncounterIntakeService {
       mrn: command.patientReference
     });
     if (!patient) {
+      const patientId = randomUUID();
       patient = this.em.create(Patient, {
+        id: patientId,
         organizationId,
         mrn: command.patientReference
       });
       this.em.persist(patient);
+      recordPhiAudit(this.em, {
+        organizationId,
+        actorId: recordedBy,
+        action: 'create',
+        entityType: 'Patient',
+        recordId: patientId
+      });
     }
 
     const existing = await this.em.findOne(
@@ -70,6 +81,27 @@ export class EncounterIntakeService {
     );
     if (existing) {
       if (existing.patient.id !== patient.id) return null;
+      // What this change replaces, encrypted in the audit row, so an
+      // alteration of the record can be seen and undone.
+      recordPhiAudit(this.em, {
+        organizationId,
+        actorId: recordedBy,
+        action: 'update',
+        entityType: 'Encounter',
+        recordId: id,
+        changedFields: ['visitDate', 'diagnoses', 'charges'],
+        previousValues: {
+          visitDate: existing.visitDate.toISOString(),
+          diagnoses: existing.diagnoses
+            .getItems()
+            .map((diagnosis) => diagnosis.icd10Code.deanon),
+          charges: existing.charges.getItems().map((charge) => ({
+            procedureCode: charge.procedureCode.deanon,
+            units: charge.units,
+            amount: charge.amount
+          }))
+        }
+      });
       existing.visitDate = command.visitDate;
       this.em.remove([
         ...existing.charges.getItems(),
@@ -88,6 +120,13 @@ export class EncounterIntakeService {
           visitDate: command.visitDate
         })
       );
+      recordPhiAudit(this.em, {
+        organizationId,
+        actorId: recordedBy,
+        action: 'create',
+        entityType: 'Encounter',
+        recordId: id
+      });
     }
     const encounter = this.em.getReference(Encounter, id);
 

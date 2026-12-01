@@ -146,6 +146,9 @@ const mikroOrmOptionsConfig = defineConfig({
   },
   migrations: {
     path: 'migrations-postgresql',
+    // Each migration commits on its own, so a migration that builds an
+    // index CONCURRENTLY (outside a transaction) sees the tables before it.
+    allOrNothing: false,
     // distinct per-service table so services can share one database on
     // shared-infrastructure tiers
     tableName: 'mikro_orm_migrations_ecommerce'

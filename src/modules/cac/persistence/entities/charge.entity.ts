@@ -15,9 +15,10 @@ export const Charge = defineComplianceEntity({
     organizationId: fp.uuid().compliance('none'),
     encounter: () => fp.manyToOne(Encounter).deleteRule('cascade').updateRule('cascade').index(),
     // Either a MockProcedureCodeProvider code or, once an org's own real
-    // connector is active (§5), a real CPT code supplied by that org — the
-    // column shape is identical either way, 'none' since it's just a code.
-    procedureCode: fp.string().compliance('none'),
+    // connector is active (§5), a real CPT code supplied by that org. Tied
+    // to a patient's encounter it says what was done to them, so it is
+    // health information.
+    procedureCode: fp.string().compliance('phi'),
     // Matters for NCCI MUE unit-cap checks in the scrubbing engine (§6).
     units: fp.integer().compliance('none'),
     // numeric(12,2), not double precision: this is currency on a billable

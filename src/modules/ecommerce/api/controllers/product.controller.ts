@@ -42,6 +42,7 @@ const productRemovalServiceFactory = ci.scopedResolver(
 const CATALOG_MAX_LIMIT = 100;
 const CATALOG_DEFAULT_LIMIT = 24;
 const HMAC_SECRET_KEY = ci.resolve(tokens.HMAC_SECRET_KEY);
+const HMAC_NONCE_STORE = ci.resolve(tokens.HmacNonceStore);
 
 export const createProduct = handlers.post(
   schemaValidator,
@@ -50,7 +51,12 @@ export const createProduct = handlers.post(
     name: 'Create Product',
     access: 'internal',
     summary: 'Create a product',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
     body: CreateProductMapper.schema,
     responses: { 200: ProductMapper.schema }
   },
@@ -70,7 +76,12 @@ export const getProduct = handlers.get(
     name: 'Get Product',
     access: 'internal',
     summary: 'Get a product',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
     params: IdSchema,
     responses: { 200: ProductMapper.schema }
   },
@@ -86,7 +97,12 @@ export const getProductByHandle = handlers.get(
     name: 'Get Product By Handle',
     access: 'internal',
     summary: 'Get a product by its URL handle',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
     params: { handle: string },
     responses: { 200: ProductMapper.schema }
   },
@@ -102,7 +118,12 @@ export const updateProduct = handlers.put(
     name: 'Update Product',
     access: 'internal',
     summary: 'Update a product',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
     body: UpdateProductMapper.schema,
     responses: { 200: ProductMapper.schema }
   },
@@ -118,7 +139,12 @@ export const deleteProduct = handlers.delete(
     name: 'Delete Product',
     access: 'internal',
     summary: 'Delete a product',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
     params: IdSchema,
     responses: { 200: string }
   },
@@ -261,7 +287,12 @@ export const listCatalog = handlers.get(
     access: 'internal',
     summary:
       'Products with their variants and stock in one paginated call — the storefront listing read',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
     query: {
       ids: optional(array(string)),
       title: optional(string),
@@ -292,7 +323,12 @@ export const listProducts = handlers.get(
     access: 'internal',
     summary:
       'List/search products, optionally filtered by title, price, stock, or a variant option value',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
     query: ProductSearchQuerySchema,
     responses: { 200: array(ProductMapper.schema) }
   },
@@ -316,44 +352,17 @@ export const listProducts = handlers.get(
     let productIds = ids;
 
     if (hasVariantLevelFilter) {
-      let candidateVariants = await variantServiceFactory().listVariants();
-
-      if (minPriceCents != null) {
-        candidateVariants = candidateVariants.filter(
-          (v) => v.priceCents >= minPriceCents
-        );
-      }
-      if (maxPriceCents != null) {
-        candidateVariants = candidateVariants.filter(
-          (v) => v.priceCents <= maxPriceCents
-        );
-      }
-      if (optionName != null && optionValue != null) {
-        candidateVariants = candidateVariants.filter(
-          (v) => v.optionValues?.[optionName] === optionValue
-        );
-      }
-      // `!= null`, not truthiness: `inStock=false` is a real filter for
-      // out-of-stock variants. Testing `if (inStock)` skipped the check
-      // entirely on `false`, so the endpoint returned variants regardless of
-      // stock while implying it had filtered them.
-      if (inStock != null) {
-        // One query for every candidate's stock. A variant with no inventory
-        // row counts as out of stock.
-        const stock = await catalogLookupServiceFactory().findStockByVariantIds(
-          candidateVariants.map((v) => v.id)
-        );
-        candidateVariants = candidateVariants.filter(
-          (v) => ((stock[v.id] ?? 0) > 0) === inStock
-        );
-      }
-
-      const candidateProductIds = [
-        ...new Set(candidateVariants.map((v) => v.productId))
-      ];
-      productIds = ids?.length
-        ? ids.filter((id) => candidateProductIds.includes(id))
-        : candidateProductIds;
+      productIds =
+        await catalogLookupServiceFactory().findProductIdsByVariantFilters({
+          productIds: ids,
+          minPriceCents,
+          maxPriceCents,
+          optionName,
+          optionValue,
+          inStock
+        });
+    } else if (!ids?.length) {
+      productIds = await catalogLookupServiceFactory().listProductIds(title);
     }
 
     // An empty productIds means the variant-level filters matched nothing —

@@ -15,6 +15,7 @@ import { ci, tokens } from '../../bootstrapper';
 const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
 const serviceFactory = ci.scopedResolver(tokens.CodeValidationService);
 const HMAC_SECRET_KEY = ci.resolve(tokens.HMAC_SECRET_KEY);
+const HMAC_NONCE_STORE = ci.resolve(tokens.HmacNonceStore);
 
 // Free code sets only — ICD-10-CM and HCPCS, backed by scripts/refresh-code-sets.ts
 // (§7). No CPT here: ForkLaunch never holds real CPT content, and this is
@@ -31,7 +32,8 @@ export const validateIcd10Code = handlers.get(
       hmac: {
         secretKeys: {
           default: HMAC_SECRET_KEY
-        }
+        },
+        nonceStore: HMAC_NONCE_STORE
       }
     },
     params: {
@@ -64,7 +66,8 @@ export const validateHcpcsCode = handlers.get(
       hmac: {
         secretKeys: {
           default: HMAC_SECRET_KEY
-        }
+        },
+        nonceStore: HMAC_NONCE_STORE
       }
     },
     params: {

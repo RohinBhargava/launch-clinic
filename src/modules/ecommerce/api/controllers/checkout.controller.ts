@@ -35,6 +35,7 @@ const paypalPaymentServiceFactory = ci.scopedResolver(
   tokens.PaypalPaymentService
 );
 const HMAC_SECRET_KEY = ci.resolve(tokens.HMAC_SECRET_KEY);
+const HMAC_NONCE_STORE = ci.resolve(tokens.HmacNonceStore);
 
 /**
  * All amounts in this module are USD cents — matches the existing
@@ -77,7 +78,12 @@ export const checkout = handlers.post(
     access: 'internal',
     summary:
       'Convert a cart into an order, validating stock first, and initiate payment for its total. provider defaults to stripe.',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
     body: {
       cartId: string.max(64),
       shippingAddress: ShippingAddressSchema,

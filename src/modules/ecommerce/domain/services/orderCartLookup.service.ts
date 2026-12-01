@@ -52,6 +52,16 @@ export class OrderCartLookupService {
   }
 
   /** The order a POST /order with this Idempotency-Key already created. */
+  /** The ids of the most recent orders, newest first. */
+  async listRecentOrderIds(limit: number): Promise<string[]> {
+    const rows = await this.em.find(
+      Order,
+      {},
+      { fields: ['id'], orderBy: { createdAt: 'desc', id: 'desc' }, limit }
+    );
+    return rows.map((row) => row.id);
+  }
+
   async findOrderIdByIdempotencyKey(key: string): Promise<string | null> {
     const order = await this.em.findOne(
       Order,

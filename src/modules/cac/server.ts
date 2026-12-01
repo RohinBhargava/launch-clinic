@@ -7,13 +7,15 @@
 import {
   createAuthCacheService,
   forklaunchExpress,
-  schemaValidator
+  schemaValidator,
+  securityHeaders
 } from '@launch-clinic/core';
 import {
   createSurfacePermissions,
   createSurfaceRoles
 } from '@launch-clinic/iam';
 import { setupRls, setupTenantFilter } from '@forklaunch/core/persistence';
+import { safeErrorFields } from '@launch-clinic/monitoring';
 import { analyticsRouter } from './api/routes/analytics.routes';
 import { claimRouter } from './api/routes/claim.routes';
 import { codeSetRouter } from './api/routes/codeSet.routes';
@@ -24,6 +26,14 @@ import { denialRouter } from './api/routes/denial.routes';
 import { encounterRouter } from './api/routes/encounter.routes';
 import { ci, tokens } from './bootstrapper';
 import { cacSdkClient } from './sdk';
+
+/** Development, or a deployment of the public demo (DEMO_LOCKED=true). */
+function demoRoutesEnabled(): boolean {
+  return (
+    process.env.NODE_ENV !== 'production' ||
+    process.env.DEMO_LOCKED?.trim().toLowerCase() === 'true'
+  );
+}
 
 //! resolves the openTelemetryCollector from the configuration
 const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
@@ -55,11 +65,17 @@ function fromIam(
     authCacheService: typeof authCacheService;
     iamUrl: string;
     hmacSecretKey: string;
+    otel: typeof openTelemetryCollector;
   }) => Promise<Lookup>
 ): Lookup {
   let lookup: Promise<Lookup> | undefined;
   return async (payload) => {
-    lookup ??= create({ authCacheService, iamUrl, hmacSecretKey }).catch(
+    lookup ??= create({
+      authCacheService,
+      iamUrl,
+      hmacSecretKey,
+      otel: openTelemetryCollector
+    }).catch(
       (error: unknown) => {
         lookup = undefined;
         throw error;
@@ -67,8 +83,11 @@ function fromIam(
     );
     try {
       return await (await lookup)(payload);
-    } catch {
+    } catch (error) {
       // IAM cannot be reached: nobody is granted anything.
+      openTelemetryCollector.warn('IAM unreachable while surfacing access', {
+        ...safeErrorFields(error)
+      });
       return new Set<string>();
     }
   };
@@ -89,13 +108,19 @@ const port = ci.resolve(tokens.PORT);
 const version = ci.resolve(tokens.VERSION);
 const docsPath = ci.resolve(tokens.DOCS_PATH);
 
+//! security headers on every response (the API reference keeps its own policy)
+app.internal.use(securityHeaders({ htmlPaths: [`/api/${version}${docsPath}`] }));
+
 //! mounts the routes to the app
 app.use(analyticsRouter);
 app.use(claimRouter);
 app.use(codeSetRouter);
 app.use(codeValidationRouter);
 app.use(complianceRouter);
-app.use(demoRouter);
+// The demo seed route exists for development and the public demo only.
+if (demoRoutesEnabled()) {
+  app.use(demoRouter);
+}
 app.use(denialRouter);
 app.use(encounterRouter);
 

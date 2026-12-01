@@ -177,7 +177,6 @@ const processFailures: WorkerFailureHandler<OrderEventRecord> = async (
       toStatus: event.value.toStatus,
       attempt: event.value.retryCount + 1,
       exhausted,
-      stack: event.error.stack,
       ...errorFields(event.error)
     });
     if (!exhausted) continue;

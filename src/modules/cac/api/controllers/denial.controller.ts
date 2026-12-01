@@ -59,6 +59,7 @@ export const listDenials = handlers.get(
         jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL
       },
       sessionSchema: {
+        sub: string,
         organizationId: string
       },
       allowedPermissions: VIEW_DENIALS_PERMISSIONS
@@ -80,21 +81,25 @@ export const listDenials = handlers.get(
       claimId,
       worklistStatus
     });
-    const denials = await serviceFactory({ context: { tenantId: organizationId } }).listDenials(organizationId, {
-      claimId,
-      worklistStatus: worklistStatus as WorklistStatus | undefined,
-      limit,
-      offset
-    });
+    const denials = await serviceFactory({ context: { tenantId: organizationId } }).listDenials(
+      organizationId,
+      {
+        claimId,
+        worklistStatus: worklistStatus as WorklistStatus | undefined,
+        limit,
+        offset
+      },
+      req.session.sub
+    );
     res.status(200).json(
       denials.map((denial) => ({
         id: denial.id,
         claimId: denial.claim.id,
         carcCode: denial.carcCode,
         category: denial.category,
-        message: denial.message,
+        message: denial.message.deanon,
         chargeLine: denial.chargeLine ?? undefined,
-        code: denial.code ?? undefined,
+        code: denial.code?.deanon ?? undefined,
         worklistStatus: denial.worklistStatus,
         resolvedAt: denial.resolvedAt?.toISOString()
       }))
@@ -114,6 +119,7 @@ export const getDenial = handlers.get(
         jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL
       },
       sessionSchema: {
+        sub: string,
         organizationId: string
       },
       allowedPermissions: VIEW_DENIALS_PERMISSIONS
@@ -129,7 +135,7 @@ export const getDenial = handlers.get(
   async (req, res) => {
     const { id } = req.params;
     const organizationId = req.session?.organizationId;
-    const denial = await serviceFactory({ context: { tenantId: organizationId } }).getDenial(organizationId, id);
+    const denial = await serviceFactory({ context: { tenantId: organizationId } }).getDenial(organizationId, id, req.session.sub);
 
     if (!denial) {
       res.status(404).send(`Denial '${id}' not found`);
@@ -141,9 +147,9 @@ export const getDenial = handlers.get(
       claimId: denial.claim.id,
       carcCode: denial.carcCode,
       category: denial.category,
-      message: denial.message,
+      message: denial.message.deanon,
       chargeLine: denial.chargeLine ?? undefined,
-      code: denial.code ?? undefined,
+      code: denial.code?.deanon ?? undefined,
       worklistStatus: denial.worklistStatus,
       resolvedAt: denial.resolvedAt?.toISOString()
     });
@@ -162,6 +168,7 @@ export const resolveDenial = handlers.post(
         jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL
       },
       sessionSchema: {
+        sub: string,
         organizationId: string
       },
       allowedPermissions: MANAGE_DENIALS_PERMISSIONS
@@ -177,7 +184,7 @@ export const resolveDenial = handlers.post(
   async (req, res) => {
     const { id } = req.params;
     const organizationId = req.session?.organizationId;
-    const denial = await serviceFactory({ context: { tenantId: organizationId } }).resolveDenial(organizationId, id);
+    const denial = await serviceFactory({ context: { tenantId: organizationId } }).resolveDenial(organizationId, id, req.session.sub);
 
     if (!denial) {
       res.status(404).send(`Denial '${id}' not found`);
@@ -190,9 +197,9 @@ export const resolveDenial = handlers.post(
       claimId: denial.claim.id,
       carcCode: denial.carcCode,
       category: denial.category,
-      message: denial.message,
+      message: denial.message.deanon,
       chargeLine: denial.chargeLine ?? undefined,
-      code: denial.code ?? undefined,
+      code: denial.code?.deanon ?? undefined,
       worklistStatus: denial.worklistStatus,
       resolvedAt: denial.resolvedAt?.toISOString()
     });

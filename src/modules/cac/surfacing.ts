@@ -5,7 +5,39 @@
  */
 
 import type { AuthCacheService } from '@launch-clinic/core';
-import { generateHmacAuthHeaders } from '@forklaunch/core/http';
+import {
+  generateHmacAuthHeaders,
+  type OpenTelemetryCollector
+} from '@forklaunch/core/http';
+import {
+  measureDependencyCall,
+  outboundRequestHeaders,
+  safeErrorFields,
+  type Metrics
+} from '@launch-clinic/monitoring';
+
+type SurfaceLogger = OpenTelemetryCollector<Metrics>;
+
+/** Times the IAM call when a collector is given. */
+function timedIamCall<T>(
+  otel: SurfaceLogger | undefined,
+  operation: string,
+  call: () => Promise<T>
+): Promise<T> {
+  return otel ? measureDependencyCall(otel, 'iam', operation, call) : call();
+}
+
+function logSurfaceFailure(
+  otel: SurfaceLogger | undefined,
+  operation: string,
+  error: unknown
+): void {
+  if (otel) {
+    otel.error('Surfacing from IAM failed', { operation, ...safeErrorFields(error) });
+  } else {
+    console.error(`[${operation}] Surfacing from IAM failed`, safeErrorFields(error));
+  }
+}
 import { universalSdk } from '@forklaunch/universal-sdk';
 
 // Cross-service call to IAM for real coder/biller permissions/roles (§3
@@ -67,8 +99,9 @@ export function createSurfacePermissions(params: {
   authCacheService: AuthCacheService;
   iamUrl: string;
   hmacSecretKey: string;
+  otel?: SurfaceLogger;
 }): (payload: { sub?: string }) => Promise<Set<string>> {
-  const { authCacheService, iamUrl, hmacSecretKey } = params;
+  const { authCacheService, iamUrl, hmacSecretKey, otel } = params;
 
   return async (payload) => {
     if (!payload.sub) {
@@ -88,10 +121,12 @@ export function createSurfacePermissions(params: {
         path: `/${payload.sub}/surface-permissions`
       });
 
-      const response = await iamSdk.user.surfacePermissions({
-        params: { id: payload.sub },
-        headers
-      });
+      const response = await timedIamCall(otel, 'surfacePermissions', () =>
+        iamSdk.user.surfacePermissions({
+          params: { id: payload.sub! },
+          headers: { ...outboundRequestHeaders(), ...headers }
+        })
+      );
 
       if (response.code !== 200 || !response.response) {
         return new Set<string>();
@@ -103,7 +138,7 @@ export function createSurfacePermissions(params: {
       await authCacheService.setCachedPermissions(payload.sub, permissions);
       return permissions;
     } catch (error) {
-      console.error('[surfacePermissions] Error surfacing permissions:', error);
+      logSurfaceFailure(otel, 'surfacePermissions', error);
       return new Set<string>();
     }
   };
@@ -113,8 +148,9 @@ export function createSurfaceRoles(params: {
   authCacheService: AuthCacheService;
   iamUrl: string;
   hmacSecretKey: string;
+  otel?: SurfaceLogger;
 }): (payload: { sub?: string }) => Promise<Set<string>> {
-  const { authCacheService, iamUrl, hmacSecretKey } = params;
+  const { authCacheService, iamUrl, hmacSecretKey, otel } = params;
 
   return async (payload) => {
     if (!payload.sub) {
@@ -134,10 +170,12 @@ export function createSurfaceRoles(params: {
         path: `/${payload.sub}/surface-roles`
       });
 
-      const response = await iamSdk.user.surfaceRoles({
-        params: { id: payload.sub },
-        headers
-      });
+      const response = await timedIamCall(otel, 'surfaceRoles', () =>
+        iamSdk.user.surfaceRoles({
+          params: { id: payload.sub! },
+          headers: { ...outboundRequestHeaders(), ...headers }
+        })
+      );
 
       if (response.code !== 200 || !response.response) {
         return new Set<string>();
@@ -147,7 +185,7 @@ export function createSurfaceRoles(params: {
       await authCacheService.setCachedRoles(payload.sub, roles);
       return roles;
     } catch (error) {
-      console.error('[surfaceRoles] Error surfacing roles:', error);
+      logSurfaceFailure(otel, 'surfaceRoles', error);
       return new Set<string>();
     }
   };

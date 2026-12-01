@@ -14,13 +14,18 @@
  */
 
 import { OrderStatus } from '@forklaunch/interfaces-ecommerce/types';
-import { UniqueConstraintViolationException } from '@mikro-orm/core';
+import {
+  NotFoundError,
+  UniqueConstraintViolationException
+} from '@mikro-orm/core';
 import { ci, tokens } from '../../bootstrapper';
 
 const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
 const cartServiceFactory = ci.scopedResolver(tokens.CartService);
 const variantServiceFactory = ci.scopedResolver(tokens.VariantService);
-const inventoryServiceFactory = ci.scopedResolver(tokens.InventoryService);
+const catalogLookupServiceFactory = ci.scopedResolver(
+  tokens.CatalogLookupService
+);
 const orderServiceFactory = ci.scopedResolver(tokens.OrderService);
 const orderCartLookupServiceFactory = ci.scopedResolver(
   tokens.OrderCartLookupService
@@ -205,14 +210,13 @@ export async function resolveCheckoutOrder(params: {
     // Stock check up front, before anything is priced or persisted — a
     // customer should never be told an order succeeded and then find out
     // separately that an item was unavailable.
-    const stockChecks = await Promise.all(
-      cart.items.map((item) =>
-        inventoryServiceFactory().checkStock({
-          variantId: item.variantId,
-          requested: item.quantity
-        })
-      )
-    );
+    const variantIds = [...new Set(cart.items.map((item) => item.variantId))];
+    const stock =
+      await catalogLookupServiceFactory().findStockByVariantIds(variantIds);
+    const stockChecks = cart.items.map((item) => ({
+      variantId: item.variantId,
+      available: (stock[item.variantId] ?? 0) >= item.quantity
+    }));
     const outOfStock = stockChecks.filter((check) => !check.available);
     if (outOfStock.length) {
       return {
@@ -228,11 +232,18 @@ export async function resolveCheckoutOrder(params: {
     // only carries variantId + quantity, never a price (prices can move
     // between add-to-cart and checkout; checkout always uses the price at
     // the moment of purchase).
-    const variants = await Promise.all(
-      cart.items.map((item) =>
-        variantServiceFactory().getVariant({ id: item.variantId })
+    const variantsById = new Map(
+      (await variantServiceFactory().listVariants({ ids: variantIds })).map(
+        (variant) => [variant.id, variant]
       )
     );
+    const variants = cart.items.map((item) => {
+      const variant = variantsById.get(item.variantId);
+      if (!variant) {
+        throw new NotFoundError(`Variant ${item.variantId} not found`);
+      }
+      return variant;
+    });
     const orderItems = cart.items.map((item, i) => ({
       variantId: item.variantId,
       quantity: item.quantity,

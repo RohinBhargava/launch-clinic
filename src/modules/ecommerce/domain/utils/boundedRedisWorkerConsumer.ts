@@ -6,7 +6,7 @@ import type {
   WorkerProcessFunction
 } from '@forklaunch/interfaces-worker/types';
 import type { RedisWorkerOptions } from '@forklaunch/implementation-worker-redis/types';
-import { jitteredBackoffMs } from '@launch-clinic/monitoring';
+import { jitteredBackoffMs, safeErrorFields } from '@launch-clinic/monitoring';
 
 type PollLogger = {
   error: (message: string, ...args: unknown[]) => void;
@@ -78,8 +78,7 @@ export class BoundedRedisWorkerConsumer<
           this.logger.error('Order event poll failed', {
             queue: this.queueName,
             consecutiveFailures: this.consecutiveFailures,
-            error: error instanceof Error ? error.message : String(error),
-            stack: error instanceof Error ? error.stack : undefined
+            ...safeErrorFields(error)
           });
         }
         const wait =
