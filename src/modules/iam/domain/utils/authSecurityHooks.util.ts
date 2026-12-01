@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import type { OpenTelemetryCollector } from '@forklaunch/core/http';
 import { getEnvVar } from '@forklaunch/common';
 import { type Metrics, recordSecurityEvent } from '@launch-clinic/monitoring';
@@ -10,16 +10,35 @@ const FAILURE_EVENTS: Record<string, string> = {
   '/two-factor/verify-totp': 'auth.two_factor_failed',
   '/two-factor/verify-backup-code': 'auth.two_factor_failed',
   '/change-password': 'auth.password_change_failed',
-  '/reset-password': 'auth.password_reset_failed'
+  '/reset-password': 'auth.password_reset_failed',
+  '/sign-in/social': 'auth.sign_in_failed',
+  '/sign-in/sso': 'auth.sign_in_failed'
 };
+
+/** Social and SSO provider callbacks (`/callback/<provider>`). */
+const CALLBACK_FAILURE = 'auth.sign_in_failed';
 
 /** Successful changes worth an audit line of their own. */
 const SUCCESS_EVENTS: Record<string, string> = {
   '/change-password': 'auth.password_changed',
   '/reset-password': 'auth.password_reset',
   '/two-factor/enable': 'auth.two_factor_enabled',
-  '/two-factor/disable': 'auth.two_factor_disabled'
+  '/two-factor/disable': 'auth.two_factor_disabled',
+  // Role and membership changes: who changed whose access, and when.
+  '/organization/update-member-role': 'auth.member_role_changed',
+  '/organization/add-member': 'auth.member_added',
+  '/organization/remove-member': 'auth.member_removed',
+  '/organization/invite-member': 'auth.member_invited',
+  '/organization/accept-invitation': 'auth.invitation_accepted',
+  '/organization/cancel-invitation': 'auth.invitation_cancelled',
+  '/organization/create-role': 'auth.role_created',
+  '/organization/update-role': 'auth.role_updated',
+  '/organization/delete-role': 'auth.role_deleted',
+  '/organization/leave': 'auth.member_left'
 };
+
+/** Request fields that name whose access a role or membership change affects. */
+const TARGET_FIELDS = ['memberIdOrEmail', 'memberId', 'userId', 'role', 'roleName', 'roleId', 'invitationId', 'organizationId'];
 
 /**
  * A keyed hash of the address someone tried to sign in with: the same
@@ -68,7 +87,9 @@ export function securityEventFor(ctx: HookContext):
   const source = ctx.request ?? ctx.headers;
   const clientIp = source ? (getIP(source, ctx.context.options) ?? undefined) : undefined;
   if (isAPIError(returned)) {
-    const type = FAILURE_EVENTS[path];
+    const type =
+      FAILURE_EVENTS[path] ??
+      (path.startsWith('/callback/') ? CALLBACK_FAILURE : undefined);
     if (!type) return undefined;
     const code =
       returned.body && typeof returned.body === 'object'
@@ -89,14 +110,27 @@ export function securityEventFor(ctx: HookContext):
   }
   const type = SUCCESS_EVENTS[path];
   if (!type) return undefined;
+  const target: Record<string, string | undefined> = {};
+  for (const field of TARGET_FIELDS) {
+    const value = bodyField(ctx.body, field);
+    if (typeof value === 'string' && value.length <= 200) {
+      target[`auth.target.${field}`] = value.includes('@')
+        ? accountFingerprint(value)
+        : value;
+    }
+  }
   return {
     type,
-    severity: 'low',
+    severity: path.startsWith('/organization/') ? 'medium' : 'low',
     attributes: {
       'auth.path': path,
+      'auth.actor_user_id':
+        ctx.context.session?.user?.id ?? ctx.context.newSession?.user?.id,
       'auth.user_id':
         ctx.context.session?.user?.id ?? ctx.context.newSession?.user?.id,
-      'client.address': clientIp
+      'client.address': clientIp,
+      'event.time': new Date().toISOString(),
+      ...target
     }
   };
 }
@@ -113,6 +147,29 @@ export function withoutNullFields<T extends Record<string, unknown>>(
   return Object.fromEntries(
     Object.entries(user).filter(([, value]) => value !== null)
   ) as Partial<T>;
+}
+
+/**
+ * The answer to a sign-up for an address that already has an account, built
+ * from the request like a new account's: same fields, fresh id and times.
+ */
+export function standInUser(body: unknown): Record<string, unknown> {
+  const now = new Date().toISOString();
+  const text = (key: string) => {
+    const value = bodyField(body, key);
+    return typeof value === 'string' ? value : undefined;
+  };
+  return withoutNullFields({
+    id: randomUUID(),
+    email: text('email')?.trim().toLowerCase() ?? null,
+    name: text('name') ?? null,
+    firstName: text('firstName') ?? null,
+    lastName: text('lastName') ?? null,
+    phoneNumber: text('phoneNumber') ?? null,
+    emailVerified: false,
+    createdAt: now,
+    updatedAt: now
+  });
 }
 
 /**
@@ -142,6 +199,18 @@ export function createAuthSecurityHooks(
       const returned = ctx.context.returned as
         | { token?: unknown; user?: Record<string, unknown> }
         | undefined;
+      if (ctx.path === '/sign-up/email' && isAPIError(returned)) {
+        const code =
+          returned.body && typeof returned.body === 'object'
+            ? (returned.body as { code?: unknown }).code
+            : undefined;
+        if (typeof code === 'string' && code.startsWith('USER_ALREADY_EXISTS')) {
+          return ctx.json({
+            token: null,
+            user: standInUser(ctx.body)
+          });
+        }
+      }
       if (
         ctx.path === '/sign-up/email' &&
         !isAPIError(returned) &&

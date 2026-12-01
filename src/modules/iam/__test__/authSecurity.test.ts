@@ -3,7 +3,8 @@ import { APIError } from 'better-auth/api';
 import {
   accountFingerprint,
   securityEventFor,
-  withoutNullFields
+  withoutNullFields,
+  standInUser
 } from '../domain/utils/authSecurityHooks.util';
 import { apiDocsEnabled } from '../domain/utils/apiDocs.util';
 import { enabledSocialProviders } from '../api/controllers/authCallbacks.controller';
@@ -63,11 +64,28 @@ describe('auth security events', () => {
 });
 
 describe('API reference exposure', () => {
-  it('is off in production unless enabled, on in development', () => {
+  it('is always off in production, on in development unless turned off', () => {
     expect(apiDocsEnabled({ NODE_ENV: 'production' })).toBe(false);
-    expect(apiDocsEnabled({ NODE_ENV: 'production', API_DOCS_ENABLED: 'true' })).toBe(true);
+    expect(apiDocsEnabled({ NODE_ENV: 'production', API_DOCS_ENABLED: 'true' })).toBe(false);
     expect(apiDocsEnabled({ NODE_ENV: 'development' })).toBe(true);
     expect(apiDocsEnabled({ NODE_ENV: 'development', API_DOCS_ENABLED: 'false' })).toBe(false);
+  });
+});
+
+describe('Sign-up for an address that is taken', () => {
+  it('answers with a stand-in shaped like a new account', () => {
+    const user = standInUser({
+      email: ' Ada@Example.com ',
+      name: 'Ada',
+      firstName: 'Ada',
+      lastName: 'Lovelace',
+      password: 'secret-password'
+    });
+    expect(user.email).toBe('ada@example.com');
+    expect(user).toMatchObject({ name: 'Ada', firstName: 'Ada', lastName: 'Lovelace', emailVerified: false });
+    expect(typeof user.id).toBe('string');
+    expect(user).not.toHaveProperty('password');
+    expect(user).not.toHaveProperty('phoneNumber');
   });
 });
 

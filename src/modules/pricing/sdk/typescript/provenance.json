@@ -190,12 +190,12 @@
         "sha256": "bee5e408d86ec58cbf9f93bdf20c86427167082a7b2b237b27ac6187c6768af9"
       },
       "src/modules/pricing/application.rs": {
-        "bytes": 1291,
-        "sha256": "489d742b4481a843bde17e378025d9d8fd69ab9fb6a621fcffb7f909da9bd43c"
+        "bytes": 2013,
+        "sha256": "19878c44ab3c7adf0b604b17fb66e2d80ffc9b43af29ba1e11572852875a1dc1"
       },
       "src/modules/pricing/bootstrapper.rs": {
-        "bytes": 2105,
-        "sha256": "bd43e26f110a12c0bf80dae65ddd255e8fff1e07a2cafaf084ca67d6cb77846b"
+        "bytes": 2379,
+        "sha256": "5f7ee0d0a4722d2c87e114bbce95d768ae047caa91b9982ea4b78fffddd43da3"
       },
       "src/modules/pricing/build.rs": {
         "bytes": 1735,
@@ -222,8 +222,8 @@
         "sha256": "42f03ffa9a5e25b00566ca387f54158aca37dfe20987ab228e7711948de5d1ce"
       },
       "src/modules/pricing/domain/services/health.rs": {
-        "bytes": 1609,
-        "sha256": "1aebc2faed41017874e5ca813e43dbfb89a2f751a2b87522e432f8517ccabf1c"
+        "bytes": 2085,
+        "sha256": "71c33bf842c66071ee65b63c19bb5e411762d444210571f81bf05b53f6f0185a"
       },
       "src/modules/pricing/domain/services/mod.rs": {
         "bytes": 212,

@@ -117,6 +117,11 @@ async function startServer() {
 }
 
 startServer().catch((error) => {
-  console.error('Failed to start server:', error);
+  openTelemetryCollector.error('Failed to start server', {
+    service: 'assistant',
+    'error.type': error instanceof Error ? error.name : typeof error,
+    'error.message': error instanceof Error ? error.message : String(error),
+    'error.stack': error instanceof Error ? error.stack : undefined
+  });
   process.exit(1);
 });

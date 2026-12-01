@@ -1,8 +1,8 @@
 import { getEnvVar } from '@forklaunch/common';
 
 /**
- * The interactive API reference and the live OpenAPI document are served in
- * development; in production only when API_DOCS_ENABLED=true.
+ * The interactive API reference and the live OpenAPI document are served
+ * outside production only; API_DOCS_ENABLED=false also turns them off there.
  */
 export function apiDocsEnabled(
   env: { NODE_ENV?: string; API_DOCS_ENABLED?: string } = {
@@ -10,7 +10,6 @@ export function apiDocsEnabled(
     API_DOCS_ENABLED: getEnvVar('API_DOCS_ENABLED')
   }
 ): boolean {
-  if (env.API_DOCS_ENABLED != null && env.API_DOCS_ENABLED !== '')
-    return env.API_DOCS_ENABLED === 'true';
-  return env.NODE_ENV !== 'production';
+  if (env.NODE_ENV === 'production') return false;
+  return env.API_DOCS_ENABLED !== 'false';
 }

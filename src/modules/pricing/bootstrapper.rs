@@ -42,6 +42,13 @@ async fn start() -> ApplicationResult {
         "pricing listening"
     );
     let repository = state.repository.clone();
+    let health = state.health.clone();
+    let watcher = stopping.clone();
+    tokio::spawn(async move {
+        watcher.cancelled().await;
+        health.mark_stopping();
+        tracing::info!(service = "pricing", "shutdown signal received; readiness now fails");
+    });
     forklaunch_axum::native::with_cleanup(
         server::serve(state, listener, stopping.signal()),
         async move {

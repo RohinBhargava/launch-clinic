@@ -13,13 +13,24 @@ type JsonResponse = {
   setHeader?: (name: string, value: string) => unknown;
 };
 
-const withTimeout = <T>(work: Promise<T>, ms: number, what: string) =>
-  Promise.race([
+/** Rejects when `work` has not settled within `ms`. */
+export function withDeadline<T>(work: Promise<T>, ms: number, what: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([
     work,
-    new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error(`${what} did not answer within ${ms} ms`)), ms)
-    )
-  ]);
+    new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => reject(new Error(`${what} did not answer within ${ms} ms`)),
+        ms
+      );
+    })
+  ]).finally(() => clearTimeout(timer));
+}
+const withTimeout = withDeadline;
+
+let shuttingDown = false;
+/** True once a shutdown signal arrived; readiness then reports not ready. */
+export const isShuttingDown = () => shuttingDown;
 
 /**
  * Readiness: 200 when the database answers within `timeoutMs`, 503 otherwise.
@@ -49,11 +60,12 @@ export function readinessHandler(options: {
         }
       })
     );
-    const ready = Object.values(results).every((status) => status === 'ok');
+    const ready =
+      !shuttingDown && Object.values(results).every((status) => status === 'ok');
     res.setHeader?.('Cache-Control', 'no-store');
     res.status(ready ? 200 : 503).json({
       service: options.service,
-      status: ready ? 'ready' : 'not ready',
+      status: shuttingDown ? 'shutting down' : ready ? 'ready' : 'not ready',
       checks: results
     });
   };
@@ -72,9 +84,10 @@ export function installGracefulShutdown(options: {
 }) {
   const graceMs = options.graceMs ?? 10_000;
   let stopping = false;
-  const stop = async (signal: string) => {
+  const stop = async (signal: string, exitCode = 0) => {
     if (stopping) return;
     stopping = true;
+    shuttingDown = true;
     options.logger.info('Shutting down', { service: options.service, signal });
     const deadline = setTimeout(() => {
       options.logger.error('Shutdown took too long; exiting', {
@@ -91,7 +104,7 @@ export function installGracefulShutdown(options: {
       }
       await options.orm?.close();
       options.logger.info('Shutdown complete', { service: options.service });
-      process.exit(0);
+      process.exit(exitCode);
     } catch (error) {
       options.logger.error('Shutdown failed', {
         service: options.service,
@@ -102,4 +115,22 @@ export function installGracefulShutdown(options: {
   };
   process.once('SIGTERM', () => void stop('SIGTERM'));
   process.once('SIGINT', () => void stop('SIGINT'));
+  // Errors nothing caught still reach the service log (and the error alerts).
+  process.on('unhandledRejection', (reason) => {
+    options.logger.error('Unhandled promise rejection', {
+      service: options.service,
+      'error.type': reason instanceof Error ? reason.name : typeof reason,
+      'error.message': reason instanceof Error ? reason.message : String(reason),
+      'error.stack': reason instanceof Error ? reason.stack : undefined
+    });
+  });
+  process.on('uncaughtException', (error) => {
+    options.logger.error('Uncaught exception; exiting', {
+      service: options.service,
+      'error.type': error.name,
+      'error.message': error.message,
+      'error.stack': error.stack
+    });
+    void stop('uncaughtException', 1);
+  });
 }

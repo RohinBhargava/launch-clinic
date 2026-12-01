@@ -19,8 +19,22 @@ pub fn http_router(state: AppState) -> ApplicationResult<Router> {
         &format!("/api/{}{}", state.config.version, state.config.docs_path),
         &state.config.version,
     )?
-    .with_state(state);
+    .with_state(state)
+    .layer(axum::middleware::map_response(security_headers));
     Ok(router)
+}
+
+/// Every response: no MIME sniffing, no framing by other sites, no referrer.
+async fn security_headers(mut response: axum::response::Response) -> axum::response::Response {
+    use axum::http::{HeaderValue, header};
+    let headers = response.headers_mut();
+    headers.insert(header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
+    headers.insert(header::X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
+    headers.insert(header::REFERRER_POLICY, HeaderValue::from_static("no-referrer"));
+    headers
+        .entry(header::CONTENT_SECURITY_POLICY)
+        .or_insert(HeaderValue::from_static("frame-ancestors 'none'"));
+    response
 }
 
 pub fn http(state: AppState) -> ApplicationResult<NativeApplication> {

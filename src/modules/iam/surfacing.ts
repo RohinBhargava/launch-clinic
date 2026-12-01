@@ -4,6 +4,10 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 import { outboundRequestHeaders } from '@launch-clinic/monitoring';
+import { withDeadline } from '@launch-clinic/core';
+
+/** How long a request waits for IAM to answer who the caller is. */
+const IAM_LOOKUP_DEADLINE_MS = 5_000;
 
 import type { AuthCacheService } from '@launch-clinic/core';
 import { generateHmacAuthHeaders } from '@forklaunch/core/http';
@@ -48,7 +52,7 @@ export async function createSurfaceRoles(params: RemoteParameters) {
     const scope = getAuthorizationScope(payload);
     if (!scope) return new Set();
     try {
-      const response = await sdk.user.surfaceScopedRoles({
+      const response = await withDeadline(sdk.user.surfaceScopedRoles({
         params: {
           id: scope.userId,
           organizationId: scope.organizationId,
@@ -62,7 +66,7 @@ export async function createSurfaceRoles(params: RemoteParameters) {
             path: authorizationScopePath(scope, 'roles')
           })
         }
-      });
+      }), IAM_LOOKUP_DEADLINE_MS, 'IAM roles lookup');
       return response.code === 200 && response.response
         ? new Set(response.response.map((role: { name: string }) => role.name))
         : new Set();
@@ -82,7 +86,7 @@ export async function createSurfacePermissions(params: RemoteParameters) {
     const scope = getAuthorizationScope(payload);
     if (!scope) return new Set();
     try {
-      const response = await sdk.user.surfaceScopedPermissions({
+      const response = await withDeadline(sdk.user.surfaceScopedPermissions({
         params: {
           id: scope.userId,
           organizationId: scope.organizationId,
@@ -96,7 +100,7 @@ export async function createSurfacePermissions(params: RemoteParameters) {
             path: authorizationScopePath(scope, 'permissions')
           })
         }
-      });
+      }), IAM_LOOKUP_DEADLINE_MS, 'IAM permissions lookup');
       return response.code === 200 && response.response
         ? new Set(
             response.response.map(
