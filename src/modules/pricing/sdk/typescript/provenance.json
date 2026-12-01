@@ -194,8 +194,8 @@
         "sha256": "489d742b4481a843bde17e378025d9d8fd69ab9fb6a621fcffb7f909da9bd43c"
       },
       "src/modules/pricing/bootstrapper.rs": {
-        "bytes": 1898,
-        "sha256": "886c599c5574be950a0239a1eea65b5d7c3ac81f0aa1b82e2de43b80490ac386"
+        "bytes": 2105,
+        "sha256": "bd43e26f110a12c0bf80dae65ddd255e8fff1e07a2cafaf084ca67d6cb77846b"
       },
       "src/modules/pricing/build.rs": {
         "bytes": 1735,

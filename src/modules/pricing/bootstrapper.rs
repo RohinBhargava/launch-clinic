@@ -44,7 +44,11 @@ async fn start() -> ApplicationResult {
     let repository = state.repository.clone();
     forklaunch_axum::native::with_cleanup(
         server::serve(state, listener, stopping.signal()),
-        repository.close(),
+        async move {
+            tracing::info!(service = "pricing", "stopped serving; closing the database pool");
+            repository.close().await;
+            tracing::info!(service = "pricing", "shutdown complete");
+        },
     )
     .await
 }
