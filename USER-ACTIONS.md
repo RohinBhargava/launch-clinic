@@ -88,3 +88,11 @@ item says what to do and what it unlocks.
 - Two-factor secrets (`TwoFactor`) declare no retention: the framework's
   retention runs on row age, and deleting an active enrollment would lock its
   user out. They are removed with the user (erasure) instead.
+- The ecommerce blueprint's base types (`@forklaunch/implementation-ecommerce-base`)
+  fix `Cart.customerId` and `Order.customerId` to plain strings, so they cannot
+  be classified `pii` (encrypted, blind-indexed) without the framework's types
+  allowing compliant fields there.
+- The CLI's contract exporter (`forklaunch sdk build --service iam`) accepts
+  only raw `app.internal` routes inside a delegated auth surface, while the
+  report card asks for framework handlers there; the iam SDK cannot be
+  regenerated until the exporter accepts framework routers in that spot.
