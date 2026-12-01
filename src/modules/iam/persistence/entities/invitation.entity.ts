@@ -4,7 +4,11 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { defineComplianceEntity, fp } from '@forklaunch/core/persistence';
+import {
+  defineComplianceEntity,
+  fp,
+  RetentionDuration
+} from '@forklaunch/core/persistence';
 import type { InferEntity } from '@mikro-orm/core';
 import { sqlBaseProperties } from '@launch-clinic/core';
 
@@ -21,6 +25,12 @@ export const Invitation = defineComplianceEntity({
     inviterId: fp.string().compliance('none'),
     teamId: fp.string().nullable().compliance('none'),
     expiresAt: fp.datetime().compliance('none')
+  },
+  // Invitations expire after 48 hours; the record of who was invited is
+  // kept 90 days, then deleted.
+  retention: {
+    duration: RetentionDuration.days(90),
+    action: 'delete'
   }
 });
 

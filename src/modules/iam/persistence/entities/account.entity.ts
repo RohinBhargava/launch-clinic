@@ -37,7 +37,9 @@ export const Account = defineComplianceEntity({
     issuer: fp.string().nullable().compliance('none'),
     idToken: fp.string().nullable().compliance('pci'),
     password: fp.string().nullable().compliance('pci')
-  }
+  },
+  // One account per provider identity.
+  uniques: [{ properties: ['providerId', 'accountId'] }]
 });
 
 export type Account = InferEntity<typeof Account>;

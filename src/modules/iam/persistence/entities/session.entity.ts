@@ -4,7 +4,11 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { defineComplianceEntity, fp } from '@forklaunch/core/persistence';
+import {
+  defineComplianceEntity,
+  fp,
+  RetentionDuration
+} from '@forklaunch/core/persistence';
 import type { InferEntity } from '@mikro-orm/core';
 import { sqlBaseProperties } from '@launch-clinic/core';
 import { User } from './user.entity';
@@ -20,6 +24,12 @@ export const Session = defineComplianceEntity({
     userAgent: fp.string().nullable().compliance('pii'),
     activeOrganizationId: fp.string().nullable().compliance('none'),
     activeTeamId: fp.string().nullable().compliance('none')
+  },
+  // A session lives at most 30 days from sign-in: then it is deleted, with
+  // the IP address and browser it recorded, and the user signs in again.
+  retention: {
+    duration: RetentionDuration.days(30),
+    action: 'delete'
   }
 });
 

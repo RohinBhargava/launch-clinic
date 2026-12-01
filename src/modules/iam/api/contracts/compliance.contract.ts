@@ -34,11 +34,8 @@ export const complianceContract = {
         // some entities could not be read: the request is incomplete
         500: {
           message: string,
-          failures: schemaValidator.array({
-            entityName: string,
-            tenantId: schemaValidator.optional(string),
-            reason: string
-          })
+          reference: string,
+          incompleteEntities: schemaValidator.array(string)
         }
       }
     }
@@ -68,11 +65,8 @@ export const complianceContract = {
         // some entities could not be read: the request is incomplete
         500: {
           message: string,
-          failures: schemaValidator.array({
-            entityName: string,
-            tenantId: schemaValidator.optional(string),
-            reason: string
-          })
+          reference: string,
+          incompleteEntities: schemaValidator.array(string)
         }
       }
     }

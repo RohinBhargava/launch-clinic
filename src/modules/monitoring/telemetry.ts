@@ -241,3 +241,17 @@ export function safeErrorFields(error: unknown): Record<string, string | number 
       typeof status === 'number' ? status : typeof statusCode === 'number' ? statusCode : undefined
   };
 }
+
+/**
+ * The log level a service runs at: OTEL_LEVEL, but never debug or trace in
+ * production, where those levels would write request data to the logs.
+ */
+export function effectiveLogLevel(
+  level: string | undefined,
+  nodeEnv: string | undefined = process.env.NODE_ENV
+): string {
+  const requested = (level || 'info').toLowerCase();
+  return nodeEnv === 'production' && (requested === 'debug' || requested === 'trace')
+    ? 'info'
+    : requested;
+}

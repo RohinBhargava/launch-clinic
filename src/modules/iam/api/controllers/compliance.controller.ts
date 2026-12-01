@@ -3,6 +3,7 @@
  * File: compliance.controller.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
+import { randomUUID } from 'node:crypto';
 
 import { bindRuntimeAuth } from '@launch-clinic/core';
 import { complianceContract } from '../contracts/compliance.contract';
@@ -30,6 +31,7 @@ function revealForExport(value: unknown): unknown {
 
 // Every encrypted IAM column is written under the identity-service context
 // (Better Auth's adapter runs in it), so erase and export read under it too.
+const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
 const IDENTITY_SCOPE = { tenantIds: [AUTH_ENCRYPTION_CONTEXT] };
 
 const complianceDataService = ci.resolve(tokens.ComplianceDataService);
@@ -50,9 +52,18 @@ export const eraseUserData = handlers.delete(
     const result = await complianceDataService.erase(userId, IDENTITY_SCOPE);
 
     if (result.failures.length > 0) {
+      const reference = randomUUID();
+      openTelemetryCollector.error('Erasure incomplete', {
+        reference,
+        userId,
+        failures: result.failures
+      });
       res.status(500).json({
         message: 'Erasure incomplete: some records could not be read',
-        failures: result.failures
+        reference,
+        incompleteEntities: [
+          ...new Set(result.failures.map((failure) => failure.entityName))
+        ]
       });
       return;
     }
@@ -83,9 +94,18 @@ export const exportUserData = handlers.get(
     const result = await complianceDataService.export(userId, IDENTITY_SCOPE);
 
     if (result.failures.length > 0) {
+      const reference = randomUUID();
+      openTelemetryCollector.error('Export incomplete', {
+        reference,
+        userId,
+        failures: result.failures
+      });
       res.status(500).json({
         message: 'Export incomplete: some records could not be read',
-        failures: result.failures
+        reference,
+        incompleteEntities: [
+          ...new Set(result.failures.map((failure) => failure.entityName))
+        ]
       });
       return;
     }

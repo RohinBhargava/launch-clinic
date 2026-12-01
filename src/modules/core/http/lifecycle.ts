@@ -108,7 +108,9 @@ export function installGracefulShutdown(options: {
     } catch (error) {
       options.logger.error('Shutdown failed', {
         service: options.service,
-        error: error instanceof Error ? error.message : String(error)
+        'error.type': error instanceof Error ? error.name : typeof error,
+        'error.message': error instanceof Error ? error.message : String(error),
+        'error.stack': error instanceof Error ? error.stack : undefined
       });
       process.exit(1);
     }

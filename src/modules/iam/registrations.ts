@@ -19,7 +19,7 @@ import {
   string,
   type
 } from '@launch-clinic/core';
-import { Metrics, metrics } from '@launch-clinic/monitoring';
+import { effectiveLogLevel, Metrics, metrics } from '@launch-clinic/monitoring';
 import { OpenTelemetryCollector, SessionObject } from '@forklaunch/core/http';
 import {
   ComplianceDataService,
@@ -125,7 +125,7 @@ const runtimeDependencies = environmentConfig.chain({
     factory: ({ OTEL_SERVICE_NAME, OTEL_LEVEL }) =>
       new OpenTelemetryCollector(
         OTEL_SERVICE_NAME,
-        OTEL_LEVEL || 'info',
+        effectiveLogLevel(OTEL_LEVEL),
         metrics
       )
   },
