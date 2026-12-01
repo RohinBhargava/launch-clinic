@@ -11,12 +11,17 @@ import {
   handlers,
   IdSchema,
   IdsSchema,
+  optional,
   schemaValidator,
   string
 } from '../../schema';
 import { OrderStatus } from '@forklaunch/interfaces-ecommerce/types';
 import { IllegalOrderTransitionError } from '@forklaunch/implementation-ecommerce-base/services';
+import { UniqueConstraintViolationException } from '@mikro-orm/core';
 import { ci, tokens } from '../../bootstrapper';
+import { captureJobTraceContext } from '@launch-clinic/monitoring';
+import { Order } from '../../persistence/entities/order.entity';
+import { errorFields } from '../../domain/utils/errorFields.util';
 import {
   CreateOrderMapper,
   OrderMapper
@@ -25,6 +30,10 @@ import {
 const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
 const serviceFactory = ci.scopedResolver(tokens.OrderService);
 const orderEventProducerFactory = ci.scopedResolver(tokens.OrderEventProducer);
+const entityManagerFactory = ci.scopedResolver(tokens.EntityManager);
+const orderCartLookupServiceFactory = ci.scopedResolver(
+  tokens.OrderCartLookupService
+);
 const HMAC_SECRET_KEY = ci.resolve(tokens.HMAC_SECRET_KEY);
 
 export const createOrder = handlers.post(
@@ -36,10 +45,48 @@ export const createOrder = handlers.post(
     summary: 'Create an order',
     auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
     body: CreateOrderMapper.schema,
-    responses: { 200: OrderMapper.schema }
+    requestHeaders: { 'idempotency-key': optional(string) },
+    responses: { 200: OrderMapper.schema, 400: string }
   },
   async (req, res) => {
-    res.status(200).json(await serviceFactory().createOrder(req.body));
+    const key = req.headers['idempotency-key'];
+    if (!key) {
+      res.status(200).json(await serviceFactory().createOrder(req.body));
+      return;
+    }
+    if (key.length > 255) {
+      res.status(400).send('Idempotency-Key must be at most 255 characters');
+      return;
+    }
+    const existingId =
+      await orderCartLookupServiceFactory().findOrderIdByIdempotencyKey(key);
+    if (existingId) {
+      res.status(200).json(await serviceFactory().getOrder({ id: existingId }));
+      return;
+    }
+    // The order and its key are written in one transaction: a concurrent
+    // request with the same key fails on the key's unique constraint and
+    // rolls its order back, then returns the order that won.
+    try {
+      const created = await entityManagerFactory().transactional(
+        async (em) => {
+          const order = await serviceFactory().createOrder(req.body, em);
+          await em.nativeUpdate(
+            Order,
+            { id: order.id },
+            { idempotencyKey: key }
+          );
+          return order;
+        }
+      );
+      res.status(200).json(created);
+    } catch (error) {
+      if (!(error instanceof UniqueConstraintViolationException)) throw error;
+      const winnerId =
+        await orderCartLookupServiceFactory().findOrderIdByIdempotencyKey(key);
+      if (!winnerId) throw error;
+      res.status(200).json(await serviceFactory().getOrder({ id: winnerId }));
+    }
   }
 );
 
@@ -114,7 +161,11 @@ export const transitionOrder = handlers.put(
       // error handler and surface as a 5xx; reporting it as 400 hides a
       // service fault from every dashboard that watches for them.
       if (error instanceof IllegalOrderTransitionError) {
-        openTelemetryCollector.warn('Illegal order transition', error);
+        openTelemetryCollector.warn('Illegal order transition', {
+          orderId: req.params.id,
+          to: req.body.to,
+          ...errorFields(error)
+        });
         return res.status(400).send(error.message);
       }
       throw error;
@@ -131,7 +182,8 @@ export const transitionOrder = handlers.put(
       retryCount: 0,
       retentionAnonymizedAt: null,
       createdAt: now,
-      updatedAt: now
+      updatedAt: now,
+      traceContext: captureJobTraceContext()
     });
 
     res.status(200).json(updated);

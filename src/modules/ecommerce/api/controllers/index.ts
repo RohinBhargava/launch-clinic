@@ -15,3 +15,4 @@ export * from './variant.controller';
 export * from './webhook.controller';
 export * from './shop.controller';
 export * from './demo.controller';
+export * from './compliance.controller';

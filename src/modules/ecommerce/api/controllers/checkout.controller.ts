@@ -17,6 +17,12 @@ import {
 } from '../../domain/schemas/checkout.schema';
 import { PaymentProvider } from '../../domain/enum/paymentProvider.enum';
 import { ci, tokens } from '../../bootstrapper';
+import { recordBusinessEvent } from '@launch-clinic/monitoring';
+import {
+  paymentIdempotencyKey,
+  withIdempotencyKey
+} from '../../domain/utils/idempotencyKey.util';
+import { errorFields } from '../../domain/utils/errorFields.util';
 import { resolveCheckoutOrder } from './checkoutOrder';
 import { UniqueConstraintViolationException } from '@mikro-orm/core';
 
@@ -73,7 +79,7 @@ export const checkout = handlers.post(
       'Convert a cart into an order, validating stock first, and initiate payment for its total. provider defaults to stripe.',
     auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
     body: {
-      cartId: string,
+      cartId: string.max(64),
       shippingAddress: ShippingAddressSchema,
       provider: optional(enum_(PaymentProvider))
     },
@@ -155,11 +161,19 @@ export const checkout = handlers.post(
         );
       } else {
         try {
-          payment = await paymentServiceFactory().createPayment({
+          const paymentDto = {
             orderId: order.id,
             amountCents: order.totalCents,
             currency: CHECKOUT_CURRENCY
-          });
+          };
+          const attempt =
+            await paymentOrderLookupServiceFactory().countPaymentsForOrder(
+              order.id
+            );
+          payment = await withIdempotencyKey(
+            paymentIdempotencyKey({ ...paymentDto, attempt }),
+            () => paymentServiceFactory().createPayment(paymentDto)
+          );
         } catch (error) {
           if (!(error instanceof UniqueConstraintViolationException)) {
             throw error;
@@ -199,7 +213,7 @@ export const checkout = handlers.post(
       // manual re-add of everything.
       openTelemetryCollector.error(
         'Payment could not be initiated for order — order left pending, cart left intact',
-        { orderId: order.id, cartId: cart.id, error }
+        { orderId: order.id, cartId: cart.id, ...errorFields(error) }
       );
       res
         .status(502)
@@ -228,6 +242,9 @@ export const checkout = handlers.post(
     // way the reuse lookup dedupes Order. A stale, uncleared cart is a
     // minor, recoverable inconvenience; a duplicate charge is not.
 
+    recordBusinessEvent(openTelemetryCollector, 'checkout_started', {
+      channel: 'service'
+    });
     openTelemetryCollector.info('Checkout completed', {
       cartId: cart.id,
       orderId: order.id,

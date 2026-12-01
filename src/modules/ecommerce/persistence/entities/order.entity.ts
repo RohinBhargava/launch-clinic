@@ -11,11 +11,21 @@ import {
   ShippingAddressDto,
   TaxLineDto
 } from '@forklaunch/interfaces-ecommerce/types';
-import { defineComplianceEntity, fp } from '@forklaunch/core/persistence';
+import {
+  defineComplianceEntity,
+  fp,
+  RetentionDuration
+} from '@forklaunch/core/persistence';
 import { raw } from '@mikro-orm/core';
 
 export const Order = defineComplianceEntity({
   name: 'Order',
+  // Orders are financial records: kept seven years for tax and accounting,
+  // then deleted with their shipping address.
+  retention: {
+    duration: RetentionDuration.years(7),
+    action: 'delete'
+  },
   properties: {
     ...sqlBaseProperties,
     customerId: fp.string().nullable().compliance('none'),
@@ -34,6 +44,9 @@ export const Order = defineComplianceEntity({
     // order/payment. See checkout.controller.ts's handling of the
     // resulting UniqueConstraintViolationException.
     cartId: fp.string().nullable().index().compliance('none'),
+    // The Idempotency-Key a caller of POST /order sent. Unique, so a retried
+    // create returns the order the first attempt made instead of a second one.
+    idempotencyKey: fp.string().nullable().unique().compliance('none'),
     status: fp.enum(() => OrderStatus).compliance('none'),
     items: fp.json<OrderItemDto[]>().compliance('none'),
     // A name + street address is real PII — tagged 'pii' (not 'none') so

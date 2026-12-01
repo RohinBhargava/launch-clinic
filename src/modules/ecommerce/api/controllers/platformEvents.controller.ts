@@ -4,6 +4,7 @@ import {
   verifyPlatformEvent
 } from '@forklaunch/core/http';
 import { platformEventHandlers } from '../platformEvents';
+import { PlatformEventInProgressError } from '../platformEvents/payments';
 
 /**
  * Receives an event the ForkLaunch platform delivered, verifies it was signed
@@ -20,7 +21,7 @@ export const receivePlatformEvent = handlers.post(
     summary: 'Receives a signed event from the ForkLaunch platform',
     params: { feature: string },
     body: schemaValidator.unknown,
-    responses: { 200: string, 401: string, 404: string }
+    responses: { 200: string, 401: string, 404: string, 409: string }
   },
   async (req, res) => {
     const handler = platformEventHandlers[req.params.feature];
@@ -43,7 +44,15 @@ export const receivePlatformEvent = handlers.post(
       }
       throw error;
     }
-    await handler(event);
+    try {
+      await handler(event);
+    } catch (error) {
+      if (error instanceof PlatformEventInProgressError) {
+        res.status(409).send(error.message);
+        return;
+      }
+      throw error;
+    }
     res.status(200).send('ok');
   }
 );

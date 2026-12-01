@@ -10,7 +10,6 @@ import { OrderStatus } from '@forklaunch/interfaces-ecommerce/types';
 import { EntityManager } from '@mikro-orm/core';
 import { Order } from '../../persistence/entities/order.entity';
 import { OrderSchemas } from '../schemas';
-import { deanon } from '@forklaunch/core/persistence';
 
 export const CreateOrderMapper = requestMapper({
   schemaValidator,
@@ -74,8 +73,20 @@ export const OrderMapper = responseMapper({
   entity: Order,
   mapperDefinition: {
     toDto: async (entity) => ({
-      ...deanon(entity),
-      customerId: entity.customerId ?? undefined
+      id: entity.id,
+      customerId: entity.customerId ?? undefined,
+      status: entity.status,
+      items: entity.items,
+      shippingAddress: entity.shippingAddress.deanon,
+      subtotalCents: entity.subtotalCents,
+      discountCents: entity.discountCents,
+      taxCents: entity.taxCents,
+      taxBreakdown: entity.taxBreakdown,
+      shippingCents: entity.shippingCents,
+      giftCardCents: entity.giftCardCents,
+      totalCents: entity.totalCents,
+      createdAt: entity.createdAt,
+      updatedAt: entity.updatedAt
     })
   }
 });

@@ -25,6 +25,53 @@ import { Product } from '../../persistence/entities/product.entity';
  * would couple this to a publish. Querying the concrete entities here keeps
  * it local.
  */
+/** Where a keyset page starts: the last row of the previous page. */
+export type CatalogCursor = { createdAt: Date; id: string };
+
+export function encodeCatalogCursor(cursor: CatalogCursor): string {
+  return Buffer.from(
+    JSON.stringify([cursor.createdAt.toISOString(), cursor.id])
+  ).toString('base64url');
+}
+
+export function decodeCatalogCursor(value: string): CatalogCursor | undefined {
+  try {
+    const parsed: unknown = JSON.parse(
+      Buffer.from(value, 'base64url').toString('utf8')
+    );
+    if (
+      Array.isArray(parsed) &&
+      parsed.length === 2 &&
+      typeof parsed[0] === 'string' &&
+      typeof parsed[1] === 'string'
+    ) {
+      const createdAt = new Date(parsed[0]);
+      if (!Number.isNaN(createdAt.getTime())) {
+        return { createdAt, id: parsed[1] };
+      }
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
+function pageResult(
+  products: { id: string; createdAt: Date }[],
+  total: number,
+  limit: number
+) {
+  const last = products.at(-1);
+  return {
+    ids: products.map((product) => product.id),
+    total,
+    nextCursor:
+      last && products.length === limit
+        ? encodeCatalogCursor({ createdAt: last.createdAt, id: last.id })
+        : undefined
+  };
+}
+
 export class CatalogLookupService {
   constructor(private readonly em: EntityManager) {}
 
@@ -52,6 +99,7 @@ export class CatalogLookupService {
     title?: string;
     limit: number;
     offset: number;
+    after?: CatalogCursor;
   }) {
     const where: FilterQuery<InferEntity<typeof Product>> = {};
     if (options.ids?.length) {
@@ -62,18 +110,42 @@ export class CatalogLookupService {
       // memory today so the two behave the same.
       where.title = { $ilike: `%${options.title}%` };
     }
+    const orderBy = { createdAt: 'asc', id: 'asc' } as const;
+    // Ids only: ProductService owns the entity-to-DTO mapping every other
+    // product endpoint goes through.
+    const fields = ['id', 'createdAt'] as const;
+    if (options.after) {
+      // Keyset page: rows strictly after the last one the caller saw, on the
+      // (createdAt, id) order the index serves. The cost of a page does not
+      // grow with how deep into the catalog it is, unlike OFFSET.
+      const { createdAt, id } = options.after;
+      const [products, total] = await Promise.all([
+        this.em.find(
+          Product,
+          {
+            $and: [
+              where,
+              {
+                $or: [
+                  { createdAt: { $gt: createdAt } },
+                  { createdAt, id: { $gt: id } }
+                ]
+              }
+            ]
+          },
+          { limit: options.limit, orderBy, fields: [...fields] }
+        ),
+        this.em.count(Product, where)
+      ]);
+      return pageResult(products, total, options.limit);
+    }
     const [products, total] = await this.em.findAndCount(Product, where, {
       limit: options.limit,
       offset: options.offset,
-      orderBy: { createdAt: 'asc', id: 'asc' },
-      // Ids only, for the same reason findVariantIdsByProductIds returns ids:
-      // ProductService owns the entity-to-DTO mapping every other product
-      // endpoint goes through, and the persisted row has nullable columns
-      // where the DTO has optional fields. Two shapes of a product in one API
-      // is worse than one more query.
-      fields: ['id']
+      orderBy,
+      fields: [...fields]
     });
-    return { ids: products.map((product) => product.id), total };
+    return pageResult(products, total, options.limit);
   }
 
   /**

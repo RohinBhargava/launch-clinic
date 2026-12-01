@@ -1,4 +1,7 @@
-import { EntityManager } from '@mikro-orm/core';
+import { EntityManager, LockMode } from '@mikro-orm/core';
+
+/** Rows read per query when walking every cart. */
+const CART_BATCH_SIZE = 500;
 import { Cart } from '../../persistence/entities/cart.entity';
 import { Inventory } from '../../persistence/entities/inventory.entity';
 import { Order } from '../../persistence/entities/order.entity';
@@ -41,10 +44,30 @@ export class ShopCartService {
     return cart.id;
   }
 
-  /** Every cart that has something in it. For the demo reset, which empties them all. */
+  /**
+   * Every cart that has something in it, for the demo reset, which empties
+   * them all. Carts are read in batches of CART_BATCH_SIZE on the id order,
+   * so memory per query stays bounded however many carts exist.
+   */
   async filledCartIds(): Promise<string[]> {
-    const carts = await this.em.find(Cart, {}, { fields: ['id', 'items'] });
-    return carts.filter((cart) => cart.items.length > 0).map((cart) => cart.id);
+    const filled: string[] = [];
+    let after: string | undefined;
+    for (;;) {
+      const carts = await this.em.find(
+        Cart,
+        after ? { id: { $gt: after } } : {},
+        {
+          fields: ['id', 'items'],
+          orderBy: { id: 'asc' },
+          limit: CART_BATCH_SIZE
+        }
+      );
+      for (const cart of carts) {
+        if (cart.items.length > 0) filled.push(cart.id);
+      }
+      if (carts.length < CART_BATCH_SIZE) return filled;
+      after = carts[carts.length - 1].id;
+    }
   }
 
   /**
@@ -71,22 +94,38 @@ export class ShopCartService {
   async restoreDemoShop(
     stockByVariantExternalId: Map<string, number>
   ): Promise<{ ordersRemoved: number }> {
-    await this.em.nativeDelete(Payment, {});
-    const ordersRemoved = await this.em.nativeDelete(Order, {});
-    const variants = await this.em.find(
-      Variant,
-      { externalId: { $in: [...stockByVariantExternalId.keys()] } },
-      { fields: ['id', 'externalId'] }
-    );
-    for (const variant of variants) {
-      const stock = stockByVariantExternalId.get(variant.externalId);
-      if (stock === undefined) continue;
-      await this.em.nativeUpdate(
-        Inventory,
-        { variantId: variant.id },
-        { stock }
+    // One transaction that locks the inventory rows before resetting them:
+    // a stock adjustment the worker is applying at the same moment either
+    // commits first (and is then reset) or waits for the reset and applies
+    // on top of it. Neither write is lost half-way, and the orders and
+    // payments go in the same commit as the stock they accounted for.
+    return this.em.transactional(async (em) => {
+      await em.nativeDelete(Payment, {});
+      const ordersRemoved = await em.nativeDelete(Order, {});
+      const variants = await em.find(
+        Variant,
+        { externalId: { $in: [...stockByVariantExternalId.keys()] } },
+        { fields: ['id', 'externalId'] }
       );
-    }
-    return { ordersRemoved };
+      const inventory = await em.find(
+        Inventory,
+        { variantId: { $in: variants.map((variant) => variant.id) } },
+        { lockMode: LockMode.PESSIMISTIC_WRITE }
+      );
+      const externalIdByVariantId = new Map(
+        variants.map((variant) => [variant.id, variant.externalId])
+      );
+      for (const row of inventory) {
+        const externalId = externalIdByVariantId.get(row.variantId);
+        const stock =
+          externalId === undefined
+            ? undefined
+            : stockByVariantExternalId.get(externalId);
+        if (stock === undefined) continue;
+        em.assign(row, { stock });
+      }
+      await em.flush();
+      return { ordersRemoved };
+    });
   }
 }

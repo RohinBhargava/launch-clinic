@@ -24,6 +24,7 @@ import { shopRouter } from './api/routes/shop.routes';
 import { demoRouter } from './api/routes/demo.routes';
 import { ci, tokens } from './bootstrapper';
 import { platformEventsRouter } from './api/routes/platformEvents.routes';
+import { complianceRouter } from './api/routes/compliance.routes';
 
 //! resolves the openTelemetryCollector from the configuration
 const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
@@ -66,6 +67,7 @@ app.use(paymentRouter);
 app.use(webhookRouter);
 app.use(shopRouter);
 app.use(demoRouter);
+app.use(complianceRouter);
 
 //! starts the server
 // hyper-express returns a Promise from listen; nothing awaits startup here.

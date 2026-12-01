@@ -12,7 +12,18 @@ import {
   string
 } from './schema';
 import { Metrics, metrics } from '@launch-clinic/monitoring';
-import { OpenTelemetryCollector, createStripeClient } from '@forklaunch/core/http';
+import {
+  OpenTelemetryCollector,
+  createPaymentsClient,
+  createStripeClient,
+  type PaymentsClient
+} from '@forklaunch/core/http';
+import { approvedRecipient, type } from '@launch-clinic/core';
+import { measureDependencyCall } from '@launch-clinic/monitoring';
+import {
+  IdempotentPaypalClient,
+  withStripeIdempotency
+} from './domain/utils/idempotencyKey.util';
 import {
   FieldEncryptor,
   wrapEmWithTenantContext
@@ -20,6 +31,7 @@ import {
 import { RedisTtlCache } from '@forklaunch/infrastructure-redis';
 import { STORE_ENCRYPTION_TENANT } from './domain/utils/storeEncryptionTenant.util';
 import {
+  ComplianceDataService,
   createConfigInjector,
   getEnvVar,
   Lifetime,
@@ -53,6 +65,7 @@ import { OrderCartLookupService } from './domain/services/orderCartLookup.servic
 import { PaymentOrderLookupService } from './domain/services/paymentOrderLookup.service';
 import { CatalogLookupService } from './domain/services/catalogLookup.service';
 import { ShopCartService } from './domain/services/shopCart.service';
+import { ProductRemovalService } from './domain/services/productRemoval.service';
 import { ForkOptions } from '@mikro-orm/core';
 import { EntityManager, MikroORM } from '@mikro-orm/postgresql';
 import Stripe from 'stripe';
@@ -287,24 +300,63 @@ const runtimeDependencies = environmentConfig.chain({
       STRIPE_API_KEY,
       PLATFORM_GATEWAY_URL,
       INSTANCE_ID,
-      INSTANCE_HMAC_KEY
+      INSTANCE_HMAC_KEY,
+      OtelCollector
     }) =>
       STRIPE_API_KEY ||
       (PLATFORM_GATEWAY_URL && INSTANCE_ID && INSTANCE_HMAC_KEY)
-        ? createStripeClient({ Stripe, apiKey: STRIPE_API_KEY })
+        ? approvedRecipient('stripe', 'pci', () =>
+            withStripeIdempotency(
+              createStripeClient({ Stripe, apiKey: STRIPE_API_KEY }),
+              (operation, call) =>
+                measureDependencyCall(OtelCollector, 'stripe', operation, call)
+            )
+          )
         : paymentsNotConfigured()
+  },
+  /**
+   * The managed payments gateway (onboarding, status, payouts), created once.
+   * Null when this deploy has no gateway settings; the shop routes answer
+   * that payments are not switched on.
+   */
+  PaymentsClient: {
+    lifetime: Lifetime.Singleton,
+    type: type<PaymentsClient | null>(),
+    factory: () => {
+      try {
+        return approvedRecipient('forklaunch-payments-gateway', 'pii', () =>
+          createPaymentsClient()
+        );
+      } catch {
+        return null;
+      }
+    }
   },
   PaypalClient: {
     lifetime: Lifetime.Singleton,
     type: PaypalClient,
-    factory: ({ PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET, PAYPAL_BASE_URL }) =>
+    factory: ({
+      PAYPAL_CLIENT_ID,
+      PAYPAL_CLIENT_SECRET,
+      PAYPAL_BASE_URL,
+      OtelCollector
+    }) =>
       // Optional, like Stripe: without them the service starts and only a
       // PayPal call fails.
-      new PaypalClient({
-        clientId: PAYPAL_CLIENT_ID ?? '',
-        clientSecret: PAYPAL_CLIENT_SECRET ?? '',
-        baseUrl: PAYPAL_BASE_URL ?? 'https://api-m.sandbox.paypal.com'
-      })
+      approvedRecipient(
+        'paypal',
+        'pci',
+        () =>
+          new IdempotentPaypalClient(
+            {
+              clientId: PAYPAL_CLIENT_ID ?? '',
+              clientSecret: PAYPAL_CLIENT_SECRET ?? '',
+              baseUrl: PAYPAL_BASE_URL ?? 'https://api-m.sandbox.paypal.com'
+            },
+            (operation, call) =>
+              measureDependencyCall(OtelCollector, 'paypal', operation, call)
+          )
+      )
   },
   TaxService: {
     lifetime: Lifetime.Singleton,
@@ -346,6 +398,15 @@ const runtimeDependencies = environmentConfig.chain({
     type: RetentionService,
     factory: ({ Orm, OtelCollector }) =>
       new RetentionService(Orm, OtelCollector)
+  },
+  ComplianceDataService: {
+    lifetime: Lifetime.Singleton,
+    type: ComplianceDataService,
+    factory: ({ Orm, OtelCollector }) =>
+      new ComplianceDataService(Orm, OtelCollector, {
+        Order: 'customerId',
+        Cart: 'customerId'
+      })
   },
   OtelCollector: {
     lifetime: Lifetime.Singleton,
@@ -585,6 +646,16 @@ const serviceDependencies = runtimeDependencies.chain({
    * shop routes — see ShopCartService's doc comment. Registered like the
    * lookups above.
    */
+  ProductRemovalService: {
+    lifetime: Lifetime.Scoped,
+    type: ProductRemovalService,
+    factory: ({ EntityManager }, context, resolve) =>
+      new ProductRemovalService(
+        context?.entityManagerOptions
+          ? resolve('EntityManager', context)
+          : EntityManager
+      )
+  },
   ShopCartService: {
     lifetime: Lifetime.Scoped,
     type: ShopCartService,

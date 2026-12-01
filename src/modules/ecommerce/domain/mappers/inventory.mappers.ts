@@ -43,6 +43,12 @@ export const InventoryMapper = responseMapper({
   schema: InventorySchemas.InventorySchema,
   entity: Inventory,
   mapperDefinition: {
-    toDto: async (entity) => ({ ...entity })
+    toDto: async (entity) => ({
+      id: entity.id,
+      variantId: entity.variantId,
+      stock: entity.stock,
+      createdAt: entity.createdAt,
+      updatedAt: entity.updatedAt
+    })
   }
 });

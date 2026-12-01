@@ -13,6 +13,7 @@ import {
 } from '../../schema';
 import { CartValidationError } from '@forklaunch/implementation-ecommerce-base/services';
 import { ci, tokens } from '../../bootstrapper';
+import { errorFields } from '../../domain/utils/errorFields.util';
 import {
   CartMapper,
   CreateCartMapper
@@ -71,7 +72,11 @@ export const addCartItem = handlers.post(
     access: 'internal',
     summary: 'Add an item to a cart',
     auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
-    body: { cartId: string, variantId: string, quantity: number },
+    body: {
+      cartId: string.max(64),
+      variantId: string.max(64),
+      quantity: number
+    },
     responses: { 200: CartMapper.schema, 400: string }
   },
   async (req, res) => {
@@ -79,7 +84,12 @@ export const addCartItem = handlers.post(
       res.status(200).json(await serviceFactory().addItem(req.body));
     } catch (error) {
       if (error instanceof CartValidationError) {
-        openTelemetryCollector.warn('Invalid cart item quantity', error);
+        openTelemetryCollector.warn('Invalid cart item quantity', {
+          cartId: req.body.cartId,
+          variantId: req.body.variantId,
+          quantity: req.body.quantity,
+          ...errorFields(error)
+        });
         res.status(400).send(error.message);
         return;
       }

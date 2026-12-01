@@ -103,7 +103,18 @@ const mikroOrmOptionsConfig = defineConfig({
     ssl:
       getEnvVar('DB_SSL') != null
         ? getEnvVar('DB_SSL') === 'true'
-        : validConfigInjector.resolve(tokens.NODE_ENV) !== 'development'
+        : validConfigInjector.resolve(tokens.NODE_ENV) !== 'development',
+    // A request waiting for a pooled connection gives up instead of hanging.
+    connectionTimeoutMillis: 5000,
+    // Postgres cancels a statement that runs longer than this.
+    statement_timeout: 30000,
+    idle_in_transaction_session_timeout: 60000
+  },
+  // Instances x max must stay under the database's connection limit.
+  pool: {
+    min: 0,
+    max: 10,
+    idleTimeoutMillis: 30000
   },
   // per-app schema on shared-infrastructure tiers (one database, many schemas)
   schema: getEnvVar('DB_SCHEMA') || 'public',

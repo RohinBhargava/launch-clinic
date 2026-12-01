@@ -13,7 +13,10 @@ import {
   schemaValidator,
   type SchemaValidator
 } from '../../schema';
-import { ImportProductSchema } from '../../domain/schemas/catalogImport.schema';
+import {
+  ImportProductSchema,
+  MAX_IMPORT_PRODUCTS
+} from '../../domain/schemas/catalogImport.schema';
 import { ci, tokens } from '../../bootstrapper';
 
 const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
@@ -129,7 +132,7 @@ export const importCatalog = handlers.post(
     access: 'internal',
     summary: 'Bulk import a normalized product catalog',
     auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
-    body: { products: array(ImportProductSchema) },
+    body: { products: array(ImportProductSchema).max(MAX_IMPORT_PRODUCTS) },
     responses: {
       200: { productsImported: number, variantsImported: number }
     }

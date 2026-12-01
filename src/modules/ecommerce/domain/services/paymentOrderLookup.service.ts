@@ -62,4 +62,9 @@ export class PaymentOrderLookupService {
     }
     return { id: payment.id, providerRef: payment.providerRef };
   }
+
+  /** How many payment records this order has, of any status. */
+  async countPaymentsForOrder(orderId: string): Promise<number> {
+    return this.em.count(Payment, { orderId });
+  }
 }

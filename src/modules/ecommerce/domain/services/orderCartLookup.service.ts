@@ -51,6 +51,16 @@ export class OrderCartLookupService {
     return order?.cartId ?? null;
   }
 
+  /** The order a POST /order with this Idempotency-Key already created. */
+  async findOrderIdByIdempotencyKey(key: string): Promise<string | null> {
+    const order = await this.em.findOne(
+      Order,
+      { idempotencyKey: key },
+      { fields: ['id'] }
+    );
+    return order?.id ?? null;
+  }
+
   async findPendingOrderIdByCartId(cartId: string): Promise<string | null> {
     const order = await this.em.findOne(Order, {
       cartId,

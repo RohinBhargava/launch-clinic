@@ -62,7 +62,7 @@ export const adjustStock = handlers.put(
     access: 'internal',
     summary: 'Adjust stock for a variant',
     auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
-    body: { variantId: string, delta: number },
+    body: { variantId: string.max(64), delta: number },
     responses: { 200: InventoryMapper.schema }
   },
   async (req, res) => {
@@ -79,7 +79,7 @@ export const checkStock = handlers.post(
     access: 'internal',
     summary: 'Check whether requested quantity is available',
     auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
-    body: { variantId: string, requested: number },
+    body: { variantId: string.max(64), requested: number },
     responses: {
       200: { variantId: string, available: boolean, stock: number }
     }

@@ -13,11 +13,11 @@ import { array, boolean, number, optional, string } from '../../schema';
  * HTTP concerns only, matching catalogImport.schema.ts and checkout.schema.ts.
  */
 export const ProductSearchQuerySchema = {
-  ids: optional(array(string)),
-  title: optional(string),
+  ids: optional(array(string.max(64)).max(200)),
+  title: optional(string.max(200)),
   minPriceCents: optional(number),
   maxPriceCents: optional(number),
   inStock: optional(boolean),
-  optionName: optional(string),
-  optionValue: optional(string)
+  optionName: optional(string.max(255)),
+  optionValue: optional(string.max(255))
 };

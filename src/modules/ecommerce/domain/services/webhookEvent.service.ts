@@ -19,7 +19,10 @@ export type WebhookEventOutcome =
   | 'already-processed'
   /** Seen before, but processing never completed last time (crash, thrown
    *  error, etc). Safe — and necessary — to process again. */
-  | 'retry';
+  | 'retry'
+  /** Seen recently and not finished: another instance is processing it
+   *  right now. Only returned when the caller passes `inProgressLeaseMs`. */
+  | 'in-progress';
 
 /**
  * The idempotency gate for provider webhooks — Stripe and PayPal
@@ -40,6 +43,7 @@ export class WebhookEventService {
     provider: string;
     providerEventId: string;
     eventType: string;
+    inProgressLeaseMs?: number;
   }): Promise<WebhookEventOutcome> {
     try {
       await this.em.transactional(async (innerEm) => {
@@ -78,9 +82,26 @@ export class WebhookEventService {
         );
         return 'already-processed';
       }
+      const { inProgressLeaseMs, ...event } = params;
+      if (
+        inProgressLeaseMs != null &&
+        Date.now() - existing.updatedAt.getTime() < inProgressLeaseMs
+      ) {
+        this.openTelemetryCollector.info(
+          'Webhook event is being processed by another delivery — skipping',
+          event
+        );
+        return 'in-progress';
+      }
+      // Take the lease for this attempt so a concurrent redelivery waits.
+      await this.em.nativeUpdate(
+        WebhookEvent,
+        { id: existing.id },
+        { updatedAt: new Date() }
+      );
       this.openTelemetryCollector.warn(
         'Webhook event was seen before but never finished processing — retrying',
-        params
+        event
       );
       return 'retry';
     }

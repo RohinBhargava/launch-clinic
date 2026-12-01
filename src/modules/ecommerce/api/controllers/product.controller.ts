@@ -15,6 +15,7 @@ import {
 } from '../../schema';
 import { ProductSearchQuerySchema } from '../../domain/schemas/productSearch.schema';
 import { CatalogPageSchema } from '../../domain/schemas/catalog.schema';
+import { decodeCatalogCursor } from '../../domain/services/catalogLookup.service';
 import { ci, tokens } from '../../bootstrapper';
 import {
   CreateProductMapper,
@@ -25,9 +26,11 @@ import {
 const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
 const serviceFactory = ci.scopedResolver(tokens.ProductService);
 const variantServiceFactory = ci.scopedResolver(tokens.VariantService);
-const inventoryServiceFactory = ci.scopedResolver(tokens.InventoryService);
 const catalogLookupServiceFactory = ci.scopedResolver(
   tokens.CatalogLookupService
+);
+const productRemovalServiceFactory = ci.scopedResolver(
+  tokens.ProductRemovalService
 );
 
 /**
@@ -52,7 +55,10 @@ export const createProduct = handlers.post(
     responses: { 200: ProductMapper.schema }
   },
   async (req, res) => {
-    openTelemetryCollector.debug('Creating product', req.body);
+    openTelemetryCollector.debug('Creating product', {
+      externalId: req.body.externalId,
+      handle: req.body.handle
+    });
     res.status(200).json(await serviceFactory().createProduct(req.body));
   }
 );
@@ -117,7 +123,13 @@ export const deleteProduct = handlers.delete(
     responses: { 200: string }
   },
   async (req, res) => {
-    await serviceFactory().deleteProduct(req.params);
+    const removed = await productRemovalServiceFactory().deleteProduct(
+      req.params.id
+    );
+    openTelemetryCollector.info('Deleted product', {
+      productId: req.params.id,
+      ...removed
+    });
     res.status(200).send('Deleted product');
   }
 );
@@ -132,6 +144,7 @@ export async function loadCatalogPage(query: {
   title?: string;
   limit?: number;
   offset?: number;
+  after?: string;
 }) {
   const { ids, title } = query;
   const limit = Math.min(
@@ -145,11 +158,20 @@ export async function loadCatalogPage(query: {
   // return a couple of dozen left the database doing work proportional to
   // the merchant's catalog rather than to the screen being rendered.
   const catalogLookup = catalogLookupServiceFactory();
-  const { ids: pageIds, total } = await catalogLookup.findProductPage({
+  const after = query.after ? decodeCatalogCursor(query.after) : undefined;
+  if (query.after && !after) {
+    throw new InvalidCatalogCursorError();
+  }
+  const {
+    ids: pageIds,
+    total,
+    nextCursor
+  } = await catalogLookup.findProductPage({
     ...(ids ? { ids } : {}),
     ...(title != null ? { title } : {}),
     limit,
-    offset
+    offset,
+    ...(after ? { after } : {})
   });
   // listProducts does not promise an order, so restore the one the page was
   // taken in — otherwise page 2 could repeat or skip what page 1 showed.
@@ -192,8 +214,16 @@ export async function loadCatalogPage(query: {
     })),
     total,
     limit,
-    offset
+    offset,
+    ...(nextCursor ? { nextCursor } : {})
   };
+}
+
+export class InvalidCatalogCursorError extends Error {
+  constructor() {
+    super('Invalid catalog cursor');
+    this.name = 'InvalidCatalogCursorError';
+  }
 }
 
 /**
@@ -236,12 +266,21 @@ export const listCatalog = handlers.get(
       ids: optional(array(string)),
       title: optional(string),
       limit: optional(number),
-      offset: optional(number)
+      offset: optional(number),
+      after: optional(string)
     },
-    responses: { 200: CatalogPageSchema }
+    responses: { 200: CatalogPageSchema, 400: string }
   },
   async (req, res) => {
-    res.status(200).json(await loadCatalogPage(req.query));
+    try {
+      res.status(200).json(await loadCatalogPage(req.query));
+    } catch (error) {
+      if (error instanceof InvalidCatalogCursorError) {
+        res.status(400).send(error.message);
+        return;
+      }
+      throw error;
+    }
   }
 );
 
@@ -299,21 +338,13 @@ export const listProducts = handlers.get(
       // entirely on `false`, so the endpoint returned variants regardless of
       // stock while implying it had filtered them.
       if (inStock != null) {
-        const stockChecks = await Promise.all(
-          candidateVariants.map(async (v) => {
-            try {
-              const inventory = await inventoryServiceFactory().getInventory({
-                variantId: v.id
-              });
-              return inventory.stock > 0;
-            } catch {
-              // No inventory record yet — treat as out of stock, not an error.
-              return false;
-            }
-          })
+        // One query for every candidate's stock. A variant with no inventory
+        // row counts as out of stock.
+        const stock = await catalogLookupServiceFactory().findStockByVariantIds(
+          candidateVariants.map((v) => v.id)
         );
         candidateVariants = candidateVariants.filter(
-          (_, i) => stockChecks[i] === inStock
+          (v) => ((stock[v.id] ?? 0) > 0) === inStock
         );
       }
 

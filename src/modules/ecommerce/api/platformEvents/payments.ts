@@ -2,6 +2,7 @@ import type { PlatformEvent } from '@forklaunch/core/http';
 import type Stripe from 'stripe';
 import { OrderStatus } from '@forklaunch/interfaces-ecommerce/types';
 import { ci, tokens } from '../../bootstrapper';
+import { errorFields } from '../../domain/utils/errorFields.util';
 import {
   handleStripePaymentFailed,
   handleStripePaymentSucceeded,
@@ -25,15 +26,28 @@ import {
  * uses (transitionOrderToPaid: mark paid, queue the stock decrement, clear
  * the cart).
  *
- * Deliveries can repeat. Every step below is safe to run twice (a payment
- * already SUCCEEDED and an order already past PENDING are left alone), and
- * the in-memory set only saves the work within one process.
+ * Deliveries can repeat, and can reach two instances at once. Each event id
+ * is recorded in the webhook_event table (unique per provider and event id)
+ * before it is handled, so every instance sees it: a finished event is
+ * skipped, one another instance is still handling is refused so the platform
+ * delivers it again later, and one whose handler crashed is handled again.
  */
-const processed = new Set<string>();
+const PLATFORM_EVENT_PROVIDER = 'stripe-platform';
+const IN_PROGRESS_LEASE_MS = 60_000;
+
+export class PlatformEventInProgressError extends Error {
+  constructor(eventId: string) {
+    super(`Platform event ${eventId} is being handled by another delivery`);
+    this.name = 'PlatformEventInProgressError';
+  }
+}
 
 const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
 const paymentServiceFactory = ci.scopedResolver(tokens.PaymentService);
 const orderServiceFactory = ci.scopedResolver(tokens.OrderService);
+const webhookEventServiceFactory = ci.scopedResolver(
+  tokens.WebhookEventService
+);
 const PLATFORM_GATEWAY_URL = ci.resolve(tokens.PLATFORM_GATEWAY_URL);
 
 async function checkoutSessionCompleted(
@@ -52,7 +66,7 @@ async function checkoutSessionCompleted(
     // Not a session this shop opened (a payment link, another feature).
     openTelemetryCollector.warn(
       'checkout.session.completed for a session with no payment record — ignored',
-      { sessionId: session.id, error }
+      { sessionId: session.id, ...errorFields(error) }
     );
     return;
   }
@@ -104,7 +118,24 @@ async function checkoutSessionExpired(
 }
 
 export async function handle(event: PlatformEvent): Promise<void> {
-  if (processed.has(event.id)) return;
+  const outcome = await webhookEventServiceFactory().beginProcessing({
+    provider: PLATFORM_EVENT_PROVIDER,
+    providerEventId: event.id,
+    eventType: event.type,
+    inProgressLeaseMs: IN_PROGRESS_LEASE_MS
+  });
+  if (outcome === 'already-processed') return;
+  if (outcome === 'in-progress') {
+    throw new PlatformEventInProgressError(event.id);
+  }
+  await dispatch(event);
+  await webhookEventServiceFactory().markProcessed({
+    provider: PLATFORM_EVENT_PROVIDER,
+    providerEventId: event.id
+  });
+}
+
+async function dispatch(event: PlatformEvent): Promise<void> {
   switch (event.type) {
     case 'checkout.session.completed':
     case 'checkout.session.async_payment_succeeded':
@@ -128,7 +159,7 @@ export async function handle(event: PlatformEvent): Promise<void> {
         // own id (the session id is the record): expected, not a failure.
         openTelemetryCollector.debug(
           'payment_intent.succeeded with no payment record — ignored',
-          { paymentIntentId: intent.id, error }
+          { paymentIntentId: intent.id, ...errorFields(error) }
         );
       }
       break;
@@ -145,5 +176,4 @@ export async function handle(event: PlatformEvent): Promise<void> {
     default:
       break;
   }
-  processed.add(event.id);
 }

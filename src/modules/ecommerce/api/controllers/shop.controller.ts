@@ -34,17 +34,22 @@ import {
   string
 } from '../../schema';
 import { UniqueConstraintViolationException } from '@mikro-orm/core';
-import {
-  createPaymentsClient,
-  InstanceGatewayRequestError
-} from '@forklaunch/core/http';
+import { InstanceGatewayRequestError } from '@forklaunch/core/http';
 import { OrderSchemas } from '../../domain/schemas';
 import { resolveCheckoutOrder } from './checkoutOrder';
 import { CartValidationError } from '@forklaunch/implementation-ecommerce-base/services';
 import { CatalogPageSchema } from '../../domain/schemas/catalog.schema';
 import { CartMapper } from '../../domain/mappers/cart.mappers';
 import { ci, tokens } from '../../bootstrapper';
-import { loadCatalogPage } from './product.controller';
+import { errorFields } from '../../domain/utils/errorFields.util';
+import {
+  InvalidCatalogCursorError,
+  loadCatalogPage
+} from './product.controller';
+import {
+  measureDependencyCall,
+  recordBusinessEvent
+} from '@launch-clinic/monitoring';
 
 const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
 const cartServiceFactory = ci.scopedResolver(tokens.CartService);
@@ -56,6 +61,7 @@ const paymentOrderLookupServiceFactory = ci.scopedResolver(
   tokens.PaymentOrderLookupService
 );
 const stripeClient = ci.resolve(tokens.StripeClient);
+const paymentsClient = ci.resolve(tokens.PaymentsClient);
 const JWKS_PUBLIC_KEY_URL = ci.resolve(tokens.JWKS_PUBLIC_KEY_URL);
 const CORS_ORIGINS = (process.env.CORS_ORIGINS ?? '')
   .split(',')
@@ -84,12 +90,21 @@ export const shopCatalog = handlers.get(
     query: {
       title: optional(string),
       limit: optional(number),
-      offset: optional(number)
+      offset: optional(number),
+      after: optional(string)
     },
-    responses: { 200: CatalogPageSchema, 401: string }
+    responses: { 200: CatalogPageSchema, 400: string, 401: string }
   },
   async (req, res) => {
-    res.status(200).json(await loadCatalogPage(req.query));
+    try {
+      res.status(200).json(await loadCatalogPage(req.query));
+    } catch (error) {
+      if (error instanceof InvalidCatalogCursorError) {
+        res.status(400).send(error.message);
+        return;
+      }
+      throw error;
+    }
   }
 );
 
@@ -122,7 +137,7 @@ export const shopAddCartItem = handlers.post(
     access: 'protected',
     summary: "Adds an item to the signed-in user's cart",
     auth,
-    body: { variantId: string, quantity: number },
+    body: { variantId: string.max(64), quantity: number },
     responses: { 200: CartMapper.schema, 400: string, 401: string }
   },
   async (req, res) => {
@@ -138,7 +153,11 @@ export const shopAddCartItem = handlers.post(
         .json(await cartServiceFactory().addItem({ cartId, ...req.body }));
     } catch (error) {
       if (error instanceof CartValidationError) {
-        openTelemetryCollector.warn('Invalid cart item quantity', error);
+        openTelemetryCollector.warn('Invalid cart item quantity', {
+          cartId,
+          variantId: req.body.variantId,
+          ...errorFields(error)
+        });
         res.status(400).send(error.message);
         return;
       }
@@ -260,17 +279,20 @@ async function paymentsStatus(): Promise<{
   reason?: string;
   requirementsDue?: string[];
 }> {
-  let payments;
-  try {
-    payments = createPaymentsClient();
-  } catch {
+  const payments = paymentsClient;
+  if (!payments) {
     // No gateway settings: a developer's own Stripe test key, or nothing.
     return ci.resolve(tokens.STRIPE_API_KEY)
       ? { ready: true }
       : { ready: false, reason: 'Payments are not switched on for this app.' };
   }
   try {
-    const status = await payments.status();
+    const status = await measureDependencyCall(
+      openTelemetryCollector,
+      'payments-gateway',
+      'status',
+      () => payments.status()
+    );
     if (status.chargesEnabled) return { ready: true };
     return {
       ready: false,
@@ -328,7 +350,7 @@ export const shopPaymentsOnboardingLink = handlers.post(
     summary:
       "A single-use link to Stripe's own sign-up form for this clinic's payments",
     auth,
-    body: { returnUrl: string },
+    body: { returnUrl: string.max(2048) },
     responses: { 200: { url: string }, 400: string, 401: string, 502: string }
   },
   async (req, res) => {
@@ -337,18 +359,22 @@ export const shopPaymentsOnboardingLink = handlers.post(
       res.status(400).send('returnUrl must be a page on this website.');
       return;
     }
-    let payments;
-    try {
-      payments = createPaymentsClient();
-    } catch {
+    const payments = paymentsClient;
+    if (!payments) {
       res.status(502).send('Payments are not switched on for this app.');
       return;
     }
     try {
-      const { url } = await payments.onboardingLink({
-        returnUrl: `${page}#/shop?payments=done`,
-        refreshUrl: `${page}#/shop?payments=again`
-      });
+      const { url } = await measureDependencyCall(
+        openTelemetryCollector,
+        'payments-gateway',
+        'onboardingLink',
+        () =>
+          payments.onboardingLink({
+            returnUrl: `${page}#/shop?payments=done`,
+            refreshUrl: `${page}#/shop?payments=again`
+          })
+      );
       res.status(200).json({ url });
     } catch (error) {
       if (error instanceof InstanceGatewayRequestError) {
@@ -376,11 +402,16 @@ async function retireCheckoutPage(orderId: string): Promise<void> {
     );
   if (!stale?.providerRef.startsWith(CHECKOUT_SESSION_PREFIX)) return;
   try {
-    await stripeClient.checkout.sessions.expire(stale.providerRef);
+    await measureDependencyCall(
+      openTelemetryCollector,
+      'stripe',
+      'checkout.sessions.expire',
+      () => stripeClient.checkout.sessions.expire(stale.providerRef)
+    );
   } catch (error) {
     openTelemetryCollector.warn(
-      'A replaced order\'s Checkout page could not be closed',
-      { orderId, error }
+      "A replaced order's Checkout page could not be closed",
+      { orderId, ...errorFields(error) }
     );
   }
   await paymentServiceFactory().failPayment({ providerRef: stale.providerRef });
@@ -395,7 +426,7 @@ export const shopCheckout = handlers.post(
     summary:
       "Turns the signed-in user's cart into an order and returns Stripe's hosted page to pay for it",
     auth,
-    body: { returnUrl: string },
+    body: { returnUrl: string.max(2048) },
     responses: {
       200: {
         order: OrderSchemas.OrderSchema,
@@ -460,8 +491,11 @@ export const shopCheckout = handlers.post(
         // live payments for one order is the one thing this must never do.
         return { conflict: true as const };
       }
-      const session = await stripeClient.checkout.sessions.retrieve(
-        existing.providerRef
+      const session = await measureDependencyCall(
+        openTelemetryCollector,
+        'stripe',
+        'checkout.sessions.retrieve',
+        () => stripeClient.checkout.sessions.retrieve(existing.providerRef)
       );
       if (session.status === 'open' && session.url) {
         return { url: session.url };
@@ -505,17 +539,18 @@ export const shopCheckout = handlers.post(
       // only what the shopper reads on Stripe's page: if they ever failed to
       // add up to the order's own total, charge the total as one line rather
       // than a different amount.
-      const variants = await Promise.all(
-        order.items.map((item) =>
-          variantServiceFactory().getVariant({ id: item.variantId })
-        )
+      const variants = await variantServiceFactory().listVariants({
+        ids: [...new Set(order.items.map((item) => item.variantId))]
+      });
+      const titleById = new Map(
+        variants.map((variant) => [variant.id, variant.title])
       );
-      const lines = order.items.map((item, index) => ({
+      const lines = order.items.map((item) => ({
         quantity: item.quantity,
         price_data: {
           currency: CHECKOUT_CURRENCY,
           unit_amount: item.unitPriceCents,
-          product_data: { name: variants[index].title }
+          product_data: { name: titleById.get(item.variantId) ?? 'Item' }
         }
       }));
       if (order.taxCents > 0) {
@@ -532,33 +567,41 @@ export const shopCheckout = handlers.post(
         (sum, line) => sum + line.quantity * line.price_data.unit_amount,
         0
       );
-      const session = await stripeClient.checkout.sessions.create(
-        {
-          mode: 'payment',
-          line_items:
-            linesTotal === order.totalCents
-              ? lines
-              : [
-                  {
-                    quantity: 1,
-                    price_data: {
-                      currency: CHECKOUT_CURRENCY,
-                      unit_amount: order.totalCents,
-                      product_data: { name: 'Clinic shop order' }
-                    }
-                  }
-                ],
-          // An opaque id and nothing else: Stripe signs no BAA, so nothing
-          // about the shopper or the clinic's patients goes to it.
-          metadata: { orderId: order.id },
-          client_reference_id: order.id,
-          success_url: `${page}#/shop?paid=1`,
-          cancel_url: `${page}#/shop?cancelled=1`
-        },
-        // A double-clicked Pay sends this twice at once. The key makes Stripe
-        // answer both with the same page; `retired` changes it after an
-        // expired page so a fresh one can be made.
-        { idempotencyKey: `shop-checkout-${order.id}-${retired ?? 'first'}` }
+      const session = await measureDependencyCall(
+        openTelemetryCollector,
+        'stripe',
+        'checkout.sessions.create',
+        () =>
+          stripeClient.checkout.sessions.create(
+            {
+              mode: 'payment',
+              line_items:
+                linesTotal === order.totalCents
+                  ? lines
+                  : [
+                      {
+                        quantity: 1,
+                        price_data: {
+                          currency: CHECKOUT_CURRENCY,
+                          unit_amount: order.totalCents,
+                          product_data: { name: 'Clinic shop order' }
+                        }
+                      }
+                    ],
+              // An opaque id and nothing else: Stripe signs no BAA, so nothing
+              // about the shopper or the clinic's patients goes to it.
+              metadata: { orderId: order.id },
+              client_reference_id: order.id,
+              success_url: `${page}#/shop?paid=1`,
+              cancel_url: `${page}#/shop?cancelled=1`
+            },
+            // A double-clicked Pay sends this twice at once. The key makes Stripe
+            // answer both with the same page; `retired` changes it after an
+            // expired page so a fresh one can be made.
+            {
+              idempotencyKey: `shop-checkout-${order.id}-${retired ?? 'first'}`
+            }
+          )
       );
       if (!session.url) {
         throw new Error('Stripe returned a Checkout session with no url');
@@ -597,9 +640,17 @@ export const shopCheckout = handlers.post(
           { orderId: order.id }
         );
         if (winner.providerRef !== session.id) {
-          await stripeClient.checkout.sessions.expire(session.id);
-          const recorded = await stripeClient.checkout.sessions.retrieve(
-            winner.providerRef
+          await measureDependencyCall(
+            openTelemetryCollector,
+            'stripe',
+            'checkout.sessions.expire',
+            () => stripeClient.checkout.sessions.expire(session.id)
+          );
+          const recorded = await measureDependencyCall(
+            openTelemetryCollector,
+            'stripe',
+            'checkout.sessions.retrieve',
+            () => stripeClient.checkout.sessions.retrieve(winner.providerRef)
           );
           res.status(200).json({ order, url: recorded.url ?? undefined });
           return;
@@ -610,17 +661,22 @@ export const shopCheckout = handlers.post(
         orderId: order.id,
         cartId
       });
+      recordBusinessEvent(openTelemetryCollector, 'checkout_started', {
+        channel: 'shop'
+      });
       // The cart is left as it is until the order is paid (the paid-order
       // step clears it), so "Back" from Stripe's page loses nothing.
       res.status(200).json({ order, url: session.url });
     } catch (error) {
       openTelemetryCollector.error(
         'Shop checkout could not start a payment — order left pending, cart left intact',
-        { orderId: order.id, cartId, error }
+        { orderId: order.id, cartId, ...errorFields(error) }
       );
       res
         .status(502)
-        .send('We could not start the payment. Nothing was charged. Try again.');
+        .send(
+          'We could not start the payment. Nothing was charged. Try again.'
+        );
     }
   }
 );
@@ -642,10 +698,18 @@ export const shopOrders = handlers.get(
       return;
     }
     const ids = await shopCartServiceFactory().orderIdsFor(userId);
-    const orders = [];
-    for (const id of ids) {
-      orders.push(await orderServiceFactory().getOrder({ id }));
-    }
-    res.status(200).json(orders);
+    // One query for the page of orders, returned in the newest-first order
+    // the ids were found in.
+    const fetched = ids.length
+      ? await orderServiceFactory().listOrders({ ids })
+      : [];
+    const byId = new Map(fetched.map((order) => [order.id, order]));
+    res
+      .status(200)
+      .json(
+        ids
+          .map((id) => byId.get(id))
+          .filter((order): order is NonNullable<typeof order> => order != null)
+      );
   }
 );

@@ -14,11 +14,18 @@ import {
   string
 } from '../../schema';
 import { ci, tokens } from '../../bootstrapper';
+import {
+  paymentIdempotencyKey,
+  withIdempotencyKey
+} from '../../domain/utils/idempotencyKey.util';
 import { PaymentProvider } from '../../domain/enum/paymentProvider.enum';
 import { PaymentMapper } from '../../domain/mappers/payment.mappers';
 
 const stripeServiceFactory = ci.scopedResolver(tokens.PaymentService);
 const paypalServiceFactory = ci.scopedResolver(tokens.PaypalPaymentService);
+const paymentOrderLookupServiceFactory = ci.scopedResolver(
+  tokens.PaymentOrderLookupService
+);
 const HMAC_SECRET_KEY = ci.resolve(tokens.HMAC_SECRET_KEY);
 
 /** Provider is a routing choice, not a persisted field — Payment has no
@@ -33,9 +40,9 @@ export const createPayment = handlers.post(
       'Create a payment for an order (drives it toward paid). provider defaults to stripe.',
     auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
     body: {
-      orderId: string,
+      orderId: string.max(64),
       amountCents: number,
-      currency: string,
+      currency: string.max(3),
       provider: optional(enum_(PaymentProvider))
     },
     responses: { 200: PaymentMapper.schema }
@@ -46,7 +53,15 @@ export const createPayment = handlers.post(
       provider === PaymentProvider.PAYPAL
         ? paypalServiceFactory
         : stripeServiceFactory;
-    res.status(200).json(await serviceFactory().createPayment(paymentDto));
+    const attempt =
+      await paymentOrderLookupServiceFactory().countPaymentsForOrder(
+        paymentDto.orderId
+      );
+    const payment = await withIdempotencyKey(
+      paymentIdempotencyKey({ ...paymentDto, attempt }),
+      () => serviceFactory().createPayment(paymentDto)
+    );
+    res.status(200).json(payment);
   }
 );
 
