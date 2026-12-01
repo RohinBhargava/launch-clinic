@@ -222,7 +222,9 @@ export const visitsApi = {
   listPatients: () => request<PatientSummary[]>('visits', '/patients'),
   /** The full record. The visits service records every call as a reveal. */
   revealPatient: (id: string) => request<Patient>('visits', `/patients/${id}`),
-  createPatient: (body: NewPatient) => request<Patient>('visits', '/patients', { method: 'POST', body }),
+  // The key makes a retried submit return the patient the first one registered.
+  createPatient: (body: NewPatient, idempotencyKey: string) =>
+    request<Patient>('visits', '/patients', { method: 'POST', body, headers: { 'idempotency-key': idempotencyKey } }),
   listVisits: (query: { status?: VisitStatus; patientId?: string; from?: string; to?: string } = {}) =>
     request<VisitSummary[]>('visits', '/visits', { query }),
   getVisit: (id: string) => request<Visit>('visits', `/visits/${id}`),

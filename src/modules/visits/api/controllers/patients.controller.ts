@@ -85,7 +85,11 @@ export const createPatient = handlers.post(
         .json(
           await serviceFactory({
             context: { tenantId: organizationId, actorId: req.session.sub }
-          }).createPatient(organizationId, req.body)
+          }).createPatient(
+            organizationId,
+            req.body,
+            req.headers['idempotency-key']
+          )
         );
     } catch (error) {
       if (!(error instanceof ClinicError)) throw error;

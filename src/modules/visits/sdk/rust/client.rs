@@ -1588,20 +1588,12 @@ impl Client {
         &self,
         input: PatientsCreatePatientRequest,
     ) -> Result<SdkRequest, serde_json::Error> {
-        Ok(
-            self
-                .patients_create_patient_raw_request(PatientsCreatePatientRequest::<
-                    String,
-                > {
-                    params: input.params,
-                    query: input.query,
-                    headers: input.headers,
-                    body: input
-                        .body
-                        .map(|body| serde_json::to_string(&body))
-                        .transpose()?,
-                }),
-        )
+        self.patients_create_patient_raw_request(PatientsCreatePatientRequest::<String> {
+            params: input.params,
+            query: input.query,
+            headers: input.headers,
+            body: input.body.map(|body| serde_json::to_string(&body)).transpose()?,
+        })
     }
     /// Execute a schema-typed request. Raw encoded bytes require the explicit `_raw` method.
     pub async fn patients_create_patient(
@@ -1621,28 +1613,29 @@ impl Client {
         self.patients_create_patient_raw(input).await
     }
     /// Construct a transport request from explicitly encoded wire data.
-    #[must_use]
     pub fn patients_create_patient_raw_request(
         &self,
         input: PatientsCreatePatientRequest<String>,
-    ) -> SdkRequest {
+    ) -> Result<SdkRequest, serde_json::Error> {
         let path = runtime::path_with_params("/patients", &input.params);
-        SdkRequest {
+        Ok(SdkRequest {
             method: "POST",
             url: format!("{}{}", self.runtime.base_url(), path),
             query: input.query,
-            headers: input.headers,
+            headers: runtime::request_fields(&input.headers)?,
             body: input.body,
             body_bytes: None,
             multipart: None,
             content_type: "application/json",
-        }
+        })
     }
     pub async fn patients_create_patient_raw(
         &self,
         input: PatientsCreatePatientRequest<String>,
     ) -> Result<PatientsCreatePatientResponses, SdkError> {
-        let request = self.patients_create_patient_raw_request(input);
+        let request = self
+            .patients_create_patient_raw_request(input)
+            .map_err(SdkError::Encode)?;
         let response = self.runtime.execute(request).await?;
         let status = response.status().as_u16();
         let _content_type = runtime::response_content_type(&response)?;

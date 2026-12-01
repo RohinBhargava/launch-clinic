@@ -10,6 +10,10 @@ import type { CacSdkClient } from '@launch-clinic/cac';
 import { VisitCodeKind } from '../enum/visitCodeKind.enum';
 import { VisitCodeStatus } from '../enum/visitCodeStatus.enum';
 import type { ClaimCheck, VisitCode } from '../types/visits.types';
+import { SERVICE_CALL_TIMEOUT_MS, withDeadline } from './deadline.util';
+
+/** A code or claim check is a few calls in a row; the whole check gets two service-call budgets. */
+const CODING_CALL_TIMEOUT_MS = 2 * SERVICE_CALL_TIMEOUT_MS;
 
 /** The codes a person entered for a visit, before they are checked. */
 export interface EnteredCodes {
@@ -272,11 +276,19 @@ export function createCodingClient(options: {
   return {
     checkCodes: (entered, authorization) =>
       measureDependencyCall(options.otel, 'cac', 'checkCodes', () =>
-        client_.checkCodes(entered, authorization)
+        withDeadline(
+          client_.checkCodes(entered, authorization),
+          CODING_CALL_TIMEOUT_MS,
+          'The coding service'
+        )
       ),
     checkClaim: (request, authorization) =>
       measureDependencyCall(options.otel, 'cac', 'checkClaim', () =>
-        client_.checkClaim(request, authorization)
+        withDeadline(
+          client_.checkClaim(request, authorization),
+          CODING_CALL_TIMEOUT_MS,
+          'The coding service'
+        )
       )
   };
 }

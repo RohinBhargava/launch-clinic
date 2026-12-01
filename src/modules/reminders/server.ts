@@ -3,6 +3,7 @@
  * File: server.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
+import { safeErrorFields } from '@launch-clinic/monitoring';
 import { installGracefulShutdown } from '@launch-clinic/core';
 
 import {
@@ -116,6 +117,9 @@ async function startServer() {
 }
 
 startServer().catch((error) => {
-  console.error('Failed to start server:', error);
+  openTelemetryCollector.error('Failed to start server', {
+    service: 'reminders',
+    ...safeErrorFields(error)
+  });
   process.exit(1);
 });

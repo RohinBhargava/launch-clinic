@@ -3884,7 +3884,19 @@
             "patients"
           ],
           "summary": "Create Patient: Adds a patient to the clinic",
-          "parameters": [],
+          "parameters": [
+            {
+              "name": "idempotency-key",
+              "in": "header",
+              "schema": {
+                "type": [
+                  "string"
+                ],
+                "minLength": 8,
+                "maxLength": 128
+              }
+            }
+          ],
           "responses": {
             "201": {
               "description": "Created",

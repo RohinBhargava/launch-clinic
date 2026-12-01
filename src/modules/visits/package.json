@@ -28,7 +28,9 @@
     "migrate:production": "node --enable-source-maps production/migrate.mjs",
     "sdk:build": "forklaunch sdk build --service visits",
     "sdk:watch": "forklaunch sdk build --service visits --watch",
-    "start:production:retention": "node --enable-source-maps production/retention.mjs"
+    "start:production:retention": "node --enable-source-maps production/retention.mjs",
+    "dev:worker": "pnpm tsx watch worker.ts",
+    "start:worker": "if [ -f .env.prod ]; then export DOTENV_FILE_PATH=.env.prod; fi && pnpm migrate:up && node --import=tsx dist/worker.js"
   },
   "dependencies": {
     "@launch-clinic/core": "workspace:*",

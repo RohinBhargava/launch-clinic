@@ -73,7 +73,7 @@ export class BaseRemindersService implements RemindersService {
     const jobs = await this.entityManager.find(
       RemindersEventRecordEntity,
       {},
-      { orderBy: { createdAt: 'DESC' }, limit: 50 }
+      { orderBy: { createdAt: 'DESC' }, limit: 50, fields: JOB_LIST_FIELDS }
     );
     return jobs.map(toJobDto);
   };
@@ -82,7 +82,11 @@ export class BaseRemindersService implements RemindersService {
     const jobs = await this.entityManager.find(
       RemindersEventRecordEntity,
       { processed: false, deadLetteredAt: { $ne: null } },
-      { orderBy: { deadLetteredAt: 'DESC' }, limit: 100 }
+      {
+        orderBy: { deadLetteredAt: 'DESC' },
+        limit: 100,
+        fields: JOB_LIST_FIELDS
+      }
     );
     return jobs.map(toJobDto);
   };
@@ -107,6 +111,19 @@ export class BaseRemindersService implements RemindersService {
     return { id, requeued: requeued > 0 };
   };
 }
+
+/** The columns a job listing shows; trace context and sent markers stay unread. */
+const JOB_LIST_FIELDS = [
+  'id',
+  'visitId',
+  'organizationId',
+  'processed',
+  'retryCount',
+  'createdAt',
+  'nextAttemptAt',
+  'deadLetteredAt',
+  'lastError'
+] as const;
 
 const toJobDto = (job: {
   id: string;

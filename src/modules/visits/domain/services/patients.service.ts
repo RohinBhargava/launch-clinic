@@ -5,7 +5,7 @@
  */
 
 import { isE164, OpenTelemetryCollector } from '@forklaunch/core/http';
-import { EntityManager } from '@mikro-orm/core';
+import { EntityManager, UniqueConstraintViolationException } from '@mikro-orm/core';
 
 import { Metrics, recordBusinessEvent } from '@launch-clinic/monitoring';
 import { PatientsService } from '../interfaces/patients.interface';
@@ -141,10 +141,33 @@ export class BasePatientsService implements PatientsService {
     return patient;
   };
 
+  private returnExisting = async (
+    patient: Patient
+  ): Promise<PatientResponseDto> => {
+    recordPhiAudit(this.entityManager, {
+      organizationId: patient.organizationId,
+      actorId: this.actorId,
+      action: 'read',
+      entityType: 'Patient',
+      recordId: patient.id
+    });
+    await this.entityManager.flush();
+    return toPatientDto(patient);
+  };
+
   createPatient = async (
     organizationId: string,
-    data: CreatePatientRequestDto
+    data: CreatePatientRequestDto,
+    idempotencyKey?: string
   ): Promise<PatientResponseDto> => {
+    // A retried registration with the same Idempotency-Key returns the
+    // patient the first attempt made (audited as a read).
+    if (idempotencyKey) {
+      const earlier = await this.entityManager.findOne(Patient, {
+        idempotencyKey
+      });
+      if (earlier) return this.returnExisting(earlier);
+    }
     if (!isE164(data.phone))
       throw new ClinicError(
         400,
@@ -175,7 +198,8 @@ export class BasePatientsService implements PatientsService {
       emailReminders: data.emailReminders ?? true,
       smsReminders: data.smsReminders ?? false,
       remindersConsentAt: new Date(),
-      remindersConsentSource: 'registration'
+      remindersConsentSource: 'registration',
+      idempotencyKey: idempotencyKey ?? null
     });
     this.entityManager.persist(patient);
     recordPhiAudit(this.entityManager, {
@@ -185,7 +209,19 @@ export class BasePatientsService implements PatientsService {
       entityType: 'Patient',
       recordId: patient.id
     });
-    await this.entityManager.flush();
+    try {
+      await this.entityManager.flush();
+    } catch (error) {
+      // Two attempts with one key raced: the other one's patient stands.
+      if (idempotencyKey && error instanceof UniqueConstraintViolationException) {
+        this.entityManager.clear();
+        const earlier = await this.entityManager.findOne(Patient, {
+          idempotencyKey
+        });
+        if (earlier) return this.returnExisting(earlier);
+      }
+      throw error;
+    }
     recordBusinessEvent(this.openTelemetryCollector, 'patient_registered');
     return toPatientDto(patient);
   };
@@ -227,11 +263,14 @@ export class BasePatientsService implements PatientsService {
       previousValues: previous
     });
     await this.entityManager.flush();
-    this.openTelemetryCollector.info('Reminder preferences changed', {
-      patientId: patient.id,
-      emailReminders: patient.emailReminders,
-      smsReminders: patient.smsReminders
-    });
+    recordBusinessEvent(
+      this.openTelemetryCollector,
+      'reminder_preferences_changed',
+      {
+        email_reminders: patient.emailReminders,
+        sms_reminders: patient.smsReminders
+      }
+    );
     return toPatientDto(patient);
   };
 }

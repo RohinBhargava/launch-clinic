@@ -145,7 +145,10 @@ const mikroOrmOptionsConfig = defineConfig({
     path: 'migrations-postgresql',
     // distinct per-service table so services can share one database on
     // shared-infrastructure tiers
-    tableName: 'mikro_orm_migrations_assistant'
+    tableName: 'mikro_orm_migrations_assistant',
+    // Each migration commits on its own (in its own transaction unless it
+    // opts out), so an index can be built CONCURRENTLY outside one.
+    allOrNothing: false
   },
   // Individual seeders live in persistence/seeders/ and are wired through DatabaseSeeder.
   seeder: {

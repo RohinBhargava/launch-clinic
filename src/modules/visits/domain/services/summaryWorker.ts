@@ -25,6 +25,8 @@ type ClaimedJob = {
   organization_id: string;
   requested_by: string;
   correlation_id: string | null;
+  trace_parent: string | null;
+  trace_state: string | null;
 };
 
 /** A job left `running` this long by a stopped worker is picked up again. */
@@ -57,7 +59,7 @@ export async function claimDueSummaryJobs(
        limit ?
        for update skip locked
      )
-     returning "id", "organization_id", "requested_by", "correlation_id"`,
+     returning "id", "organization_id", "requested_by", "correlation_id", "trace_parent", "trace_state"`,
     [limit]
   )) as ClaimedJob[];
 }
@@ -81,7 +83,11 @@ export async function runDueSummaryJobs(options: {
       const written = await runJobInTraceContext(
         QUEUE,
         job.id,
-        { correlationId: job.correlation_id ?? undefined },
+        {
+          correlationId: job.correlation_id ?? undefined,
+          traceparent: job.trace_parent ?? undefined,
+          tracestate: job.trace_state ?? undefined
+        },
         () =>
           options
             .forClinic(job.organization_id, job.requested_by)

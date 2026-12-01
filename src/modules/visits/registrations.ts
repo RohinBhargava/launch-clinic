@@ -16,7 +16,7 @@ import { BaseClinicProfileService } from './domain/services/clinicProfile.servic
 import { DemoService } from './domain/services/demo.service';
 import { BaseInternalService } from './domain/services/internal.service';
 import { BasePatientsService } from './domain/services/patients.service';
-import { metrics } from '@launch-clinic/monitoring';
+import { effectiveLogLevel, metrics } from '@launch-clinic/monitoring';
 import { RedisTtlCache } from '@forklaunch/infrastructure-redis';
 import {
   type EmailClient,
@@ -227,7 +227,7 @@ const runtimeDependencies = environmentConfig.chain({
     factory: ({ OTEL_SERVICE_NAME, OTEL_LEVEL }) =>
       new OpenTelemetryCollector(
         OTEL_SERVICE_NAME,
-        OTEL_LEVEL || 'info',
+        effectiveLogLevel(OTEL_LEVEL),
         metrics
       )
   },

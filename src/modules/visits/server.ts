@@ -24,7 +24,10 @@ import { healthRouter } from './api/routes/health.routes';
 import { rememberCallerRoles } from './domain/utils/callerRoles.util';
 import { visitsSdkClient } from './sdk';
 import { platformEventsRouter } from './api/routes/platformEvents.routes';
+import { getEnvVar } from '@forklaunch/common';
+import { safeErrorFields } from '@launch-clinic/monitoring';
 import { startSummaryWorker } from './domain/services/summaryWorker';
+import { summaryWorkerOptions } from './domain/utils/summaryWorkerOptions.util';
 /**
  * Creates an instance of OpenTelemetryCollector
  */
@@ -108,15 +111,14 @@ async function startServer() {
       // An API reference can be accessed at ${protocol}://${host}:${port}/api/${version}${docsPath}`);
   });
 
-  //! writes queued visit summaries in the background
-  const visitsForJob = ci.scopedResolver(tokens.VisitsService);
-  startSummaryWorker({
-    orm,
-    forClinic: (organizationId, actorId) =>
-      visitsForJob({ context: { tenantId: organizationId, actorId } }),
-    logger: openTelemetryCollector,
-    otel: openTelemetryCollector
-  });
+  //! writes queued visit summaries in the background. With
+  //! SUMMARY_WORKER=separate the worker runs as its own process (worker.ts)
+  //! and scales apart from the web tier; otherwise it runs here.
+  const stopSummaryWorker =
+    getEnvVar('SUMMARY_WORKER') === 'separate'
+      ? undefined
+      : startSummaryWorker(summaryWorkerOptions());
+  process.once('SIGTERM', () => stopSummaryWorker?.());
 
   //! graceful shutdown: drain requests, close the pool, log it
   installGracefulShutdown({
@@ -127,6 +129,9 @@ async function startServer() {
   });
 }
 startServer().catch((error) => {
-  console.error('Failed to start server:', error);
+  openTelemetryCollector.error('Failed to start server', {
+    service: 'visits',
+    ...safeErrorFields(error)
+  });
   process.exit(1);
 });

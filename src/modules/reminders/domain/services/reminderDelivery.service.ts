@@ -7,7 +7,11 @@ import { Metrics, recordBusinessEvent } from '@launch-clinic/monitoring';
 import type { RemindersEventRecord } from '../types/remindersEventRecord.types';
 import { reminderEmail, reminderText } from '../utils/reminderMessage.util';
 import type { VisitsClient } from '../utils/visitsClient.util';
-import { ReminderChannelsFailedError } from '../utils/boundedWorkerConsumer';
+import {
+  isRetryable,
+  PermanentJobError,
+  ReminderChannelsFailedError
+} from '../utils/boundedWorkerConsumer';
 
 export type ReminderDeliveryOutcome = 'sent' | 'skipped';
 export type ReminderChannel = 'email' | 'sms';
@@ -135,9 +139,14 @@ export class ReminderDeliveryService {
     const failures = results
       .filter((result) => result.status === 'rejected')
       .map((result) => (result as PromiseRejectedResult).reason);
-    // One channel reaching the patient is a sent reminder; none is a failed
-    // job, which the worker retries when the failure is transient.
-    if (sent.length === 0 && !alreadySent && !claimedElsewhere)
+    // One channel reaching the patient is a sent reminder. None is a failed
+    // job: retried only when a channel failed for a transient reason (a
+    // network error, timeout, 429 or 5xx); a refusal is not retried.
+    if (sent.length === 0 && !alreadySent && !claimedElsewhere) {
+      if (!failures.some(isRetryable))
+        throw new PermanentJobError(
+          `Reminder for visit ${job.visitId} was refused by every channel`
+        );
       throw new ReminderChannelsFailedError(
         `Reminder for visit ${job.visitId} could not be sent: ${failures
           .map((failure) =>
@@ -146,6 +155,7 @@ export class ReminderDeliveryService {
           .join('; ')}`,
         failures
       );
+    }
 
     await hooks.onSent?.();
     await this.visits.markReminderSent(target);

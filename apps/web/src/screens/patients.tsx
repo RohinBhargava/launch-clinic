@@ -9,6 +9,7 @@ const blank: NewPatient = { name: '', email: '', phone: '', dateOfBirth: '', not
 
 function AddPatient({ onDone, onClose }: { onDone: (patient: Patient) => void; onClose: () => void }) {
   const [form, setForm] = useState(blank);
+  const [registrationKey] = useState(() => crypto.randomUUID());
   const create = useAction<Patient>();
   const set = (key: keyof NewPatient) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setForm({ ...form, [key]: event.target.value });
@@ -18,7 +19,7 @@ function AddPatient({ onDone, onClose }: { onDone: (patient: Patient) => void; o
       onSubmit={async event => {
         event.preventDefault();
         const notes = form.notes?.trim();
-        const created = await create.run(() => visitsApi.createPatient({ ...form, notes: notes || undefined }));
+        const created = await create.run(() => visitsApi.createPatient({ ...form, notes: notes || undefined }, registrationKey));
         if (created) onDone(created);
       }}
     >

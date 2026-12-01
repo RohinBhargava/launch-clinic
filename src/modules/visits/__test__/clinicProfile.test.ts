@@ -91,7 +91,7 @@ describe('Clinic Profile Routes E2E Tests', () => {
     expect(ready.body).toEqual({
       service: 'visits',
       status: 'ready',
-      checks: { database: 'ok' }
+      checks: { database: 'ok', cache: 'ok' }
     });
   });
 });

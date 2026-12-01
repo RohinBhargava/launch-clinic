@@ -16,11 +16,14 @@ export const Patient = defineComplianceEntity({
   },
   // The patient list pages through a clinic's patients in creation order.
   indexes: [{ properties: ['organizationId', 'createdAt'] }],
+  // A retried registration with the same Idempotency-Key returns the first patient.
+  uniques: [{ properties: ['organizationId', 'idempotencyKey'] }],
   properties: {
     ...sqlBaseProperties,
     // The tenant wall: the framework's tenant filter scopes every query on an
     // entity that has `organizationId` to the signed-in user's organization.
     organizationId: fp.string().index().compliance('none'),
+    idempotencyKey: fp.string().nullable().compliance('none'),
     // pii and phi fields are encrypted at rest with the clinic's own key. They
     // load masked: `.anon` is a de-identified value, `.deanon` is the real one
     // and every `.deanon` read is reported.

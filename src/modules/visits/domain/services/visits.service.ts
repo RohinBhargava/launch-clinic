@@ -17,6 +17,8 @@ import {
 
 import { assertRecipientApproved } from '@launch-clinic/core';
 import {
+  captureJobTraceContext,
+  jitteredBackoffMs,
   Metrics,
   recordBusinessEvent,
   safeErrorFields
@@ -255,6 +257,14 @@ export class BaseVisitsService implements VisitsService {
     return visit;
   };
 
+  // A retried booking answers with a visit that already exists: that answer
+  // is a read of the record, and is audited as one.
+  private returnExisting = async (visit: Visit): Promise<VisitResponseDto> => {
+    this.audit(visit, 'read');
+    await this.entityManager.flush();
+    return toVisitDto(visit);
+  };
+
   createVisit = async (
     organizationId: string,
     data: CreateVisitRequestDto,
@@ -268,7 +278,7 @@ export class BaseVisitsService implements VisitsService {
         { idempotencyKey },
         { populate: ['patient'] }
       );
-      if (earlier) return toVisitDto(earlier);
+      if (earlier) return this.returnExisting(earlier);
     }
     const scheduledAt = parseDateTime(data.scheduledAt, 'scheduledAt');
     if (
@@ -296,7 +306,7 @@ export class BaseVisitsService implements VisitsService {
       },
       { populate: ['patient'] }
     );
-    if (sameSlot) return toVisitDto(sameSlot);
+    if (sameSlot) return this.returnExisting(sameSlot);
 
     const visit = this.entityManager.create(Visit, {
       organizationId,
@@ -324,7 +334,7 @@ export class BaseVisitsService implements VisitsService {
           { idempotencyKey },
           { populate: ['patient'] }
         );
-        if (earlier) return toVisitDto(earlier);
+        if (earlier) return this.returnExisting(earlier);
       }
       throw error;
     }
@@ -579,6 +589,7 @@ export class BaseVisitsService implements VisitsService {
       status: { $in: [SummaryJobStatus.PENDING, SummaryJobStatus.RUNNING] }
     });
     if (open) return toVisitDto(visit);
+    const trace = captureJobTraceContext();
     this.entityManager.persist(
       this.entityManager.create(VisitSummaryJob, {
         organizationId: visit.organizationId,
@@ -586,7 +597,9 @@ export class BaseVisitsService implements VisitsService {
         requestedBy: this.actorId,
         status: SummaryJobStatus.PENDING,
         attempts: 0,
-        correlationId: correlationId ?? null
+        correlationId: correlationId ?? trace.correlationId ?? null,
+        traceParent: trace.traceparent ?? null,
+        traceState: trace.tracestate ?? null
       })
     );
     const previousStatus = visit.summaryStatus ?? null;
@@ -609,6 +622,10 @@ export class BaseVisitsService implements VisitsService {
       id: jobId
     });
     if (!job) return false;
+    // Delivered twice (or reclaimed after a stall)? A job this worker no
+    // longer holds, or one already done, is not run again.
+    if (job.status !== SummaryJobStatus.RUNNING) return job.status === SummaryJobStatus.DONE;
+    const lease = job.attempts;
     const visit = await this.entityManager.findOne(
       Visit,
       { id: job.visitId },
@@ -662,9 +679,12 @@ export class BaseVisitsService implements VisitsService {
       const exhausted = job.attempts >= MAX_SUMMARY_ATTEMPTS;
       this.entityManager.assign(job, {
         status: exhausted ? SummaryJobStatus.FAILED : SummaryJobStatus.PENDING,
+        // Exponential backoff with jitter, capped at 10 minutes.
         nextAttemptAt: exhausted
           ? null
-          : new Date(Date.now() + 2 ** job.attempts * 15_000),
+          : new Date(
+              Date.now() + 5_000 + jitteredBackoffMs(job.attempts, 15_000, 600_000)
+            ),
         lastError: String(fields['error.type'] ?? 'Error')
       });
       if (exhausted) {
@@ -677,18 +697,41 @@ export class BaseVisitsService implements VisitsService {
       await this.entityManager.flush();
       return false;
     }
+    // Finish only if this worker still holds the job: the same attempt, still
+    // running. A worker that lost it (stalled and reclaimed) writes nothing.
+    const finished = await this.entityManager.nativeUpdate(
+      VisitSummaryJob,
+      { id: job.id, status: SummaryJobStatus.RUNNING, attempts: lease },
+      { status: SummaryJobStatus.DONE, lastError: null }
+    );
+    if (finished !== 1) {
+      this.openTelemetryCollector.warn('Summary job taken over; result dropped', {
+        jobId: job.id,
+        visitId: visit.id
+      });
+      return false;
+    }
     const previousSummary = visit.summary?.deanon ?? null;
     const previousStatus = visit.summaryStatus ?? null;
     this.entityManager.assign(visit, { summary, summaryStatus: 'ready' });
-    this.entityManager.assign(job, {
-      status: SummaryJobStatus.DONE,
-      lastError: null
-    });
     this.audit(visit, 'update', {
       changedFields: ['summary', 'summaryStatus'],
       previousValues: { summary: previousSummary, summaryStatus: previousStatus }
     });
-    await this.flushChange();
+    try {
+      await this.flushChange();
+    } catch (error) {
+      // The summary was not saved: put the job back so it runs again.
+      await this.entityManager.nativeUpdate(
+        VisitSummaryJob,
+        { id: job.id, status: SummaryJobStatus.DONE },
+        {
+          status: SummaryJobStatus.PENDING,
+          nextAttemptAt: new Date(Date.now() + 5_000 + jitteredBackoffMs(job.attempts, 15_000, 600_000))
+        }
+      );
+      throw error;
+    }
     this.openTelemetryCollector.info('Visit summary written', {
       visitId: visit.id,
       jobId: job.id

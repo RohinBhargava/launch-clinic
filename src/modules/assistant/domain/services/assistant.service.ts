@@ -18,7 +18,7 @@ import {
   AssistantRequestSchema,
   AssistantResponseSchema
 } from '../schemas/assistant.schema';
-import { AssistantRecord } from '../../persistence/entities';
+import { AssistantRecord, PhiAuditEvent } from '../../persistence/entities';
 
 // When not using mappers, work directly with schema-validated types
 type AssistantRequest = Schema<typeof AssistantRequestSchema, SchemaValidator>;
@@ -47,7 +47,20 @@ export class BaseAssistantService implements AssistantService {
       userId: author.userId,
       message: data.message
     });
-    await this.entityManager.persist(entity).flush();
+    this.entityManager.persist(entity);
+    // Written by the same flush as the message, so it cannot be stored
+    // without its audit row.
+    this.entityManager.persist(
+      this.entityManager.create(PhiAuditEvent, {
+        organizationId: author.organizationId,
+        actorId: author.userId,
+        action: 'create',
+        entityType: 'AssistantRecord',
+        recordId: entity.id,
+        occurredAt: new Date()
+      })
+    );
+    await this.entityManager.flush();
 
     return { message: entity.message.deanon };
   };

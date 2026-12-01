@@ -37,7 +37,7 @@ ENV_FILE="$ROOT/.env"
 DEMO_FILE="$ROOT/.env.demo"
 
 # name:port of every process this script runs on the host, in start order.
-SERVICES="iam:8000 pricing:8004 cac:8002 visits:8003 reminders:8005 reminders-worker:0 assistant:8006 ecommerce:8001 ecommerce-worker:0"
+SERVICES="iam:8000 pricing:8004 cac:8002 visits:8003 visits-worker:0 reminders:8005 reminders-worker:0 assistant:8006 ecommerce:8001 ecommerce-worker:0"
 GATEWAY_PORT=18088
 
 say() { printf '\033[1m==> %s\033[0m\n' "$*"; }
@@ -221,6 +221,8 @@ write_service_env() {
   env_set "$file" ECOMMERCE_URL http://localhost:8001
   env_set "$file" DEMO_SEED_SECRET "$DEMO_SEED_SECRET"
   env_set "$file" DEMO_LOCKED "$DEMO_LOCKED"
+  # Visit summaries are written by visits-worker (worker.ts), not the server.
+  env_set "$file" SUMMARY_WORKER separate
 
   write_typescript_env reminders 8005 launch-clinic-reminders-dev reminders_server_owner 5
   file="$MODULES/reminders/.env.local"
@@ -432,6 +434,7 @@ start_services() {
   start_pricing
   if [ "$WITH_CAC" = 1 ]; then start_typescript cac cac server.ts 8002; fi
   start_typescript visits visits server.ts 8003
+  start_typescript visits-worker visits worker.ts 0
   start_typescript reminders reminders server.ts 8005
   start_typescript reminders-worker reminders worker.ts 0
   start_typescript assistant assistant server.ts 8006

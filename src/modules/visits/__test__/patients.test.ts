@@ -106,6 +106,22 @@ describe('Patients Routes E2E Tests', () => {
       expect(booking.status).toBe(404);
     });
 
+    it('returns the first patient when a registration is retried with the same Idempotency-Key', async () => {
+      const headers = { 'idempotency-key': 'registration-attempt-0001' };
+      const first = await call('POST', '/patients', {
+        authorization: clinicA,
+        body: mockPatientData,
+        headers
+      });
+      const retry = await call('POST', '/patients', {
+        authorization: clinicA,
+        body: mockPatientData,
+        headers
+      });
+      expect(first.status).toBe(201);
+      expect(retry.body.id).toBe(first.body.id);
+    });
+
     it("clinic B's key cannot decrypt clinic A's data", async () => {
       const created = await call('POST', '/patients', {
         authorization: clinicA,

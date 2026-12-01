@@ -782,6 +782,24 @@ pub struct InternalSweepRemindersResponse {
     ::serde::Serialize,
     ::serde::Deserialize
 )]
+#[serde(deny_unknown_fields)]
+pub struct PatientsCreatePatientHeaders {
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "idempotency-key")]
+    pub idempotency_key: Option<PatientsCreatePatientHeadersField0>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
 pub struct PatientsCreatePatientRequestBody {
     #[serde(deserialize_with = "deserialize_required_field")]
     #[serde(rename = "dateOfBirth")]
@@ -3159,6 +3177,7 @@ pub type ComplianceExportUserDataParamsField0 = String;
 pub type InternalGetReminderContactParamsField0 = String;
 pub type InternalGetReminderContactQueryField0 = String;
 pub type InternalMarkReminderSentParamsField0 = String;
+pub type PatientsCreatePatientHeadersField0 = String;
 pub type PatientsGetPatientParamsField0 = String;
 pub type PatientsListPatientsQueryField0 = String;
 pub type PatientsListPatientsQueryField1 = String;
@@ -3596,11 +3615,11 @@ pub enum PatientsListPatientsResponses {
     Status500(String),
     Status502(String),
 }
-#[derive(Clone, PartialEq, Eq, ::serde::Serialize, ::serde::Deserialize)]
+#[derive(Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize)]
 pub struct PatientsCreatePatientRequest<T = PatientsCreatePatientRequestBody> {
     pub params: BTreeMap<String, String>,
     pub query: BTreeMap<String, String>,
-    pub headers: BTreeMap<String, String>,
+    pub headers: PatientsCreatePatientHeaders,
     pub body: Option<T>,
 }
 impl<T> Default for PatientsCreatePatientRequest<T> {

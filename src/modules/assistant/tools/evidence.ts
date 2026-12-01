@@ -24,6 +24,24 @@ const EVIDENCE_LOOKUPS = [
  * `EVIDENCE_MCP_TOKEN` (its key, sent as a bearer token). When either is
  * unset the assistant simply has no evidence tools.
  */
+/** Logs, through the service logger, why the evidence tools are off. */
+async function reportDisabled(error: unknown): Promise<void> {
+  const reason = error instanceof Error ? error.message : String(error);
+  try {
+    const { ci, tokens } = await import('../bootstrapper');
+    ci.resolve(tokens.OtelCollector).warn('Evidence tools disabled', {
+      recipient: 'forklaunch-evidence-engine',
+      reason
+    });
+  } catch (loggerUnavailable) {
+    // Outside a configured service (unit tests) there is no service logger.
+    process.emitWarning(`Evidence tools disabled: ${reason}`, {
+      detail:
+        loggerUnavailable instanceof Error ? loggerUnavailable.message : undefined
+    });
+  }
+}
+
 export function evidenceEngine(
   connect: typeof mcpServer = mcpServer
 ): ToolSource {
@@ -44,9 +62,7 @@ export function evidenceEngine(
         assertRecipientApproved('forklaunch-evidence-engine', 'phi');
         assertRecipientEndpoint('forklaunch-evidence-engine', url);
       } catch (error) {
-        console.warn(
-          `[assistant] evidence tools disabled: ${error instanceof Error ? error.message : String(error)}`
-        );
+        await reportDisabled(error);
         return [];
       }
       const key = `${url}\n${token}`;

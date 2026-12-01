@@ -27,7 +27,11 @@ export const VisitSummaryJob = defineComplianceEntity({
     nextAttemptAt: fp.datetime().nullable().compliance('none'),
     // Error type and status only: no message text, which can quote the visit.
     lastError: fp.string().nullable().compliance('none'),
-    correlationId: fp.string().nullable().compliance('none')
+    correlationId: fp.string().nullable().compliance('none'),
+    // W3C trace context of the request that queued it, so the job's spans
+    // join that trace.
+    traceParent: fp.string().nullable().compliance('none'),
+    traceState: fp.string().nullable().compliance('none')
   }
 });
 
