@@ -10,3 +10,4 @@ export * from './persistence';
 export * from './plan';
 export * from './registrations';
 export * from './vendors';export * from './http/securityHeaders';
+export * from './http/lifecycle';

@@ -3,6 +3,7 @@
  * File: server.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
+import { installGracefulShutdown, readinessHandler } from '@launch-clinic/core';
 
 import {
   forklaunchExpress,
@@ -95,11 +96,25 @@ async function startServer() {
 
   //! starts the server
   // hyper-express returns a Promise from listen; nothing awaits startup here.
-  void app.listen(port, host, () => {
+  //! readiness (database within 2 s); liveness is the framework's /health
+  app.internal.get(
+    '/health/ready',
+    readinessHandler({ service: 'reminders', orm })
+  );
+
+  const listening = app.listen(port, host, () => {
     openTelemetryCollector.info(
       `🎉 Reminders Server is running at ${protocol}://${host}:${port} 🎉.
       // An API reference can be accessed at ${protocol}://${host}:${port}/api/${version}${docsPath}`
     );
+  });
+
+  //! graceful shutdown: drain requests, close the pool, log it
+  installGracefulShutdown({
+    service: 'reminders',
+    logger: openTelemetryCollector,
+    orm,
+    server: listening
   });
 }
 

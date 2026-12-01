@@ -3,6 +3,7 @@
  * File: server.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
+import { installGracefulShutdown, readinessHandler } from '@launch-clinic/core';
 
 import {
   forklaunchExpress,
@@ -88,7 +89,13 @@ const serviceMetadata = ci.resolve(tokens.SERVICE_METADATA);
 
 //! starts the server
 // hyper-express returns a Promise from listen; nothing awaits startup here.
-void app.listen(port, host, () => {
+//! readiness (database within 2 s); liveness is the framework's /health
+app.internal.get(
+  '/health/ready',
+  readinessHandler({ service: 'ecommerce', orm })
+);
+
+const listening = app.listen(port, host, () => {
   openTelemetryCollector.info(
     `🎉 Ecommerce Server is running at http://${host}:${port} 🎉.\nAn API reference can be accessed at http://${host}:${port}/api/${version}${docsPath}`,
     {
@@ -98,4 +105,12 @@ void app.listen(port, host, () => {
         process.env.GIT_SHA ?? process.env.COMMIT_SHA ?? process.env.SOURCE_COMMIT ?? 'unknown'
     }
   );
+});
+
+//! graceful shutdown: drain requests, close the pool, log it
+installGracefulShutdown({
+  service: 'ecommerce',
+  logger: openTelemetryCollector,
+  orm,
+  server: listening
 });

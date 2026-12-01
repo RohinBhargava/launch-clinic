@@ -277,6 +277,14 @@ export const betterAuthConfig = ({
     advanced: {
       database: {
         generateId: false
+      },
+      // Session cookies are never readable from scripts, only sent to this
+      // site, and HTTPS-only wherever the service is served over HTTPS.
+      useSecureCookies: baseURL.startsWith('https://'),
+      defaultCookieAttributes: {
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: baseURL.startsWith('https://')
       }
     },
     // Better Auth owns /api/auth/* and handles its own failures, so nothing it

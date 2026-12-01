@@ -3,6 +3,7 @@
  * File: server.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
+import { installGracefulShutdown, readinessHandler } from '@launch-clinic/core';
 
 import { getEnvVar } from '@forklaunch/common';
 import { securityHeaders } from '@launch-clinic/core';
@@ -138,7 +139,13 @@ app.registerSdks(iamSdkClient);
 const serviceMetadata = ci.resolve(tokens.SERVICE_METADATA);
 const commit =
   getEnvVar('GIT_SHA') ?? getEnvVar('COMMIT_SHA') ?? getEnvVar('SOURCE_COMMIT');
-void app.listen(port, host, () => {
+//! readiness (database within 2 s); liveness is the framework's /health
+app.internal.get(
+  '/health/ready',
+  readinessHandler({ service: 'iam', orm })
+);
+
+const listening = app.listen(port, host, () => {
   openTelemetryCollector.info(
     `🎉 IAM Server ${serviceMetadata.version}${commit ? ` (${commit})` : ''} is running at http://${host}:${port} 🎉.` +
       (apiDocsEnabled()
@@ -151,4 +158,12 @@ void app.listen(port, host, () => {
       'server.port': port
     }
   );
+});
+
+//! graceful shutdown: drain requests, close the pool, log it
+installGracefulShutdown({
+  service: 'iam',
+  logger: openTelemetryCollector,
+  orm,
+  server: listening
 });
