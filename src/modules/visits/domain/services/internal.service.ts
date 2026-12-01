@@ -19,6 +19,10 @@ import { loadClinic } from '../utils/clinic.util';
 import { firstNameOf } from '../utils/reminderMessage.util';
 import type { ReminderQueueClient } from '../utils/reminderQueueClient.util';
 import { Visit } from '../../persistence/entities';
+import { recordPhiAudit } from '../utils/phiAudit.util';
+
+/** The audit trail's actor for reads made by the reminders worker. */
+export const REMINDERS_WORKER_ACTOR = 'service:reminders-worker';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const SWEEP_BATCH_SIZE = 100;
@@ -48,7 +52,7 @@ export class BaseInternalService implements InternalService {
   // pages of SWEEP_BATCH_SIZE, and the whole run holds a transaction-scoped
   // advisory lock: a run that starts while another is still going returns
   // at once instead of queueing the same visits a second time.
-  sweepReminders = async (
+  sweepRemindersExclusively = async (
     now: Date = new Date()
   ): Promise<ReminderSweepResponseDto> =>
     this.entityManager.transactional(async (em) => {
@@ -66,12 +70,14 @@ export class BaseInternalService implements InternalService {
         this.openTelemetryCollector.info(
           'Reminder sweep skipped: another sweep is still running'
         );
-        return { due: 0, queued: 0 };
+        return { due: 0, queued: 0, skipped: true };
       }
 
       const window = {
         status: VisitStatus.SCHEDULED,
         reminderSentAt: null,
+        // Only patients who agreed to reminders on at least one channel.
+        patient: { $or: [{ emailReminders: true }, { smsReminders: true }] },
         scheduledAt: { $gte: now, $lte: new Date(now.getTime() + DAY_MS) }
       };
       let due = 0;
@@ -118,7 +124,7 @@ export class BaseInternalService implements InternalService {
         due,
         queued
       });
-      return { due, queued };
+      return { due, queued, skipped: false };
     });
 
   // The two methods below run with the entity manager bound to the job's
@@ -133,10 +139,21 @@ export class BaseInternalService implements InternalService {
     );
     if (!visit) return null;
     const clinic = await loadClinic(this.entityManager);
+    // The worker reads the patient's name and contact details to send it.
+    recordPhiAudit(this.entityManager, {
+      organizationId: visit.organizationId,
+      actorId: REMINDERS_WORKER_ACTOR,
+      action: 'read',
+      entityType: 'Patient',
+      recordId: visit.patient.id
+    });
+    await this.entityManager.flush();
     return {
       visitId: visit.id,
       status: visit.status,
       alreadySent: visit.reminderSentAt != null,
+      emailConsent: visit.patient.emailReminders,
+      smsConsent: visit.patient.smsReminders,
       firstName: firstNameOf(visit.patient.name.deanon),
       email: visit.patient.email.deanon,
       phone: visit.patient.phone.deanon,

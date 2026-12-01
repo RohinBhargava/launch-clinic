@@ -9,7 +9,8 @@ import {
   CreatePatientRequestSchema,
   ListPatientsQuerySchema,
   PatientListResponseSchema,
-  PatientResponseSchema
+  PatientResponseSchema,
+  SetReminderPreferencesRequestSchema
 } from '../../domain/schemas/patients.schema';
 import { failures, staffRead, staffWrite } from './session.contract';
 
@@ -56,6 +57,21 @@ export const patientsContract = {
       auth: staffWrite,
       body: CreatePatientRequestSchema,
       responses: { 201: PatientResponseSchema, ...failures }
+    }
+  },
+  setReminderPreferences: {
+    method: 'put',
+    path: '/:id/reminder-preferences',
+    operationId: 'patients.setReminderPreferences',
+    details: {
+      name: 'Set Reminder Preferences',
+      summary:
+        'Records the patient’s choice of appointment reminders by email and by text, with when and how it was given',
+      access: 'protected',
+      auth: staffWrite,
+      params: { id: uuid },
+      body: SetReminderPreferencesRequestSchema,
+      responses: { 200: PatientResponseSchema, ...failures }
     }
   }
 } as const;

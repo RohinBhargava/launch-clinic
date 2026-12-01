@@ -85,14 +85,22 @@ export async function applyDemoData(
         )
       ).map((patient) => [patient.id, patient])
     );
+    // The sample patients are made up and their addresses cannot receive
+    // mail or texts (example.com, 555-01xx), so both reminder channels are on.
+    const demoConsent = {
+      emailReminders: true,
+      smsReminders: true,
+      remindersConsentAt: new Date(),
+      remindersConsentSource: 'demo data'
+    };
     for (const patient of clinic.patients) {
       const known = knownPatients.get(patient.id);
       if (!known) {
-        clinicEm.create(Patient, { ...patient, organizationId });
+        clinicEm.create(Patient, { ...patient, ...demoConsent, organizationId });
         result.patientsCreated++;
       } else if (options.restore) {
         const { id: _id, ...values } = patient;
-        clinicEm.assign(known, values);
+        clinicEm.assign(known, { ...values, ...demoConsent });
       }
     }
 

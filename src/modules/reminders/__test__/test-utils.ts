@@ -170,5 +170,7 @@ export const mockReminderContact = {
   phone: '+13125550101',
   scheduledAt: '2026-12-01T15:30:00.000Z',
   clinicName: 'Maple Street Clinic',
-  timezone: 'America/Chicago'
+  timezone: 'America/Chicago',
+  emailConsent: true,
+  smsConsent: true
 };

@@ -55,7 +55,11 @@ describe('Internal Routes E2E Tests', () => {
       authorization,
       body: mockVisitData(patient.body.id, hoursFromNow)
     });
-    return { authorization, id: visit.body.id as string };
+    return {
+      authorization,
+      id: visit.body.id as string,
+      patientId: patient.body.id as string
+    };
   };
 
   beforeAll(async () => {
@@ -108,13 +112,21 @@ describe('Internal Routes E2E Tests', () => {
         authorization: cancelled.authorization
       });
       const reminded = await seedVisit(CLINIC_A, 6);
-      await call('POST', `/visits/${reminded.id}/remind`, {
-        authorization: reminded.authorization
+      const em = setup.orm!.em.fork();
+      await em
+        .getConnection()
+        .execute('update visit set reminder_sent_at = now() where id = ?', [
+          reminded.id
+        ]);
+      const declined = await seedVisit(CLINIC_A, 7);
+      await call('PUT', `/patients/${declined.patientId}/reminder-preferences`, {
+        authorization: declined.authorization,
+        body: { emailReminders: false, smsReminders: false, source: 'test' }
       });
 
       const swept = await call('POST', SWEEP, { headers: scheduleHeaders() });
       expect(swept.status).toBe(200);
-      expect(swept.body).toEqual({ due: 2, queued: 2 });
+      expect(swept.body).toEqual({ due: 2, queued: 2, skipped: false });
       expect(stubs.enqueue.mock.calls.map(([job]) => job)).toEqual([
         { visitId: soonA.id, organizationId: CLINIC_A },
         { visitId: soonB.id, organizationId: CLINIC_B }
@@ -125,7 +137,7 @@ describe('Internal Routes E2E Tests', () => {
       await seedVisit(CLINIC_A, 5);
       stubs.enqueue.mockResolvedValue(false);
       const swept = await call('POST', SWEEP, { headers: scheduleHeaders() });
-      expect(swept.body).toEqual({ due: 1, queued: 0 });
+      expect(swept.body).toEqual({ due: 1, queued: 0, skipped: false });
     });
 
     it('skips a run while another sweep holds the lock', async () => {
@@ -141,10 +153,10 @@ describe('Internal Routes E2E Tests', () => {
           }
         ).execute('select pg_advisory_xact_lock(?)', [SWEEP_LOCK_KEY]);
         const swept = await call('POST', SWEEP, { headers: scheduleHeaders() });
-        expect(swept.body).toEqual({ due: 0, queued: 0 });
+        expect(swept.body).toEqual({ due: 0, queued: 0, skipped: true });
       });
       const after = await call('POST', SWEEP, { headers: scheduleHeaders() });
-      expect(after.body).toEqual({ due: 1, queued: 1 });
+      expect(after.body).toEqual({ due: 1, queued: 1, skipped: false });
     });
 
     it('works through more due visits than one batch', async () => {
@@ -175,7 +187,8 @@ describe('Internal Routes E2E Tests', () => {
       const swept = await call('POST', SWEEP, { headers: scheduleHeaders() });
       expect(swept.body).toEqual({
         due: SWEEP_BATCH_SIZE + 1,
-        queued: SWEEP_BATCH_SIZE + 1
+        queued: SWEEP_BATCH_SIZE + 1,
+        skipped: false
       });
       expect(new Set(stubs.enqueue.mock.calls.map(([job]) => job.visitId)).size)
         .toBe(SWEEP_BATCH_SIZE + 1);

@@ -94,14 +94,17 @@ describe('Reminders Routes E2E Tests', () => {
       expect(Object.keys(rows[0]).sort()).toEqual([
         'created_at',
         'dead_lettered_at',
+        'email_sent_at',
         'id',
         'last_error',
         'next_attempt_at',
         'organization_id',
         'processed',
+        'resend',
         'retention_anonymized_at',
         'retry_count',
         'sent_at',
+        'sms_sent_at',
         'trace_context',
         'updated_at',
         'visit_id'
@@ -182,6 +185,52 @@ describe('Reminders Routes E2E Tests', () => {
       expect(await sentEmails()).toHaveLength(0);
       expect(await sentTexts()).toHaveLength(0);
       expect(visits.markReminderSent).not.toHaveBeenCalled();
+    });
+
+    it('sends only the channels the patient agreed to', async () => {
+      const { service } = await delivery({
+        ...mockReminderContact,
+        smsConsent: false
+      });
+      expect(await service.deliver(job)).toBe('sent');
+      expect(await sentEmails()).toHaveLength(1);
+      expect(await sentTexts()).toHaveLength(0);
+    });
+
+    it('sends nothing when the patient agreed to no reminders', async () => {
+      const { service, visits } = await delivery({
+        ...mockReminderContact,
+        emailConsent: false,
+        smsConsent: false
+      });
+      expect(await service.deliver(job)).toBe('skipped');
+      expect(await sentEmails()).toHaveLength(0);
+      expect(await sentTexts()).toHaveLength(0);
+      expect(visits.markReminderSent).not.toHaveBeenCalled();
+    });
+
+    it('does not resend a channel an earlier attempt delivered', async () => {
+      const { service, visits } = await delivery(mockReminderContact);
+      const sent: string[] = [];
+      expect(
+        await service.deliver(
+          { ...job, emailSentAt: new Date() },
+          { onChannelSent: (channel) => void sent.push(channel) }
+        )
+      ).toBe('sent');
+      expect(await sentEmails()).toHaveLength(0);
+      expect(await sentTexts()).toHaveLength(1);
+      expect(sent).toEqual(['sms']);
+      expect(visits.markReminderSent).toHaveBeenCalledWith(job);
+    });
+
+    it('sends a reminder a person asked for again', async () => {
+      const { service } = await delivery({
+        ...mockReminderContact,
+        alreadySent: true
+      });
+      expect(await service.deliver({ ...job, resend: true })).toBe('sent');
+      expect(await sentEmails()).toHaveLength(1);
     });
 
     it('fails the job, for a retry, when neither message can be sent', async () => {

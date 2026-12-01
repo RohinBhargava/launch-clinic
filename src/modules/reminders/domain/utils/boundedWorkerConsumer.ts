@@ -44,17 +44,67 @@ export class PermanentJobError extends Error {
   }
 }
 
-const PERMANENT_STATUS = /\b(400|401|403|404|409|410|422)\b/;
+/** HTTP statuses worth another attempt: rate limiting and server-side failures. */
+const TRANSIENT_STATUS = new Set([408, 425, 429, 500, 502, 503, 504]);
+/** Node and fetch error codes for a connection that failed or timed out. */
+const TRANSIENT_CODES = new Set([
+  'ECONNRESET',
+  'ECONNREFUSED',
+  'ETIMEDOUT',
+  'EAI_AGAIN',
+  'ENOTFOUND',
+  'EPIPE',
+  'UND_ERR_CONNECT_TIMEOUT',
+  'UND_ERR_HEADERS_TIMEOUT',
+  'UND_ERR_SOCKET'
+]);
 
-/** Transient failures (network, timeouts, 5xx, 429) are retried; the rest are not. */
+function statusOf(error: unknown): number | undefined {
+  if (error && typeof error === 'object' && 'status' in error) {
+    const status = (error as { status: unknown }).status;
+    if (typeof status === 'number') return status;
+  }
+  const match = /\banswered (\d{3})\b/.exec(
+    error instanceof Error ? error.message : String(error)
+  );
+  return match ? Number(match[1]) : undefined;
+}
+
+/**
+ * Only failures known to be transient are retried: a dropped or timed-out
+ * connection, 408/425/429 and 5xx answers. Anything else (a refusal, a
+ * validation error, a bug) goes straight to the dead-letter set, where a
+ * person can look at it and requeue it.
+ */
 export function isRetryable(error: unknown): boolean {
   if (error instanceof PermanentJobError) return false;
-  if (error instanceof TypeError || error instanceof SyntaxError) {
-    // fetch reports network failures as TypeError
-    return error instanceof TypeError;
+  if (error instanceof Error) {
+    if (error.name === 'AbortError' || error.name === 'TimeoutError')
+      return true;
+    const code = (error as { code?: unknown }).code;
+    const cause = (error as { cause?: { code?: unknown } }).cause;
+    if (typeof code === 'string' && TRANSIENT_CODES.has(code)) return true;
+    if (typeof cause?.code === 'string' && TRANSIENT_CODES.has(cause.code))
+      return true;
+    // fetch reports a network failure as `TypeError: fetch failed`.
+    if (error instanceof TypeError && /fetch failed/i.test(error.message))
+      return true;
   }
-  const message = error instanceof Error ? error.message : String(error);
-  return !PERMANENT_STATUS.test(message);
+  if (error instanceof ReminderChannelsFailedError)
+    return error.causes.some(isRetryable);
+  const status = statusOf(error);
+  return status !== undefined && TRANSIENT_STATUS.has(status);
+}
+
+/** Every channel of a reminder failed; retryable when any cause is. */
+export class ReminderChannelsFailedError extends Error {
+  constructor(
+    message: string,
+    readonly causes: unknown[]
+  ) {
+    super(message);
+    this.name = 'ReminderChannelsFailedError';
+  }
 }
 
 const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/g;

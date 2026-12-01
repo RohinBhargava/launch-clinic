@@ -5,7 +5,7 @@ import { Empty, Failed, Loading, Note, useAction, useLoad } from '../ui';
 
 type Reveal = { busy?: boolean; error?: string; record?: Patient; at?: string };
 
-const blank: NewPatient = { name: '', email: '', phone: '', dateOfBirth: '', notes: '' };
+const blank: NewPatient = { name: '', email: '', phone: '', dateOfBirth: '', notes: '', emailReminders: true, smsReminders: false };
 
 function AddPatient({ onDone, onClose }: { onDone: (patient: Patient) => void; onClose: () => void }) {
   const [form, setForm] = useState(blank);
@@ -54,6 +54,17 @@ function AddPatient({ onDone, onClose }: { onDone: (patient: Patient) => void; o
         Notes (optional)
         <textarea rows={2} value={form.notes} onChange={set('notes')} />
       </label>
+      <fieldset className="stack">
+        <legend className="muted small">Appointment reminders the patient agreed to</legend>
+        <label className="check">
+          <input type="checkbox" checked={form.emailReminders === true} onChange={event => setForm({ ...form, emailReminders: event.target.checked })} />
+          By email
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={form.smsReminders === true} onChange={event => setForm({ ...form, smsReminders: event.target.checked })} />
+          By text message
+        </label>
+      </fieldset>
       <div className="row-actions">
         <span className="muted small">Private fields are stored encrypted.</span>
         <button className="solid-btn" disabled={create.busy}>
@@ -157,6 +168,15 @@ export function Patients() {
                         <div className="mock-row">
                           <span className="muted label">Notes</span>
                           <span>{state.record.notes}</span>
+                        </div>
+                      )}
+                      {state.record.emailReminders !== undefined && (
+                        <div className="mock-row">
+                          <span className="muted label">Reminders</span>
+                          <span>
+                            {[state.record.emailReminders && 'Email', state.record.smsReminders && 'Text'].filter(Boolean).join(', ') || 'None'}
+                            {state.record.remindersConsentSource && <span className="muted"> · {state.record.remindersConsentSource}</span>}
+                          </span>
                         </div>
                       )}
                       <div className="mock-note">Reveal recorded · {state.at}</div>

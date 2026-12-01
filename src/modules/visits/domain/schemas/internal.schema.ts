@@ -4,18 +4,20 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { boolean, enum_, number, string } from '@forklaunch/validator/zod';
+import { boolean, enum_, number, string, uuid } from '@forklaunch/validator/zod';
 import { VisitStatus } from '../enum/visitStatus.enum';
 
 export const ReminderSweepResponseSchema = {
   // visits in the next 24 hours with no reminder sent
   due: number,
   // jobs handed to the reminders worker by this call
-  queued: number
+  queued: number,
+  // true when another sweep was still running, so this one did nothing
+  skipped: boolean
 };
 
 export const ReminderOrganizationSchema = {
-  organizationId: string
+  organizationId: uuid
 };
 
 // What the reminders worker needs to write a reminder. Never the reason for
@@ -24,6 +26,9 @@ export const ReminderContactResponseSchema = {
   visitId: string,
   status: enum_(VisitStatus),
   alreadySent: boolean,
+  // the patient agreed to reminders by email / by text
+  emailConsent: boolean,
+  smsConsent: boolean,
   firstName: string,
   email: string,
   phone: string,

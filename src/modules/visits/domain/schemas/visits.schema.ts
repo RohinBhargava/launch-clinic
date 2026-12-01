@@ -59,6 +59,8 @@ export const ListVisitsQuerySchema = {
   to: optional(string.max(40)),
   // One page of the schedule: at most MAX_VISIT_PAGE_SIZE visits.
   limit: optional(string.regex(/^\d{1,4}$/)),
+  // Keyset paging: the id of the last visit of the previous page.
+  after: optional(uuid),
   offset: optional(string.regex(/^\d{1,7}$/))
 };
 
@@ -137,15 +139,11 @@ export const VisitEstimateResponseSchema = {
   lines: array({ label: string, cents: number })
 };
 
-const ChannelResultSchema = {
-  sent: boolean,
-  messageId: optional(string),
-  error: optional(string)
-};
-
+// A reminder asked for by a person is queued for the reminders worker, which
+// sends it on the channels the patient agreed to.
 export const VisitReminderResponseSchema = {
   visitId: string,
-  reminderSentAt: string,
-  email: ChannelResultSchema,
-  sms: ChannelResultSchema
+  // false when a reminder for this visit was already waiting to be sent
+  queued: boolean,
+  channels: { email: boolean, sms: boolean }
 };

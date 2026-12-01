@@ -107,6 +107,13 @@ pub struct RemindersEnqueueReminderRequestBody {
     #[serde(deserialize_with = "deserialize_required_field")]
     #[serde(rename = "organizationId")]
     pub organization_id: String,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "resend")]
+    pub resend: Option<bool>,
     #[serde(deserialize_with = "deserialize_required_field")]
     #[serde(rename = "visitId")]
     pub visit_id: String,

@@ -26,7 +26,11 @@ import {
 const stubs = vi.hoisted(() => ({
   checkCodes: vi.fn(),
   checkClaim: vi.fn(),
-  estimate: vi.fn()
+  estimate: vi.fn(),
+  enqueue: vi.fn()
+}));
+vi.mock('../domain/utils/reminderQueueClient.util', () => ({
+  createReminderQueueClient: () => ({ enqueue: stubs.enqueue })
 }));
 vi.mock('../domain/utils/codingClient.util', async (original) => ({
   ...(await original<typeof import('../domain/utils/codingClient.util')>()),
@@ -64,6 +68,8 @@ describe('Visits Routes E2E Tests', () => {
     stubs.checkCodes.mockReset();
     stubs.checkClaim.mockReset();
     stubs.estimate.mockReset();
+    stubs.enqueue.mockReset();
+    stubs.enqueue.mockResolvedValue(true);
     await call('PUT', '/clinic', {
       authorization,
       body: { name: 'Maple Street Clinic', timezone: 'America/Chicago' }
@@ -449,32 +455,50 @@ describe('Visits Routes E2E Tests', () => {
   });
 
   describe('remind', () => {
-    it('emails and texts the time and the clinic, and nothing about why', async () => {
+    it('queues the reminder for the worker, on the channels the patient agreed to', async () => {
       const visit = await createVisit();
       const reminded = await call('POST', `/visits/${visit.id}/remind`, {
         authorization
       });
       expect(reminded.status).toBe(200);
-      expect(reminded.body.email.sent).toBe(true);
-      expect(reminded.body.sms.sent).toBe(true);
+      expect(reminded.body).toEqual({
+        visitId: visit.id,
+        queued: true,
+        channels: { email: true, sms: false }
+      });
+      // Only ids go on the queue; the request does not wait for delivery.
+      expect(stubs.enqueue).toHaveBeenCalledWith({
+        visitId: visit.id,
+        organizationId: expect.any(String),
+        resend: false
+      });
+      expect(await sentEmails()).toHaveLength(0);
+      expect(await sentTexts()).toHaveLength(0);
+    });
 
-      const emails = await sentEmails();
-      const texts = await sentTexts();
-      expect(emails).toHaveLength(1);
-      expect(texts).toHaveLength(1);
-      const everything = JSON.stringify([emails, texts]);
-      expect(JSON.stringify(emails)).toContain('Hi Juniper');
-      expect(everything).toContain('Maple Street Clinic');
-      // The text names the clinic and the time, not the patient.
-      expect(JSON.stringify(texts)).toContain('Maple Street Clinic');
-      expect(texts[0].body).not.toContain('Juniper');
-      // Not the family name, not the reason, not the patient's notes.
-      expect(everything).not.toContain('Fakewell');
-      expect(everything).not.toMatch(/blood pressure/i);
-      expect(everything).not.toMatch(/penicillin/i);
+    it('does not echo the queue failure to the caller', async () => {
+      stubs.enqueue.mockRejectedValue(
+        new Error('connect ECONNREFUSED 10.0.0.12:8005 secret-detail')
+      );
+      const visit = await createVisit();
+      const reminded = await call('POST', `/visits/${visit.id}/remind`, {
+        authorization
+      });
+      expect(reminded.status).toBe(502);
+      expect(JSON.stringify(reminded.body)).not.toContain('secret-detail');
+    });
 
-      const read = await call('GET', `/visits/${visit.id}`, { authorization });
-      expect(read.body.reminderSentAt).toBeDefined();
+    it('refuses when the patient agreed to no reminders', async () => {
+      await call('PUT', `/patients/${patientId}/reminder-preferences`, {
+        authorization,
+        body: { emailReminders: false, smsReminders: false, source: 'test' }
+      });
+      const visit = await createVisit();
+      const reminded = await call('POST', `/visits/${visit.id}/remind`, {
+        authorization
+      });
+      expect(reminded.status).toBe(409);
+      expect(stubs.enqueue).not.toHaveBeenCalled();
     });
   });
 

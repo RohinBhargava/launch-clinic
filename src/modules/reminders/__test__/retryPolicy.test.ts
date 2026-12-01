@@ -1,0 +1,48 @@
+import {
+  isRetryable,
+  PermanentJobError,
+  ReminderChannelsFailedError
+} from '../domain/utils/boundedWorkerConsumer';
+
+const withStatus = (status: number) =>
+  Object.assign(new Error(`gateway answered ${status}`), { status });
+
+describe('which reminder failures are retried', () => {
+  it.each([
+    ['a 503 from the gateway', withStatus(503)],
+    ['a 429 from the gateway', withStatus(429)],
+    ['a timeout', Object.assign(new Error('slow'), { name: 'TimeoutError' })],
+    ['a reset connection', Object.assign(new Error('reset'), { code: 'ECONNRESET' })],
+    ['fetch failing to connect', new TypeError('fetch failed')],
+    ['visits answering 502', new Error('The visits service answered 502.')]
+  ])('retries %s', (_case, error) => {
+    expect(isRetryable(error)).toBe(true);
+  });
+
+  it.each([
+    ['a 422 refusal (suppressed address)', withStatus(422)],
+    ['a 400', withStatus(400)],
+    ['visits answering 404', new Error('The visits service answered 404.')],
+    ['a programming error', new TypeError("Cannot read properties of undefined (reading 'x')")],
+    ['an unknown error', new Error('something else')],
+    ['a permanent job error', new PermanentJobError('no')]
+  ])('dead-letters %s', (_case, error) => {
+    expect(isRetryable(error)).toBe(false);
+  });
+
+  it('retries a reminder when any failed channel can be retried', () => {
+    expect(
+      isRetryable(
+        new ReminderChannelsFailedError('both failed', [
+          withStatus(422),
+          withStatus(503)
+        ])
+      )
+    ).toBe(true);
+    expect(
+      isRetryable(
+        new ReminderChannelsFailedError('both failed', [withStatus(422)])
+      )
+    ).toBe(false);
+  });
+});

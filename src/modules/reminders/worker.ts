@@ -13,6 +13,7 @@ import { setupRls, setupTenantFilter } from '@forklaunch/core/persistence';
 import dotenv from 'dotenv';
 import { createDependencyContainer } from './registrations';
 import type { RemindersEventRecord } from './persistence/entities';
+import { RemindersEventRecord as RemindersEventRecordEntity } from './persistence/entities';
 import {
   describeJobError,
   isRetryable
@@ -39,10 +40,26 @@ const processEvents: WorkerProcessFunction<RemindersEventRecord> =
     for (const event of events) {
       try {
         await reminderDelivery.deliver(event, {
-          // Recorded on the job before visits is told, so a redelivered job
-          // whose first run sent the message does not send it again.
-          onSent: () => {
+          // Each marker is written to the job row the moment its message went
+          // out, before anything else can fail, so a redelivered job never
+          // sends the same channel twice.
+          onChannelSent: async (channel) => {
+            const at = new Date();
+            const field = channel === 'email' ? 'emailSentAt' : 'smsSentAt';
+            event[field] = at;
+            await orm.em
+              .fork()
+              .nativeUpdate(RemindersEventRecordEntity, { id: event.id }, {
+                [field]: at
+              });
+          },
+          onSent: async () => {
             event.sentAt = new Date();
+            await orm.em
+              .fork()
+              .nativeUpdate(RemindersEventRecordEntity, { id: event.id }, {
+                sentAt: event.sentAt
+              });
           }
         });
         event.processed = true;

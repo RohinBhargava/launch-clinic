@@ -1753,6 +1753,143 @@ impl Client {
             _ => Err(SdkError::Contract("undeclared response status or content type")),
         }
     }
+    /// Serialize a schema-typed body before constructing the transport request.
+    pub fn patients_set_reminder_preferences_request(
+        &self,
+        input: PatientsSetReminderPreferencesRequest,
+    ) -> Result<SdkRequest, serde_json::Error> {
+        self.patients_set_reminder_preferences_raw_request(PatientsSetReminderPreferencesRequest::<
+            String,
+        > {
+            params: input.params,
+            query: input.query,
+            headers: input.headers,
+            body: input.body.map(|body| serde_json::to_string(&body)).transpose()?,
+        })
+    }
+    /// Execute a schema-typed request. Raw encoded bytes require the explicit `_raw` method.
+    pub async fn patients_set_reminder_preferences(
+        &self,
+        input: PatientsSetReminderPreferencesRequest,
+    ) -> Result<PatientsSetReminderPreferencesResponses, SdkError> {
+        let input = PatientsSetReminderPreferencesRequest::<String> {
+            params: input.params,
+            query: input.query,
+            headers: input.headers,
+            body: input
+                .body
+                .map(|body| serde_json::to_string(&body))
+                .transpose()
+                .map_err(SdkError::Encode)?,
+        };
+        self.patients_set_reminder_preferences_raw(input).await
+    }
+    /// Construct a transport request from explicitly encoded wire data.
+    pub fn patients_set_reminder_preferences_raw_request(
+        &self,
+        input: PatientsSetReminderPreferencesRequest<String>,
+    ) -> Result<SdkRequest, serde_json::Error> {
+        let path = runtime::path_with_params(
+            "/patients/{id}/reminder-preferences",
+            &runtime::request_fields(&input.params)?,
+        );
+        Ok(SdkRequest {
+            method: "PUT",
+            url: format!("{}{}", self.runtime.base_url(), path),
+            query: input.query,
+            headers: input.headers,
+            body: input.body,
+            body_bytes: None,
+            multipart: None,
+            content_type: "application/json",
+        })
+    }
+    pub async fn patients_set_reminder_preferences_raw(
+        &self,
+        input: PatientsSetReminderPreferencesRequest<String>,
+    ) -> Result<PatientsSetReminderPreferencesResponses, SdkError> {
+        let request = self
+            .patients_set_reminder_preferences_raw_request(input)
+            .map_err(SdkError::Encode)?;
+        let response = self.runtime.execute(request).await?;
+        let status = response.status().as_u16();
+        let _content_type = runtime::response_content_type(&response)?;
+        match status {
+            200 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
+                        response,
+                        schemas::PATIENTS_CREATE_PATIENT_STATUS201_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(PatientsSetReminderPreferencesResponses::Status200(body))
+            }
+            400 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::VISITS_LIST_VISITS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(PatientsSetReminderPreferencesResponses::Status400(body))
+            }
+            401 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::VISITS_LIST_VISITS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(PatientsSetReminderPreferencesResponses::Status401(body))
+            }
+            403 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::VISITS_LIST_VISITS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(PatientsSetReminderPreferencesResponses::Status403(body))
+            }
+            404 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::VISITS_LIST_VISITS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(PatientsSetReminderPreferencesResponses::Status404(body))
+            }
+            409 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::VISITS_LIST_VISITS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(PatientsSetReminderPreferencesResponses::Status409(body))
+            }
+            500 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::VISITS_LIST_VISITS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(PatientsSetReminderPreferencesResponses::Status500(body))
+            }
+            502 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::VISITS_LIST_VISITS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(PatientsSetReminderPreferencesResponses::Status502(body))
+            }
+            _ => Err(SdkError::Contract("undeclared response status or content type")),
+        }
+    }
     /// Construct a transport request.
     #[must_use]
     pub fn internal_sweep_reminders_request(

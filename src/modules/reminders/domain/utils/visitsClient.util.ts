@@ -9,6 +9,7 @@ import {
 } from '@launch-clinic/monitoring';
 import { universalSdk } from '@forklaunch/universal-sdk';
 import type { VisitsSdkClient } from '@launch-clinic/visits';
+import { SERVICE_CALL_TIMEOUT_MS, withDeadline } from './deadline.util';
 
 // Who to remind about a visit, when it is and at which clinic. Nothing about
 // why: the visits service never hands the reason or a note to this worker.
@@ -22,6 +23,9 @@ export interface ReminderContact {
   scheduledAt: string;
   clinicName: string;
   timezone: string;
+  /** The patient agreed to reminders by email / by text. */
+  emailConsent: boolean;
+  smsConsent: boolean;
 }
 
 export interface VisitsClient {
@@ -47,10 +51,14 @@ export function createVisitsClient(options: {
       throw new Error('Set VISITS_URL to reach the visits service.');
     // Built on first use, and again after a failure (the other service may
     // simply not be up yet).
-    sdk ??= universalSdk<VisitsSdkClient>({
-      host: options.visitsUrl,
-      registryOptions: { path: 'api/v1/openapi' }
-    }).catch((error: unknown) => {
+    sdk ??= withDeadline(
+      universalSdk<VisitsSdkClient>({
+        host: options.visitsUrl,
+        registryOptions: { path: 'api/v1/openapi' }
+      }),
+      SERVICE_CALL_TIMEOUT_MS,
+      'visits SDK registry'
+    ).catch((error: unknown) => {
       sdk = undefined;
       throw error;
     });
@@ -64,7 +72,7 @@ export function createVisitsClient(options: {
         'visits',
         'getReminderContact',
         () =>
-          visits.internal.getReminderContact({
+          withDeadline(visits.internal.getReminderContact({
             params: { id: visitId },
             query: { organizationId },
             headers: {
@@ -75,12 +83,20 @@ export function createVisitsClient(options: {
                 path: `/internal/visits/${visitId}/reminder-contact`
               })
             }
-          })
+          }), SERVICE_CALL_TIMEOUT_MS, 'visits getReminderContact')
       );
       if (response.code === 404) return undefined;
       if (response.code !== 200)
         throw new Error(`The visits service answered ${response.code}.`);
-      return response.response;
+      const contact = response.response as Partial<ReminderContact> &
+        Omit<ReminderContact, 'emailConsent' | 'smsConsent'>;
+      // A visits release from before consent was recorded sends neither
+      // field; only an explicit false withholds a channel.
+      return {
+        ...contact,
+        emailConsent: contact.emailConsent !== false,
+        smsConsent: contact.smsConsent !== false
+      };
     },
     async markReminderSent({ visitId, organizationId }) {
       const visits = await client();
@@ -90,7 +106,7 @@ export function createVisitsClient(options: {
         'visits',
         'markReminderSent',
         () =>
-          visits.internal.markReminderSent({
+          withDeadline(visits.internal.markReminderSent({
             params: { id: visitId },
             body,
             headers: {
@@ -102,7 +118,7 @@ export function createVisitsClient(options: {
                 body
               })
             }
-          })
+          }), SERVICE_CALL_TIMEOUT_MS, 'visits markReminderSent')
       );
       if (response.code !== 200)
         throw new Error(`The visits service answered ${response.code}.`);

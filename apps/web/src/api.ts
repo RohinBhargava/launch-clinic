@@ -178,8 +178,9 @@ export type ClaimCheck = {
   checkedAt: string;
 };
 export type VisitEstimate = { visitId: string; estimateCents: number; lines: { label: string; cents: number }[] };
-type Channel = { sent: boolean; messageId?: string; error?: string };
-export type VisitReminder = { visitId: string; reminderSentAt: string; email: Channel; sms: Channel };
+// The reminder is queued; the reminders worker sends it on the channels the
+// patient agreed to.
+export type VisitReminder = { visitId: string; queued: boolean; channels: { email: boolean; sms: boolean } };
 export type PatientSummary = { id: string; name: string; birthYear: string; phoneMasked: string };
 export type Patient = {
   id: string;
@@ -189,9 +190,21 @@ export type Patient = {
   phone?: string;
   dateOfBirth?: string;
   notes?: string;
+  emailReminders?: boolean;
+  smsReminders?: boolean;
+  remindersConsentAt?: string;
+  remindersConsentSource?: string;
   createdAt: string;
 };
-export type NewPatient = { name: string; email: string; phone: string; dateOfBirth: string; notes?: string };
+export type NewPatient = {
+  name: string;
+  email: string;
+  phone: string;
+  dateOfBirth: string;
+  notes?: string;
+  emailReminders?: boolean;
+  smsReminders?: boolean;
+};
 export type NewVisit = {
   patientId: string;
   scheduledAt: string;

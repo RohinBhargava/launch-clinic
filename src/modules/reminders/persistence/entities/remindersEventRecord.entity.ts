@@ -16,6 +16,8 @@ export const RemindersEventRecord = defineComplianceEntity({
     visitId: fp.string().index().compliance('none'),
     organizationId: fp.string().index().compliance('none'),
     processed: fp.boolean().compliance('none'),
+    // Queued by a person from the visit, so an earlier reminder does not stop it.
+    resend: fp.boolean().default(false).compliance('none'),
     retryCount: fp.integer().compliance('none'),
     // When a failed job may run again (exponential backoff with jitter).
     nextAttemptAt: fp.datetime().nullable().index().compliance('none'),
@@ -27,6 +29,10 @@ export const RemindersEventRecord = defineComplianceEntity({
     // Set once a message reached the patient, so a redelivered job never
     // sends a second reminder.
     sentAt: fp.datetime().nullable().compliance('none'),
+    // Set as soon as each channel delivered, so a job retried after a partial
+    // send repeats only the channel that did not go out.
+    emailSentAt: fp.datetime().nullable().compliance('none'),
+    smsSentAt: fp.datetime().nullable().compliance('none'),
     // Trace context and request id of the request that queued the job.
     traceContext: fp
       .json<{

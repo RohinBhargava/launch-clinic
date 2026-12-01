@@ -17,7 +17,10 @@ import {
 // the worker asks the visits service for what the message needs when it runs.
 export const EnqueueReminderRequestSchema = {
   visitId: uuid,
-  organizationId: uuid
+  organizationId: uuid,
+  // A person asked for it from the visit: sent even when a reminder for the
+  // visit already went out.
+  resend: optional(boolean)
 };
 
 export const EnqueueReminderResponseSchema = {

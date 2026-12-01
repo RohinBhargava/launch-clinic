@@ -243,6 +243,68 @@ describe('Patients Routes E2E Tests', () => {
       ]);
     });
 
+    it('pages by keyset after a given patient', async () => {
+      const ids: string[] = [];
+      for (let i = 0; i < 3; i++)
+        ids.push(
+          (
+            await call('POST', '/patients', {
+              authorization: clinicA,
+              body: { ...mockPatientData, name: `Patient ${i}` }
+            })
+          ).body.id
+        );
+      const next = await call('GET', `/patients?limit=2&after=${ids[0]}`, {
+        authorization: clinicA
+      });
+      expect(next.body.map((p: { name: string }) => p.name)).toEqual([
+        'Patient 1',
+        'Patient 2'
+      ]);
+    });
+
+    it('records a read for every patient a list shows', async () => {
+      const created = await call('POST', '/patients', {
+        authorization: clinicA,
+        body: mockPatientData
+      });
+      await call('GET', '/patients', { authorization: clinicA });
+      const rows = await setup.orm!.em
+        .getConnection()
+        .execute(
+          "select action from phi_audit_event where record_id = ? and action = 'read'",
+          [created.body.id]
+        );
+      expect(rows).toHaveLength(1);
+    });
+
+    it('records reminder choices with when and how they were given', async () => {
+      const created = await call('POST', '/patients', {
+        authorization: clinicA,
+        body: mockPatientData
+      });
+      expect(created.body).toMatchObject({
+        emailReminders: true,
+        smsReminders: false,
+        remindersConsentSource: 'registration'
+      });
+      const changed = await call(
+        'PUT',
+        `/patients/${created.body.id}/reminder-preferences`,
+        {
+          authorization: clinicA,
+          body: { smsReminders: true, source: 'asked at the front desk' }
+        }
+      );
+      expect(changed.status).toBe(200);
+      expect(changed.body).toMatchObject({
+        emailReminders: true,
+        smsReminders: true,
+        remindersConsentSource: 'asked at the front desk'
+      });
+      expect(changed.body.remindersConsentAt).toBeDefined();
+    });
+
     it('records who created and who read a patient, and the rows cannot be changed', async () => {
       const created = await call('POST', '/patients', {
         authorization: clinicA,

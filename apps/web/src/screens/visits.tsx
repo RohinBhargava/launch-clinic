@@ -211,29 +211,18 @@ function Detail({ id, timeZone, onChanged, onClose }: { id: string; timeZone?: s
                 <span className="muted small">Date, time and clinic name only. Never the reason.</span>
                 <button type="button" className="ghost-btn" disabled={anyBusy} onClick={async () => {
                   const result = await reminder.run(() => visitsApi.remindVisit(id));
-                  if (result) {
-                    setFresh({ ...visit, reminderSentAt: result.reminderSentAt });
-                    onChanged();
-                  }
+                  if (result) onChanged();
                 }}>
-                  {reminder.busy ? 'Sending…' : visit.reminderSentAt ? 'Send again' : 'Send reminder'}
+                  {reminder.busy ? 'Queueing…' : visit.reminderSentAt ? 'Send again' : 'Send reminder'}
                 </button>
               </div>
               {reminder.result && (
-                <>
-                  {(['email', 'sms'] as const).map(channel => {
-                    const outcome = reminder.result![channel];
-                    return (
-                      <div className="mock-row" key={channel}>
-                        <span>{channel === 'email' ? 'Email' : 'Text'}</span>
-                        <span className="muted clip">{outcome.sent ? '' : outcome.error || 'Not sent'}</span>
-                        <span className="row-end">
-                          <Pill tone={outcome.sent ? 'ok' : 'bad'}>{outcome.sent ? 'Sent' : 'Failed'}</Pill>
-                        </span>
-                      </div>
-                    );
-                  })}
-                </>
+                <Note tone="ok">
+                  {reminder.result.queued ? 'Reminder queued' : 'A reminder is already waiting to be sent'}
+                  {' by '}
+                  {[reminder.result.channels.email && 'email', reminder.result.channels.sms && 'text'].filter(Boolean).join(' and ')}.
+                  {' It goes out within a minute.'}
+                </Note>
               )}
               {reminder.error && <Note tone="bad">Reminder failed. {reminder.error}</Note>}
             </>

@@ -9,7 +9,8 @@ import { forklaunchRouter, schemaValidator } from '@launch-clinic/core';
 import {
   listPatients,
   getPatient,
-  createPatient
+  createPatient,
+  setReminderPreferences
 } from '../controllers/patients.controller';
 import { ci, tokens } from '../../bootstrapper';
 
@@ -35,4 +36,8 @@ export const getPatientRoute = patientsRouter.get(
 export const createPatientRoute = patientsRouter.post(
   patientsContract.createPatient.path,
   createPatient
+);
+export const setReminderPreferencesRoute = patientsRouter.put(
+  patientsContract.setReminderPreferences.path,
+  setReminderPreferences
 );

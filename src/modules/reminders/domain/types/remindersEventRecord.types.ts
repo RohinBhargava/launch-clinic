@@ -14,7 +14,10 @@ export interface RemindersEventRecord extends WorkerEventEntity {
   nextAttemptAt?: Date | null;
   deadLetteredAt?: Date | null;
   lastError?: string | null;
+  resend?: boolean;
   sentAt?: Date | null;
+  emailSentAt?: Date | null;
+  smsSentAt?: Date | null;
   traceContext?: {
     traceparent?: string;
     tracestate?: string;

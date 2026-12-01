@@ -7,9 +7,9 @@
 import { boolean, string } from '@forklaunch/validator/zod';
 
 export const SetClinicRequestSchema = {
-  name: string,
+  name: string.max(200),
   // IANA time zone, for example America/Chicago
-  timezone: string
+  timezone: string.max(64)
 };
 
 export const ClinicResponseSchema = {

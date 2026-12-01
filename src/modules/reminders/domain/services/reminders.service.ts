@@ -53,6 +53,7 @@ export class BaseRemindersService implements RemindersService {
       organizationId: data.organizationId,
       processed: false,
       retryCount: 0,
+      resend: data.resend === true,
       traceContext: captureJobTraceContext(),
       createdAt: new Date(),
       updatedAt: new Date()

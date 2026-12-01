@@ -5,15 +5,17 @@
  */
 
 import {
-  type EmailClient,
   type ModelGatewayClient,
-  OpenTelemetryCollector,
-  SmsClient
+  OpenTelemetryCollector
 } from '@forklaunch/core/http';
 import { EntityManager, FilterQuery } from '@mikro-orm/core';
 
 import { assertRecipientApproved } from '@launch-clinic/core';
-import { Metrics, recordBusinessEvent } from '@launch-clinic/monitoring';
+import {
+  Metrics,
+  recordBusinessEvent,
+  safeErrorFields
+} from '@launch-clinic/monitoring';
 import { VisitCodeKind } from '../enum/visitCodeKind.enum';
 import { VisitCodeStatus } from '../enum/visitCodeStatus.enum';
 import { VisitStatus } from '../enum/visitStatus.enum';
@@ -30,15 +32,10 @@ import {
   VisitResponseDto,
   VisitSummaryDto
 } from '../types/visits.types';
-import { loadClinic } from '../utils/clinic.util';
 import { ClinicError, parseDateTime } from '../utils/clinicError.util';
 import { codesWrittenIn, type CodingClient } from '../utils/codingClient.util';
 import type { PricingClient } from '../utils/pricingClient.util';
-import {
-  firstNameOf,
-  reminderEmail,
-  reminderText
-} from '../utils/reminderMessage.util';
+import type { ReminderQueueClient } from '../utils/reminderQueueClient.util';
 import { Patient, Visit } from '../../persistence/entities';
 import { MAX_VISIT_PAGE_SIZE } from '../schemas/visits.schema';
 import { pageOf } from '../utils/page.util';
@@ -48,15 +45,12 @@ import { recordPhiAudit } from '../utils/phiAudit.util';
 // are built only when a route needs them, so the service still runs where the
 // managed gateway is not configured.
 export type VisitsServiceClients = {
-  email: () => EmailClient;
-  sms: SmsClient;
   models: () => ModelGatewayClient;
   coding: CodingClient;
   pricing: PricingClient;
+  reminders: ReminderQueueClient;
   summaryModel: string;
 };
-
-type ChannelResult = { sent: boolean; messageId?: string; error?: string };
 
 // How long completing a visit waits for the coding service before going on
 // without checked codes, and how long a claim check waits for it.
@@ -177,11 +171,28 @@ export class BaseVisitsService implements VisitsService {
         ...(query.to ? { $lte: parseDateTime(query.to, 'to') } : {})
       };
     const page = pageOf(query, MAX_VISIT_PAGE_SIZE);
+    // Keyset paging: continue after the given visit in (scheduledAt, id)
+    // order, without scanning the rows before it.
+    if (query.after) {
+      const anchor = await this.entityManager.findOne(
+        Visit,
+        { id: query.after },
+        { fields: ['id', 'scheduledAt'] }
+      );
+      if (!anchor) throw new ClinicError(400, 'after must be a visit in the list.');
+      Object.assign(where, {
+        $or: [
+          { scheduledAt: { $gt: anchor.scheduledAt } },
+          { scheduledAt: anchor.scheduledAt, id: { $gt: anchor.id } }
+        ]
+      });
+    }
     // Only what the schedule shows: no reason, notes, summary or codes.
-    const visits = await this.entityManager.find(Visit, where, {
+    const visits = (await this.entityManager.find(Visit, where, {
       populate: ['patient'],
       fields: [
         'id',
+        'organizationId',
         'scheduledAt',
         'visitType',
         'durationMinutes',
@@ -193,10 +204,14 @@ export class BaseVisitsService implements VisitsService {
       ],
       orderBy: { scheduledAt: 'ASC', id: 'ASC' },
       limit: page.limit,
-      offset: page.offset
-    });
+      offset: query.after ? 0 : page.offset
+    })) as unknown as Visit[];
+    // Each listed visit shows its patient's name: one audit row per record,
+    // written together in one flush.
+    for (const visit of visits) this.audit(visit, 'read');
+    if (visits.length > 0) await this.entityManager.flush();
     // toSummaryDto reads only the fields selected above.
-    return (visits as unknown as Visit[]).map(toSummaryDto);
+    return visits.map(toSummaryDto);
   };
 
   getVisit = async (
@@ -261,6 +276,9 @@ export class BaseVisitsService implements VisitsService {
     return toVisitDto(visit);
   };
 
+  // A person asks for a reminder: it is queued for the reminders worker,
+  // which sends it on the channels the patient agreed to, retries failures
+  // and records when it went out. The request does not wait for delivery.
   sendVisitReminder = async (id: string): Promise<VisitReminderResponseDto> => {
     const visit = await this.requireVisit(id);
     if (visit.status !== VisitStatus.SCHEDULED)
@@ -268,72 +286,38 @@ export class BaseVisitsService implements VisitsService {
         409,
         `A ${visit.status} visit does not get a reminder.`
       );
-    const clinic = await loadClinic(this.entityManager);
-    // When and where. Nothing about why, and no name in the text message.
-    const when = {
-      clinicName: clinic.name,
-      scheduledAt: visit.scheduledAt,
-      timezone: clinic.timezone
+    const channels = {
+      email: visit.patient.emailReminders,
+      sms: visit.patient.smsReminders
     };
-    const message = reminderEmail({
-      ...when,
-      firstName: firstNameOf(visit.patient.name.deanon)
-    });
-    const text = reminderText(when);
-
-    const attempt = async (
-      send: () => Promise<{ messageId: string }>
-    ): Promise<ChannelResult> => {
-      try {
-        return { sent: true, messageId: (await send()).messageId };
-      } catch (error) {
-        return {
-          sent: false,
-          error: error instanceof Error ? error.message : 'failed'
-        };
-      }
-    };
-    const email = await attempt(() =>
-      this.clients.email().send({
-        to: visit.patient.email.deanon,
-        subject: message.subject,
-        text: message.text,
-        tags: { kind: 'visit-reminder' }
-      })
-    );
-    const sms = await attempt(() =>
-      this.clients.sms.send({
-        to: visit.patient.phone.deanon,
-        body: text,
-        purpose: 'transactional'
-      })
-    );
-    if (!email.sent && !sms.sent)
+    if (!channels.email && !channels.sms)
+      throw new ClinicError(
+        409,
+        'This patient has not agreed to reminders by email or text.'
+      );
+    let queued;
+    try {
+      queued = await this.clients.reminders.enqueue({
+        visitId: visit.id,
+        organizationId: visit.organizationId,
+        resend: visit.reminderSentAt != null
+      });
+    } catch (error) {
+      this.openTelemetryCollector.error('Reminder could not be queued', {
+        operation: 'sendVisitReminder',
+        visitId: visit.id,
+        ...safeErrorFields(error)
+      });
       throw new ClinicError(
         502,
-        `The reminder could not be sent. Email: ${email.error}. Text: ${sms.error}.`
+        'The reminder could not be queued. Try again in a moment.'
       );
-
-    const reminderSentAt = new Date();
-    this.entityManager.assign(visit, { reminderSentAt });
-    // The patient's contact details were read to send it.
-    this.audit(visit, 'read');
-    await this.entityManager.flush();
-    recordBusinessEvent(this.openTelemetryCollector, 'reminder_sent', {
-      email: email.sent,
-      sms: sms.sent
-    });
-    this.openTelemetryCollector.info('Visit reminder sent', {
-      id: visit.id,
-      email: email.sent,
-      sms: sms.sent
-    });
-    return {
+    }
+    this.openTelemetryCollector.info('Visit reminder queued', {
       visitId: visit.id,
-      reminderSentAt: reminderSentAt.toISOString(),
-      email,
-      sms
-    };
+      queued
+    });
+    return { visitId: visit.id, queued, channels };
   };
 
   completeVisit = async (
@@ -392,8 +376,9 @@ export class BaseVisitsService implements VisitsService {
       this.openTelemetryCollector.warn(
         'Visit completed without checked codes: the coding service did not answer',
         {
-          id: visit.id,
-          error: error instanceof Error ? error.message : 'failed'
+          operation: 'completeVisit',
+          visitId: visit.id,
+          ...safeErrorFields(error)
         }
       );
       return toVisitDto(visit);
@@ -453,8 +438,9 @@ export class BaseVisitsService implements VisitsService {
       );
     } catch (error) {
       this.openTelemetryCollector.error('Claim check failed', {
-        id: visit.id,
-        error: error instanceof Error ? error.message : 'failed'
+        operation: 'checkClaim',
+        visitId: visit.id,
+        ...safeErrorFields(error)
       });
       throw new ClinicError(502, 'The coding service did not check the claim.');
     }
@@ -483,8 +469,9 @@ export class BaseVisitsService implements VisitsService {
       );
     } catch (error) {
       this.openTelemetryCollector.error('Estimate failed', {
-        id: visit.id,
-        error: error instanceof Error ? error.message : 'failed'
+        operation: 'estimateVisit',
+        visitId: visit.id,
+        ...safeErrorFields(error)
       });
       throw new ClinicError(502, 'The pricing service did not give an estimate.');
     }
@@ -527,8 +514,9 @@ export class BaseVisitsService implements VisitsService {
       summary = reply.choices[0]?.message.content?.trim();
     } catch (error) {
       this.openTelemetryCollector.error('Summary failed', {
-        id: visit.id,
-        error: error instanceof Error ? error.message : 'failed'
+        operation: 'summarizeVisit',
+        visitId: visit.id,
+        ...safeErrorFields(error)
       });
     }
     if (!summary)

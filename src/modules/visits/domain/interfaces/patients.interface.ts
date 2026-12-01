@@ -8,7 +8,8 @@ import {
   CreatePatientRequestDto,
   ListPatientsQueryDto,
   PatientResponseDto,
-  PatientSummaryDto
+  PatientSummaryDto,
+  SetReminderPreferencesRequestDto
 } from '../types/patients.types';
 
 // Interface that defines the methods that the PatientsService must implement
@@ -22,4 +23,8 @@ export interface PatientsService {
     organizationId: string,
     data: CreatePatientRequestDto
   ) => Promise<PatientResponseDto>;
+  setReminderPreferences: (
+    id: string,
+    data: SetReminderPreferencesRequestDto
+  ) => Promise<PatientResponseDto | null>;
 }

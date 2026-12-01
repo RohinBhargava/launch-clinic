@@ -113,6 +113,19 @@
               }
             },
             {
+              "name": "after",
+              "in": "query",
+              "schema": {
+                "type": [
+                  "string"
+                ],
+                "format": "uuid",
+                "title": "UUID",
+                "pattern": "^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$",
+                "example": "a8b2c3d4-e5f6-g7h8-i9j0-k1l2m3n4o5p6"
+              }
+            },
+            {
               "name": "offset",
               "in": "query",
               "schema": {
@@ -1530,81 +1543,43 @@
                         "title": "String",
                         "example": "a string"
                       },
-                      "reminderSentAt": {
+                      "queued": {
                         "type": [
-                          "string"
+                          "boolean"
                         ],
-                        "title": "String",
-                        "example": "a string"
+                        "title": "Boolean",
+                        "example": true
                       },
-                      "email": {
+                      "channels": {
                         "type": [
                           "object"
                         ],
                         "properties": {
-                          "sent": {
+                          "email": {
                             "type": [
                               "boolean"
                             ],
                             "title": "Boolean",
                             "example": true
                           },
-                          "messageId": {
-                            "type": [
-                              "string"
-                            ],
-                            "title": "String",
-                            "example": "a string"
-                          },
-                          "error": {
-                            "type": [
-                              "string"
-                            ],
-                            "title": "String",
-                            "example": "a string"
-                          }
-                        },
-                        "required": [
-                          "sent"
-                        ]
-                      },
-                      "sms": {
-                        "type": [
-                          "object"
-                        ],
-                        "properties": {
-                          "sent": {
+                          "sms": {
                             "type": [
                               "boolean"
                             ],
                             "title": "Boolean",
                             "example": true
-                          },
-                          "messageId": {
-                            "type": [
-                              "string"
-                            ],
-                            "title": "String",
-                            "example": "a string"
-                          },
-                          "error": {
-                            "type": [
-                              "string"
-                            ],
-                            "title": "String",
-                            "example": "a string"
                           }
                         },
                         "required": [
-                          "sent"
+                          "email",
+                          "sms"
                         ]
                       }
                     },
                     "required": [
                       "visitId",
-                      "reminderSentAt",
-                      "email",
-                      "sms"
+                      "queued",
+                      "channels"
                     ]
                   }
                 }
@@ -3483,6 +3458,19 @@
               }
             },
             {
+              "name": "after",
+              "in": "query",
+              "schema": {
+                "type": [
+                  "string"
+                ],
+                "format": "uuid",
+                "title": "UUID",
+                "pattern": "^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$",
+                "example": "a8b2c3d4-e5f6-g7h8-i9j0-k1l2m3n4o5p6"
+              }
+            },
+            {
               "name": "offset",
               "in": "query",
               "schema": {
@@ -3754,6 +3742,34 @@
                         "title": "String",
                         "example": "a string"
                       },
+                      "emailReminders": {
+                        "type": [
+                          "boolean"
+                        ],
+                        "title": "Boolean",
+                        "example": true
+                      },
+                      "smsReminders": {
+                        "type": [
+                          "boolean"
+                        ],
+                        "title": "Boolean",
+                        "example": true
+                      },
+                      "remindersConsentAt": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "remindersConsentSource": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
                       "createdAt": {
                         "type": [
                           "string"
@@ -3911,6 +3927,20 @@
                         "string"
                       ],
                       "maxLength": 10000
+                    },
+                    "emailReminders": {
+                      "type": [
+                        "boolean"
+                      ],
+                      "title": "Boolean",
+                      "example": true
+                    },
+                    "smsReminders": {
+                      "type": [
+                        "boolean"
+                      ],
+                      "title": "Boolean",
+                      "example": true
                     }
                   },
                   "required": [
@@ -4040,6 +4070,34 @@
                         "example": "a string"
                       },
                       "notes": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "emailReminders": {
+                        "type": [
+                          "boolean"
+                        ],
+                        "title": "Boolean",
+                        "example": true
+                      },
+                      "smsReminders": {
+                        "type": [
+                          "boolean"
+                        ],
+                        "title": "Boolean",
+                        "example": true
+                      },
+                      "remindersConsentAt": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "remindersConsentSource": {
                         "type": [
                           "string"
                         ],
@@ -4213,6 +4271,312 @@
           }
         }
       },
+      "/patients/{id}/reminder-preferences": {
+        "put": {
+          "tags": [
+            "patients"
+          ],
+          "summary": "Set Reminder Preferences: Records the patient’s choice of appointment reminders by email and by text, with when and how it was given",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": [
+                  "string"
+                ],
+                "format": "uuid",
+                "title": "UUID",
+                "pattern": "^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$",
+                "example": "a8b2c3d4-e5f6-g7h8-i9j0-k1l2m3n4o5p6"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "name": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "email": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "phone": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "dateOfBirth": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "notes": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "emailReminders": {
+                        "type": [
+                          "boolean"
+                        ],
+                        "title": "Boolean",
+                        "example": true
+                      },
+                      "smsReminders": {
+                        "type": [
+                          "boolean"
+                        ],
+                        "title": "Boolean",
+                        "example": true
+                      },
+                      "remindersConsentAt": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "remindersConsentSource": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "createdAt": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "createdAt"
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "Conflict",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "502": {
+              "description": "Bad Gateway",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "patients.setReminderPreferences",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": [
+                    "object"
+                  ],
+                  "properties": {
+                    "emailReminders": {
+                      "type": [
+                        "boolean"
+                      ],
+                      "title": "Boolean",
+                      "example": true
+                    },
+                    "smsReminders": {
+                      "type": [
+                        "boolean"
+                      ],
+                      "title": "Boolean",
+                      "example": true
+                    },
+                    "source": {
+                      "type": [
+                        "string"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 200
+                    }
+                  },
+                  "required": [
+                    "source"
+                  ]
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "Authorization": []
+            }
+          ],
+          "x-forklaunch-auth": {
+            "scheme": "jwt",
+            "allowedRoles": [
+              "editor",
+              "admin",
+              "owner",
+              "system"
+            ],
+            "sessionSchema": {
+              "type": [
+                "object"
+              ],
+              "properties": {
+                "sub": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                },
+                "sessionId": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                },
+                "activeOrganizationId": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                }
+              },
+              "required": [
+                "sub",
+                "sessionId",
+                "activeOrganizationId"
+              ]
+            }
+          }
+        }
+      },
       "/internal/reminders/sweep": {
         "post": {
           "tags": [
@@ -4243,11 +4607,19 @@
                         ],
                         "title": "Number",
                         "example": 123
+                      },
+                      "skipped": {
+                        "type": [
+                          "boolean"
+                        ],
+                        "title": "Boolean",
+                        "example": true
                       }
                     },
                     "required": [
                       "due",
-                      "queued"
+                      "queued",
+                      "skipped"
                     ]
                   }
                 }
@@ -5021,8 +5393,10 @@
                 "type": [
                   "string"
                 ],
-                "title": "String",
-                "example": "a string"
+                "format": "uuid",
+                "title": "UUID",
+                "pattern": "^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$",
+                "example": "a8b2c3d4-e5f6-g7h8-i9j0-k1l2m3n4o5p6"
               }
             }
           ],
@@ -5054,6 +5428,20 @@
                         ]
                       },
                       "alreadySent": {
+                        "type": [
+                          "boolean"
+                        ],
+                        "title": "Boolean",
+                        "example": true
+                      },
+                      "emailConsent": {
+                        "type": [
+                          "boolean"
+                        ],
+                        "title": "Boolean",
+                        "example": true
+                      },
+                      "smsConsent": {
                         "type": [
                           "boolean"
                         ],
@@ -5107,6 +5495,8 @@
                       "visitId",
                       "status",
                       "alreadySent",
+                      "emailConsent",
+                      "smsConsent",
                       "firstName",
                       "email",
                       "phone",
@@ -5340,8 +5730,10 @@
                       "type": [
                         "string"
                       ],
-                      "title": "String",
-                      "example": "a string"
+                      "format": "uuid",
+                      "title": "UUID",
+                      "pattern": "^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$",
+                      "example": "a8b2c3d4-e5f6-g7h8-i9j0-k1l2m3n4o5p6"
                     }
                   },
                   "required": [
@@ -5718,15 +6110,13 @@
                       "type": [
                         "string"
                       ],
-                      "title": "String",
-                      "example": "a string"
+                      "maxLength": 200
                     },
                     "timezone": {
                       "type": [
                         "string"
                       ],
-                      "title": "String",
-                      "example": "a string"
+                      "maxLength": 64
                     }
                   },
                   "required": [

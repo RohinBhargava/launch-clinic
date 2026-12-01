@@ -25,9 +25,8 @@ export const listPatients = handlers.get(
     jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL
   }),
   async (req, res) => {
-    res
-      .status(200)
-      .json(
+    try {
+      res.status(200).json(
         await serviceFactory({
           context: {
             tenantId: req.session.activeOrganizationId,
@@ -35,6 +34,10 @@ export const listPatients = handlers.get(
           }
         }).listPatients(req.query)
       );
+    } catch (error) {
+      if (!(error instanceof ClinicError)) throw error;
+      res.status(error.status).send(error.message);
+    }
   }
 );
 
@@ -79,5 +82,26 @@ export const createPatient = handlers.post(
       if (!(error instanceof ClinicError)) throw error;
       res.status(error.status).send(error.message);
     }
+  }
+);
+
+export const setReminderPreferences = handlers.put(
+  schemaValidator,
+  patientsContract.setReminderPreferences.path,
+  bindRuntimeAuth(patientsContract.setReminderPreferences.details, {
+    jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL
+  }),
+  async (req, res) => {
+    const patient = await serviceFactory({
+      context: {
+        tenantId: req.session.activeOrganizationId,
+        actorId: req.session.sub
+      }
+    }).setReminderPreferences(req.params.id, req.body);
+    if (!patient) {
+      res.status(404).send('Patient not found');
+      return;
+    }
+    res.status(200).json(patient);
   }
 );

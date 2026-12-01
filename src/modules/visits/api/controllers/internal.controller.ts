@@ -40,8 +40,10 @@ export const sweepReminders = handlers.post(
       res.status(401).send('Not a scheduled call');
       return;
     }
-    // No tenant: the sweep looks across every clinic, at ids only.
-    res.status(200).json(await serviceFactory().sweepReminders());
+    // No tenant: the sweep looks across every clinic, at ids only. It holds a
+    // database lock for its whole run; a call that arrives while a sweep is
+    // still running returns `skipped: true` without queueing anything.
+    res.status(200).json(await serviceFactory().sweepRemindersExclusively());
   }
 );
 

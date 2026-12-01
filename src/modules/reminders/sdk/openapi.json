@@ -352,6 +352,13 @@
                       "title": "UUID",
                       "pattern": "^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$",
                       "example": "a8b2c3d4-e5f6-g7h8-i9j0-k1l2m3n4o5p6"
+                    },
+                    "resend": {
+                      "type": [
+                        "boolean"
+                      ],
+                      "title": "Boolean",
+                      "example": true
                     }
                   },
                   "required": [

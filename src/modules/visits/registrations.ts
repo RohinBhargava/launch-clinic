@@ -366,9 +366,9 @@ const serviceDependencies = runtimeDependencies.chain({
       {
         EntityMgr,
         OtelCollector,
-        SmsClient,
         CodingClient,
         PricingClient,
+        ReminderQueueClient,
         VISIT_SUMMARY_MODEL
       },
       context,
@@ -378,13 +378,12 @@ const serviceDependencies = runtimeDependencies.chain({
         EntityMgr,
         OtelCollector,
         {
-        // Built on first use: without gateway settings these two refuse to
-        // be created, and most routes never need them.
-        email: () => resolve('EmailClient', context),
+        // Built on first use: without gateway settings it refuses to be
+        // created, and most routes never need it.
         models: () => resolve('ModelGatewayClient', context),
-        sms: SmsClient,
         coding: CodingClient,
         pricing: PricingClient,
+        reminders: ReminderQueueClient,
         summaryModel: VISIT_SUMMARY_MODEL || 'luna'
         },
         { actorId: (context as { actorId?: string } | undefined)?.actorId }

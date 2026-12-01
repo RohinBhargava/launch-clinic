@@ -3,7 +3,11 @@
  * File: server.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
-import { forklaunchExpress, SchemaValidator } from '@launch-clinic/core';
+import {
+  forklaunchExpress,
+  SchemaValidator,
+  securityHeaders
+} from '@launch-clinic/core';
 import { clinicProfileRouter } from './api/routes/clinicProfile.routes';
 import { internalRouter } from './api/routes/internal.routes';
 import { patientsRouter } from './api/routes/patients.routes';
@@ -37,12 +41,14 @@ async function createAuthOptions() {
     createSurfaceRoles({
       authCacheService,
       iamUrl,
-      hmacSecretKey
+      hmacSecretKey,
+      logger: openTelemetryCollector
     }),
     createSurfacePermissions({
       authCacheService,
       iamUrl,
-      hmacSecretKey
+      hmacSecretKey,
+      logger: openTelemetryCollector
     })
   ]);
   return {
@@ -78,6 +84,9 @@ async function startServer() {
   const port = ci.resolve(tokens.PORT);
   const version = ci.resolve(tokens.VERSION);
   const docsPath = ci.resolve(tokens.DOCS_PATH);
+
+  //! security headers on every response (the API reference keeps its own policy)
+  app.internal.use(securityHeaders({ htmlPaths: [`/api/${version}${docsPath}`] }));
   //! mounts the routes to the app
   app.use(visitsRouter);
   app.use(platformEventsRouter);

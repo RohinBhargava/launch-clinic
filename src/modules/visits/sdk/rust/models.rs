@@ -192,6 +192,9 @@ pub struct InternalGetReminderContactResponse {
     #[serde(rename = "email")]
     pub email: String,
     #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "emailConsent")]
+    pub email_consent: bool,
+    #[serde(deserialize_with = "deserialize_required_field")]
     #[serde(rename = "firstName")]
     pub first_name: String,
     #[serde(deserialize_with = "deserialize_required_field")]
@@ -200,6 +203,9 @@ pub struct InternalGetReminderContactResponse {
     #[serde(deserialize_with = "deserialize_required_field")]
     #[serde(rename = "scheduledAt")]
     pub scheduled_at: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "smsConsent")]
+    pub sms_consent: bool,
     #[serde(deserialize_with = "deserialize_required_field")]
     #[serde(rename = "status")]
     pub status: InternalGetReminderContactResponseStatus,
@@ -720,6 +726,9 @@ pub struct InternalSweepRemindersResponse {
     #[serde(deserialize_with = "deserialize_required_field")]
     #[serde(rename = "queued")]
     pub queued: f64,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "skipped")]
+    pub skipped: bool,
     #[serde(flatten)]
     pub additional_properties: BTreeMap<String, ::serde_json::Value>,
 }
@@ -738,6 +747,13 @@ pub struct PatientsCreatePatientRequestBody {
     #[serde(deserialize_with = "deserialize_required_field")]
     #[serde(rename = "email")]
     pub email: String,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "emailReminders")]
+    pub email_reminders: Option<bool>,
     #[serde(deserialize_with = "deserialize_required_field")]
     #[serde(rename = "name")]
     pub name: String,
@@ -751,6 +767,13 @@ pub struct PatientsCreatePatientRequestBody {
     #[serde(deserialize_with = "deserialize_required_field")]
     #[serde(rename = "phone")]
     pub phone: String,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "smsReminders")]
+    pub sms_reminders: Option<bool>,
     #[serde(flatten)]
     pub additional_properties: BTreeMap<String, ::serde_json::Value>,
 }
@@ -780,6 +803,13 @@ pub struct PatientsCreatePatientResponse {
     )]
     #[serde(rename = "email")]
     pub email: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "emailReminders")]
+    pub email_reminders: Option<bool>,
     #[serde(deserialize_with = "deserialize_required_field")]
     #[serde(rename = "id")]
     pub id: String,
@@ -800,6 +830,27 @@ pub struct PatientsCreatePatientResponse {
     )]
     #[serde(rename = "phone")]
     pub phone: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "remindersConsentAt")]
+    pub reminders_consent_at: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "remindersConsentSource")]
+    pub reminders_consent_source: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "smsReminders")]
+    pub sms_reminders: Option<bool>,
     #[serde(flatten)]
     pub additional_properties: BTreeMap<String, ::serde_json::Value>,
 }
@@ -843,6 +894,13 @@ pub struct PatientsGetPatientResponse {
     )]
     #[serde(rename = "email")]
     pub email: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "emailReminders")]
+    pub email_reminders: Option<bool>,
     #[serde(deserialize_with = "deserialize_required_field")]
     #[serde(rename = "id")]
     pub id: String,
@@ -863,6 +921,27 @@ pub struct PatientsGetPatientResponse {
     )]
     #[serde(rename = "phone")]
     pub phone: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "remindersConsentAt")]
+    pub reminders_consent_at: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "remindersConsentSource")]
+    pub reminders_consent_source: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "smsReminders")]
+    pub sms_reminders: Option<bool>,
     #[serde(flatten)]
     pub additional_properties: BTreeMap<String, ::serde_json::Value>,
 }
@@ -881,15 +960,22 @@ pub struct PatientsListPatientsQuery {
         deserialize_with = "deserialize_optional_field",
         skip_serializing_if = "::std::option::Option::is_none"
     )]
+    #[serde(rename = "after")]
+    pub after: Option<PatientsListPatientsQueryField0>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
     #[serde(rename = "limit")]
-    pub limit: Option<PatientsListPatientsQueryField0>,
+    pub limit: Option<PatientsListPatientsQueryField1>,
     #[serde(
         default,
         deserialize_with = "deserialize_optional_field",
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     #[serde(rename = "offset")]
-    pub offset: Option<PatientsListPatientsQueryField1>,
+    pub offset: Option<PatientsListPatientsQueryField2>,
 }
 #[derive(
     ::std::fmt::Debug,
@@ -912,6 +998,126 @@ pub struct PatientsListPatientsResponseItem {
     #[serde(deserialize_with = "deserialize_required_field")]
     #[serde(rename = "phoneMasked")]
     pub phone_masked: String,
+    #[serde(flatten)]
+    pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+#[serde(deny_unknown_fields)]
+pub struct PatientsSetReminderPreferencesParams {
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "id")]
+    pub id: PatientsSetReminderPreferencesParamsField0,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub struct PatientsSetReminderPreferencesRequestBody {
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "emailReminders")]
+    pub email_reminders: Option<bool>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "smsReminders")]
+    pub sms_reminders: Option<bool>,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "source")]
+    pub source: String,
+    #[serde(flatten)]
+    pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub struct PatientsSetReminderPreferencesResponse {
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "createdAt")]
+    pub created_at: String,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "dateOfBirth")]
+    pub date_of_birth: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "email")]
+    pub email: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "emailReminders")]
+    pub email_reminders: Option<bool>,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "id")]
+    pub id: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "name")]
+    pub name: String,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "notes")]
+    pub notes: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "phone")]
+    pub phone: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "remindersConsentAt")]
+    pub reminders_consent_at: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "remindersConsentSource")]
+    pub reminders_consent_source: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "smsReminders")]
+    pub sms_reminders: Option<bool>,
     #[serde(flatten)]
     pub additional_properties: BTreeMap<String, ::serde_json::Value>,
 }
@@ -2312,43 +2518,50 @@ pub struct VisitsListVisitsQuery {
         deserialize_with = "deserialize_optional_field",
         skip_serializing_if = "::std::option::Option::is_none"
     )]
+    #[serde(rename = "after")]
+    pub after: Option<VisitsListVisitsQueryField0>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
     #[serde(rename = "from")]
-    pub from: Option<VisitsListVisitsQueryField0>,
+    pub from: Option<VisitsListVisitsQueryField1>,
     #[serde(
         default,
         deserialize_with = "deserialize_optional_field",
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     #[serde(rename = "limit")]
-    pub limit: Option<VisitsListVisitsQueryField1>,
+    pub limit: Option<VisitsListVisitsQueryField2>,
     #[serde(
         default,
         deserialize_with = "deserialize_optional_field",
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     #[serde(rename = "offset")]
-    pub offset: Option<VisitsListVisitsQueryField2>,
+    pub offset: Option<VisitsListVisitsQueryField3>,
     #[serde(
         default,
         deserialize_with = "deserialize_optional_field",
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     #[serde(rename = "patientId")]
-    pub patient_id: Option<VisitsListVisitsQueryField3>,
+    pub patient_id: Option<VisitsListVisitsQueryField4>,
     #[serde(
         default,
         deserialize_with = "deserialize_optional_field",
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     #[serde(rename = "status")]
-    pub status: Option<VisitsListVisitsQueryField4>,
+    pub status: Option<VisitsListVisitsQueryField5>,
     #[serde(
         default,
         deserialize_with = "deserialize_optional_field",
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     #[serde(rename = "to")]
-    pub to: Option<VisitsListVisitsQueryField5>,
+    pub to: Option<VisitsListVisitsQueryField6>,
 }
 #[derive(
     ::std::fmt::Debug,
@@ -2363,7 +2576,7 @@ pub struct VisitsListVisitsQuery {
     ::serde::Serialize,
     ::serde::Deserialize
 )]
-pub enum VisitsListVisitsQueryField4 {
+pub enum VisitsListVisitsQueryField5 {
     #[default]
     #[serde(rename = "scheduled")]
     Scheduled,
@@ -2372,7 +2585,7 @@ pub enum VisitsListVisitsQueryField4 {
     #[serde(rename = "cancelled")]
     Cancelled,
 }
-impl VisitsListVisitsQueryField4 {
+impl VisitsListVisitsQueryField5 {
     /// The exact wire value.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
@@ -2383,7 +2596,7 @@ impl VisitsListVisitsQueryField4 {
         }
     }
 }
-impl ::std::fmt::Display for VisitsListVisitsQueryField4 {
+impl ::std::fmt::Display for VisitsListVisitsQueryField5 {
     fn fmt(&self, formatter: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         formatter.write_str(self.as_str())
     }
@@ -2538,14 +2751,11 @@ pub struct VisitsSendVisitReminderParams {
 )]
 pub struct VisitsSendVisitReminderResponse {
     #[serde(deserialize_with = "deserialize_required_field")]
-    #[serde(rename = "email")]
-    pub email: VisitsSendVisitReminderResponseEmail,
+    #[serde(rename = "channels")]
+    pub channels: VisitsSendVisitReminderResponseChannels,
     #[serde(deserialize_with = "deserialize_required_field")]
-    #[serde(rename = "reminderSentAt")]
-    pub reminder_sent_at: String,
-    #[serde(deserialize_with = "deserialize_required_field")]
-    #[serde(rename = "sms")]
-    pub sms: VisitsSendVisitReminderResponseSms,
+    #[serde(rename = "queued")]
+    pub queued: bool,
     #[serde(deserialize_with = "deserialize_required_field")]
     #[serde(rename = "visitId")]
     pub visit_id: String,
@@ -2560,53 +2770,13 @@ pub struct VisitsSendVisitReminderResponse {
     ::serde::Serialize,
     ::serde::Deserialize
 )]
-pub struct VisitsSendVisitReminderResponseEmail {
-    #[serde(
-        default,
-        deserialize_with = "deserialize_optional_field",
-        skip_serializing_if = "::std::option::Option::is_none"
-    )]
-    #[serde(rename = "error")]
-    pub error: Option<String>,
-    #[serde(
-        default,
-        deserialize_with = "deserialize_optional_field",
-        skip_serializing_if = "::std::option::Option::is_none"
-    )]
-    #[serde(rename = "messageId")]
-    pub message_id: Option<String>,
+pub struct VisitsSendVisitReminderResponseChannels {
     #[serde(deserialize_with = "deserialize_required_field")]
-    #[serde(rename = "sent")]
-    pub sent: bool,
-    #[serde(flatten)]
-    pub additional_properties: BTreeMap<String, ::serde_json::Value>,
-}
-#[derive(
-    ::std::fmt::Debug,
-    ::std::clone::Clone,
-    ::std::default::Default,
-    ::std::cmp::PartialEq,
-    ::serde::Serialize,
-    ::serde::Deserialize
-)]
-pub struct VisitsSendVisitReminderResponseSms {
-    #[serde(
-        default,
-        deserialize_with = "deserialize_optional_field",
-        skip_serializing_if = "::std::option::Option::is_none"
-    )]
-    #[serde(rename = "error")]
-    pub error: Option<String>,
-    #[serde(
-        default,
-        deserialize_with = "deserialize_optional_field",
-        skip_serializing_if = "::std::option::Option::is_none"
-    )]
-    #[serde(rename = "messageId")]
-    pub message_id: Option<String>,
+    #[serde(rename = "email")]
+    pub email: bool,
     #[serde(deserialize_with = "deserialize_required_field")]
-    #[serde(rename = "sent")]
-    pub sent: bool,
+    #[serde(rename = "sms")]
+    pub sms: bool,
     #[serde(flatten)]
     pub additional_properties: BTreeMap<String, ::serde_json::Value>,
 }
@@ -2897,6 +3067,8 @@ pub type InternalMarkReminderSentParamsField0 = String;
 pub type PatientsGetPatientParamsField0 = String;
 pub type PatientsListPatientsQueryField0 = String;
 pub type PatientsListPatientsQueryField1 = String;
+pub type PatientsListPatientsQueryField2 = String;
+pub type PatientsSetReminderPreferencesParamsField0 = String;
 pub type PlatformEventsReceivePlatformEventParamsField0 = String;
 pub type PlatformEventsReceivePlatformEventRequestBody = ::serde_json::Value;
 pub type VisitsCancelVisitParamsField0 = String;
@@ -2908,7 +3080,8 @@ pub type VisitsListVisitsQueryField0 = String;
 pub type VisitsListVisitsQueryField1 = String;
 pub type VisitsListVisitsQueryField2 = String;
 pub type VisitsListVisitsQueryField3 = String;
-pub type VisitsListVisitsQueryField5 = String;
+pub type VisitsListVisitsQueryField4 = String;
+pub type VisitsListVisitsQueryField6 = String;
 pub type VisitsSendVisitReminderParamsField0 = String;
 pub type VisitsSummarizeVisitParamsField0 = String;
 #[derive(Default, Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize)]
@@ -3363,6 +3536,47 @@ impl fmt::Debug for PatientsGetPatientRequest {
 #[derive(Debug, Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize)]
 pub enum PatientsGetPatientResponses {
     Status200(Box<PatientsGetPatientResponse>),
+    Status400(String),
+    Status401(String),
+    Status403(String),
+    Status404(String),
+    Status409(String),
+    Status500(String),
+    Status502(String),
+}
+#[derive(Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize)]
+pub struct PatientsSetReminderPreferencesRequest<
+    T = PatientsSetReminderPreferencesRequestBody,
+> {
+    pub params: PatientsSetReminderPreferencesParams,
+    pub query: BTreeMap<String, String>,
+    pub headers: BTreeMap<String, String>,
+    pub body: Option<T>,
+}
+impl<T> Default for PatientsSetReminderPreferencesRequest<T> {
+    fn default() -> Self {
+        Self {
+            params: Default::default(),
+            query: Default::default(),
+            headers: Default::default(),
+            body: None,
+        }
+    }
+}
+impl<T> fmt::Debug for PatientsSetReminderPreferencesRequest<T> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("PatientsSetReminderPreferencesRequest")
+            .field("params", &"<redacted>")
+            .field("query", &"<redacted>")
+            .field("headers", &"<redacted>")
+            .field("has_body", &self.body.is_some())
+            .finish_non_exhaustive()
+    }
+}
+#[derive(Debug, Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize)]
+pub enum PatientsSetReminderPreferencesResponses {
+    Status200(Box<PatientsSetReminderPreferencesResponse>),
     Status400(String),
     Status401(String),
     Status403(String),

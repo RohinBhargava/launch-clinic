@@ -12,7 +12,8 @@ import {
 
 // Interface that defines the methods that the InternalService must implement
 export interface InternalService {
-  sweepReminders: (now?: Date) => Promise<ReminderSweepResponseDto>;
+  /** One sweep at a time: answers skipped when another is still running. */
+  sweepRemindersExclusively: (now?: Date) => Promise<ReminderSweepResponseDto>;
   getReminderContact: (
     visitId: string
   ) => Promise<ReminderContactResponseDto | null>;

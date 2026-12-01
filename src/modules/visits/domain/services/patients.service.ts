@@ -13,7 +13,8 @@ import {
   CreatePatientRequestDto,
   ListPatientsQueryDto,
   PatientResponseDto,
-  PatientSummaryDto
+  PatientSummaryDto,
+  SetReminderPreferencesRequestDto
 } from '../types/patients.types';
 import { ClinicError } from '../utils/clinicError.util';
 import { Patient } from '../../persistence/entities';
@@ -36,6 +37,10 @@ export function toPatientDto(patient: Patient): PatientResponseDto {
     phone: patient.phone.deanon,
     dateOfBirth: patient.dateOfBirth.deanon.toISOString().slice(0, 10),
     notes: patient.notes?.deanon ?? undefined,
+    emailReminders: patient.emailReminders,
+    smsReminders: patient.smsReminders,
+    remindersConsentAt: patient.remindersConsentAt?.toISOString(),
+    remindersConsentSource: patient.remindersConsentSource ?? undefined,
     createdAt: patient.createdAt.toISOString()
   };
 }
@@ -76,16 +81,41 @@ export class BasePatientsService implements PatientsService {
     query: ListPatientsQueryDto = {}
   ): Promise<PatientSummaryDto[]> => {
     const page = pageOf(query, MAX_PATIENT_PAGE_SIZE);
-    const patients = await this.entityManager.find(
-      Patient,
-      {},
-      {
-        orderBy: { createdAt: 'ASC', id: 'ASC' },
-        limit: page.limit,
-        offset: page.offset,
-        fields: ['id', 'name', 'dateOfBirth', 'phone']
-      }
-    );
+    // Keyset paging: continue after the given patient in (createdAt, id)
+    // order, without scanning the rows before it.
+    let where = {};
+    if (query.after) {
+      const anchor = await this.entityManager.findOne(
+        Patient,
+        { id: query.after },
+        { fields: ['id', 'createdAt'] }
+      );
+      if (!anchor)
+        throw new ClinicError(400, 'after must be a patient in the list.');
+      where = {
+        $or: [
+          { createdAt: { $gt: anchor.createdAt } },
+          { createdAt: anchor.createdAt, id: { $gt: anchor.id } }
+        ]
+      };
+    }
+    const patients = await this.entityManager.find(Patient, where, {
+      orderBy: { createdAt: 'ASC', id: 'ASC' },
+      limit: page.limit,
+      offset: query.after ? 0 : page.offset,
+      fields: ['id', 'organizationId', 'name', 'dateOfBirth', 'phone']
+    });
+    // Every listed patient's name is shown: one audit row per record,
+    // written together in one flush.
+    for (const patient of patients)
+      recordPhiAudit(this.entityManager, {
+        organizationId: patient.organizationId,
+        actorId: this.actorId,
+        action: 'read',
+        entityType: 'Patient',
+        recordId: patient.id
+      });
+    if (patients.length > 0) await this.entityManager.flush();
     return patients.map((patient) => ({
       id: patient.id,
       name: patient.name.deanon,
@@ -142,7 +172,11 @@ export class BasePatientsService implements PatientsService {
       email: data.email,
       phone: data.phone,
       dateOfBirth,
-      notes: data.notes ?? null
+      notes: data.notes ?? null,
+      emailReminders: data.emailReminders ?? true,
+      smsReminders: data.smsReminders ?? false,
+      remindersConsentAt: new Date(),
+      remindersConsentSource: 'registration'
     });
     this.entityManager.persist(patient);
     recordPhiAudit(this.entityManager, {
@@ -154,6 +188,44 @@ export class BasePatientsService implements PatientsService {
     });
     await this.entityManager.flush();
     recordBusinessEvent(this.openTelemetryCollector, 'patient_registered');
+    return toPatientDto(patient);
+  };
+
+  setReminderPreferences = async (
+    id: string,
+    data: SetReminderPreferencesRequestDto
+  ): Promise<PatientResponseDto | null> => {
+    const patient = await this.entityManager.findOne(Patient, { id });
+    if (!patient) return null;
+    const previous = {
+      emailReminders: patient.emailReminders,
+      smsReminders: patient.smsReminders
+    };
+    this.entityManager.assign(patient, {
+      ...(data.emailReminders !== undefined
+        ? { emailReminders: data.emailReminders }
+        : {}),
+      ...(data.smsReminders !== undefined
+        ? { smsReminders: data.smsReminders }
+        : {}),
+      remindersConsentAt: new Date(),
+      remindersConsentSource: data.source.trim()
+    });
+    recordPhiAudit(this.entityManager, {
+      organizationId: patient.organizationId,
+      actorId: this.actorId,
+      action: 'update',
+      entityType: 'Patient',
+      recordId: patient.id,
+      changedFields: ['emailReminders', 'smsReminders'],
+      previousValues: previous
+    });
+    await this.entityManager.flush();
+    this.openTelemetryCollector.info('Reminder preferences changed', {
+      patientId: patient.id,
+      emailReminders: patient.emailReminders,
+      smsReminders: patient.smsReminders
+    });
     return toPatientDto(patient);
   };
 }
