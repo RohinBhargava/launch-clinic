@@ -11,6 +11,6 @@
     { "id": "latency-p95-incident", "metric": "latency_p95", "operator": "GT", "value": 5000, "window": "5m", "severity": "INCIDENT" },
     { "id": "no-traffic", "metric": "request_rate", "operator": "LT", "value": 0.001, "window": "1h", "severity": "ALERT", "environments": ["production", "demo"] },
     { "id": "security-events-burst", "metric": "security_events", "operator": "GT", "value": 20, "window": "15m", "severity": "ALERT" },
-    { "id": "failed-sign-in-burst", "metric": "security_events:sign_in_failed", "operator": "GT", "value": 50, "window": "15m", "severity": "INCIDENT" }
+    { "id": "failed-sign-in-burst", "metric": "security_events:auth.sign_in_failed", "operator": "GT", "value": 50, "window": "15m", "severity": "INCIDENT" }
   ]
 }

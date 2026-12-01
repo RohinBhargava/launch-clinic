@@ -156,12 +156,14 @@ const plugins = [
           subscription: {
             type: 'string',
             required: false,
-            defaultValue: 'free'
+            defaultValue: 'free',
+            input: false
           },
           status: {
             type: 'string',
             required: false,
-            defaultValue: 'active'
+            defaultValue: 'active',
+            input: false
           }
         }
       }

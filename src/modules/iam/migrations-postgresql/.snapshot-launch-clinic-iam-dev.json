@@ -291,6 +291,16 @@
           "keyName": "account_pkey",
           "primary": true,
           "unique": true
+        },
+        {
+          "columnNames": [
+            "user_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "account_user_id_index",
+          "primary": false,
+          "unique": false
         }
       ],
       "checks": [],
@@ -520,6 +530,16 @@
         }
       },
       "indexes": [
+        {
+          "columnNames": [
+            "organization_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "invitation_organization_id_index",
+          "primary": false,
+          "unique": false
+        },
         {
           "columnNames": [
             "id"
@@ -855,6 +875,16 @@
       "indexes": [
         {
           "columnNames": [
+            "organization_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "member_organization_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
             "id"
           ],
           "composite": false,
@@ -862,6 +892,16 @@
           "keyName": "member_pkey",
           "primary": true,
           "unique": true
+        },
+        {
+          "columnNames": [
+            "user_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "member_user_id_index",
+          "primary": false,
+          "unique": false
         }
       ],
       "checks": [],
@@ -1215,6 +1255,16 @@
       "indexes": [
         {
           "columnNames": [
+            "organization_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "organization_role_organization_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
             "id"
           ],
           "composite": false,
@@ -1441,6 +1491,16 @@
           "keyName": "session_token_unique",
           "primary": false,
           "unique": true
+        },
+        {
+          "columnNames": [
+            "user_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "session_user_id_index",
+          "primary": false,
+          "unique": false
         }
       ],
       "checks": [],
@@ -1585,6 +1645,16 @@
         }
       },
       "indexes": [
+        {
+          "columnNames": [
+            "organization_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "team_organization_id_index",
+          "primary": false,
+          "unique": false
+        },
         {
           "columnNames": [
             "id"
@@ -1735,6 +1805,26 @@
           "keyName": "team_member_pkey",
           "primary": true,
           "unique": true
+        },
+        {
+          "columnNames": [
+            "team_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "team_member_team_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
+            "user_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "team_member_user_id_index",
+          "primary": false,
+          "unique": false
         }
       ],
       "checks": [],

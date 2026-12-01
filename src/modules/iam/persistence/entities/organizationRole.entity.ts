@@ -12,7 +12,7 @@ export const OrganizationRole = defineComplianceEntity({
   name: 'OrganizationRole',
   properties: {
     ...sqlBaseProperties,
-    organizationId: fp.string().compliance('none'),
+    organizationId: fp.string().index().compliance('none'),
     role: fp.string().compliance('none'),
     permission: fp.string().compliance('none')
   }

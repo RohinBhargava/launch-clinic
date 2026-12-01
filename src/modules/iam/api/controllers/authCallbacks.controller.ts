@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { handlers, schemaValidator } from '@launch-clinic/core';
 import { authCallbacksContract } from '../contracts/authCallbacks.contract';
 import type { BetterAuth } from '../../auth';
@@ -156,8 +157,13 @@ export function createAuthCallbackHandlers({
       // The framework's send() labels every string body text/plain, which a
       // browser would show as source; end() writes the page as HTML.
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      const nonce = randomBytes(16).toString('base64');
+      res.setHeader(
+        'Content-Security-Policy',
+        `default-src 'none'; script-src 'nonce-${nonce}'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`
+      );
       res.status(200);
-      res.end(`<!DOCTYPE html><html><body><p>Redirecting…</p><script>
+      res.end(`<!DOCTYPE html><html><body><p>Redirecting…</p><script nonce="${nonce}">
     fetch(${scriptJson(endpoint)}, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

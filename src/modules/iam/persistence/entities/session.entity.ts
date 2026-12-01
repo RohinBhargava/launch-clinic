@@ -13,7 +13,7 @@ export const Session = defineComplianceEntity({
   name: 'Session',
   properties: {
     ...sqlBaseProperties,
-    user: () => fp.manyToOne(User),
+    user: () => fp.manyToOne(User).index(),
     token: fp.string().unique().compliance('none'),
     expiresAt: fp.datetime().compliance('none'),
     ipAddress: fp.string().nullable().compliance('pii'),

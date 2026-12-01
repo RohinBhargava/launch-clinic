@@ -12,8 +12,8 @@ export const Member = defineComplianceEntity({
   name: 'Member',
   properties: {
     ...sqlBaseProperties,
-    organizationId: fp.string().compliance('none'),
-    userId: fp.string().compliance('none'),
+    organizationId: fp.string().index().compliance('none'),
+    userId: fp.string().index().compliance('none'),
     role: fp.string().default('member').compliance('none')
   }
 });

@@ -34,6 +34,14 @@ export const DATA_RECIPIENTS = {
     receives: ['none', 'pii', 'phi'],
     agreement: 'baa'
   },
+  'forklaunch-evidence-engine': {
+    name: 'ForkLaunch Evidence Engine (MCP)',
+    purpose:
+      'Clinic assistant: literature search and claim checks for clinical questions',
+    usedBy: ['assistant'],
+    receives: ['none', 'phi'],
+    agreement: 'baa'
+  },
   'forklaunch-email-gateway': {
     name: 'ForkLaunch platform email gateway',
     purpose: 'Appointment reminders and account email',

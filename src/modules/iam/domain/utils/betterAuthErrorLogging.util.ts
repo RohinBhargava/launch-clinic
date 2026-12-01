@@ -3,6 +3,7 @@
  * File: betterAuthErrorLogging.util.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
+import { redactSensitiveText } from '@launch-clinic/monitoring';
 
 import type { Metrics } from '@launch-clinic/monitoring';
 import type { OpenTelemetryCollector } from '@forklaunch/core/http';
@@ -62,7 +63,7 @@ const collectDatabaseFields = (error: unknown): Record<string, unknown> => {
       // `line`/`column` (the source position) on every Error, which must not
       // shadow the driver's `column` further down the cause chain.
       if (found[field] === undefined && typeof value === 'string') {
-        found[field] = value;
+        found[field] = redactSensitiveText(value);
       }
     }
     current = current.cause;
@@ -96,10 +97,12 @@ export const logBetterAuthApiError = (
 
     openTelemetryCollector.error('[IAM] Better Auth API error', {
       name: err?.name ?? typeof error,
-      message: err?.message ?? String(error),
+      message: redactSensitiveText(err?.message ?? String(error)),
       // Truncated: a full ORM stack can run to tens of kilobytes, and the
       // frames that matter are at the top.
-      stack: err?.stack?.slice(0, MAX_STACK_CHARS),
+      stack: err?.stack
+        ? redactSensitiveText(err.stack.slice(0, MAX_STACK_CHARS))
+        : undefined,
       ...(typeof path === 'string' ? { path } : {}),
       ...dbFields
     });

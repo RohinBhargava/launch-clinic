@@ -3,6 +3,7 @@
  * File: surfacing.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
+import { outboundRequestHeaders } from '@launch-clinic/monitoring';
 
 import type { AuthCacheService } from '@launch-clinic/core';
 import { generateHmacAuthHeaders } from '@forklaunch/core/http';
@@ -34,6 +35,8 @@ type RemoteParameters = {
   authCacheService: AuthCacheService;
   iamUrl: string;
   hmacSecretKey: string;
+  /** Where a failed lookup is reported; the caller then gets no roles. */
+  logger?: { warn: (message: string, ...args: unknown[]) => void };
 };
 
 // Deliberately never cache authorization decisions. Each call checks current
@@ -51,16 +54,23 @@ export async function createSurfaceRoles(params: RemoteParameters) {
           organizationId: scope.organizationId,
           sessionId: scope.sessionId
         },
-        headers: generateHmacAuthHeaders({
-          secretKey: params.hmacSecretKey,
-          method: 'GET',
-          path: authorizationScopePath(scope, 'roles')
-        })
+        headers: {
+          ...outboundRequestHeaders(),
+          ...generateHmacAuthHeaders({
+            secretKey: params.hmacSecretKey,
+            method: 'GET',
+            path: authorizationScopePath(scope, 'roles')
+          })
+        }
       });
       return response.code === 200 && response.response
         ? new Set(response.response.map((role: { name: string }) => role.name))
         : new Set();
-    } catch {
+    } catch (error) {
+      params.logger?.warn('IAM authorization lookup failed; denying', {
+        organizationId: scope.organizationId,
+        error: error instanceof Error ? error.message : String(error)
+      });
       return new Set();
     }
   };
@@ -78,11 +88,14 @@ export async function createSurfacePermissions(params: RemoteParameters) {
           organizationId: scope.organizationId,
           sessionId: scope.sessionId
         },
-        headers: generateHmacAuthHeaders({
-          secretKey: params.hmacSecretKey,
-          method: 'GET',
-          path: authorizationScopePath(scope, 'permissions')
-        })
+        headers: {
+          ...outboundRequestHeaders(),
+          ...generateHmacAuthHeaders({
+            secretKey: params.hmacSecretKey,
+            method: 'GET',
+            path: authorizationScopePath(scope, 'permissions')
+          })
+        }
       });
       return response.code === 200 && response.response
         ? new Set(
@@ -91,7 +104,11 @@ export async function createSurfacePermissions(params: RemoteParameters) {
             )
           )
         : new Set();
-    } catch {
+    } catch (error) {
+      params.logger?.warn('IAM authorization lookup failed; denying', {
+        organizationId: scope.organizationId,
+        error: error instanceof Error ? error.message : String(error)
+      });
       return new Set();
     }
   };
@@ -105,6 +122,7 @@ export function createSurfaceRolesLocally(params: {
       scope: AuthorizationScope
     ) => Promise<Array<{ name: string }>>;
   };
+  logger?: { warn: (message: string, ...args: unknown[]) => void };
 }) {
   return async (payload: AuthorizationPayload): Promise<Set<string>> => {
     const scope = getAuthorizationScope(payload);
@@ -115,7 +133,11 @@ export function createSurfaceRolesLocally(params: {
           (role) => role.name
         )
       );
-    } catch {
+    } catch (error) {
+      params.logger?.warn('IAM authorization lookup failed; denying', {
+        organizationId: scope.organizationId,
+        error: error instanceof Error ? error.message : String(error)
+      });
       return new Set();
     }
   };
@@ -128,6 +150,7 @@ export function createSurfacePermissionsLocally(params: {
       scope: AuthorizationScope
     ) => Promise<Array<{ slug: string }>>;
   };
+  logger?: { warn: (message: string, ...args: unknown[]) => void };
 }) {
   return async (payload: AuthorizationPayload): Promise<Set<string>> => {
     const scope = getAuthorizationScope(payload);
@@ -138,7 +161,11 @@ export function createSurfacePermissionsLocally(params: {
           (permission) => permission.slug
         )
       );
-    } catch {
+    } catch (error) {
+      params.logger?.warn('IAM authorization lookup failed; denying', {
+        organizationId: scope.organizationId,
+        error: error instanceof Error ? error.message : String(error)
+      });
       return new Set();
     }
   };

@@ -45,7 +45,7 @@ and not failing every job (`worker_jobs_total` by outcome).
 
 ## security-events
 A burst of security events, most often failed sign-ins
-(`security_events:sign_in_failed`). Look at the `security_event` log lines:
+(`security_events:auth.sign_in_failed`). Look at the `security_event` log lines:
 the hashed account and source IP show whether it is one account (guessing)
 or many (credential stuffing). Better Auth's rate limits apply; block the
 source at the edge if it continues, and follow `incident-response.md`.

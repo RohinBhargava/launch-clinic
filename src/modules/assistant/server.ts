@@ -4,7 +4,11 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { forklaunchExpress, SchemaValidator } from '@launch-clinic/core';
+import {
+  forklaunchExpress,
+  SchemaValidator,
+  securityHeaders
+} from '@launch-clinic/core';
 import { createSurfacePermissions, createSurfaceRoles } from '@launch-clinic/iam';
 import { assistantRouter } from './api/routes/assistant.routes';
 import { agentRouter } from './api/routes/agent.routes';
@@ -34,8 +38,8 @@ async function createAuthOptions() {
 
   // Only IAM is configured
   const [surfaceRoles, surfacePermissions] = await Promise.all([
-    createSurfaceRoles({ authCacheService, iamUrl, hmacSecretKey }),
-    createSurfacePermissions({ authCacheService, iamUrl, hmacSecretKey })
+    createSurfaceRoles({ authCacheService, iamUrl, hmacSecretKey, logger: openTelemetryCollector }),
+    createSurfacePermissions({ authCacheService, iamUrl, hmacSecretKey, logger: openTelemetryCollector })
   ]);
 
   return {
@@ -67,6 +71,9 @@ async function startServer() {
   const port = ci.resolve(tokens.PORT);
   const version = ci.resolve(tokens.VERSION);
   const docsPath = ci.resolve(tokens.DOCS_PATH);
+
+  //! security headers on every response (the API reference keeps its own policy)
+  app.internal.use(securityHeaders({ htmlPaths: [`/api/${version}${docsPath}`] }));
 
   //! mounts the routes to the app
   app.use(assistantRouter);

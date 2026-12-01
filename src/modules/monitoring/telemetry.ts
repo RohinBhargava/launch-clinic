@@ -150,7 +150,14 @@ export function recordSecurityEvent(
   attributes: Record<string, string | number | boolean | undefined> = {}
 ): void {
   const safe = Object.fromEntries(
-    Object.entries(attributes).filter(([, value]) => value !== undefined)
+    Object.entries(attributes)
+      .filter(([, value]) => value !== undefined)
+      .map(([key, value]) => [
+        key,
+        typeof value === 'string' && key !== 'client.address'
+          ? redactSensitiveText(value)
+          : value
+      ])
   ) as Attributes;
   otel
     .getMetric('security_events_total')
@@ -186,4 +193,51 @@ export function jitteredBackoffMs(
 ): number {
   const ceiling = Math.min(capMs, baseMs * 2 ** Math.max(0, attempt));
   return Math.floor(Math.random() * ceiling);
+}
+
+const REDACTIONS: Array<[RegExp, string]> = [
+  // Authorization headers and bearer tokens
+  [/\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}/gi, '$1 [redacted]'],
+  // JSON web tokens
+  [/\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}/g, '[redacted-jwt]'],
+  // key=value / "key": "value" pairs for secrets and credentials
+  [
+    /((?:password|passwd|secret|token|api[_-]?key|authorization|cookie|session)["']?\s*[:=]\s*["']?)[^"'\s,;&}]+/gi,
+    '$1[redacted]'
+  ],
+  // Email addresses
+  [/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[redacted-email]'],
+  // Phone numbers in E.164 form
+  [/\+[1-9]\d{7,14}\b/g, '[redacted-phone]']
+];
+
+/**
+ * Strips credentials and personal identifiers from free text before it is
+ * logged: error messages and stacks can quote request data.
+ */
+export function redactSensitiveText(text: string): string {
+  return REDACTIONS.reduce(
+    (current, [pattern, replacement]) => current.replace(pattern, replacement),
+    text
+  );
+}
+
+/** The parts of an error that are safe to log: name, redacted message and stack, code. */
+export function safeErrorFields(error: unknown): Record<string, string | number | undefined> {
+  if (!(error instanceof Error)) {
+    return { 'error.message': redactSensitiveText(String(error)) };
+  }
+  const { code, status, statusCode } = error as Error & {
+    code?: unknown;
+    status?: unknown;
+    statusCode?: unknown;
+  };
+  return {
+    'error.type': error.name,
+    'error.message': redactSensitiveText(error.message),
+    'error.stack': error.stack ? redactSensitiveText(error.stack) : undefined,
+    'error.code': typeof code === 'string' || typeof code === 'number' ? code : undefined,
+    'http.response.status_code':
+      typeof status === 'number' ? status : typeof statusCode === 'number' ? statusCode : undefined
+  };
 }

@@ -56,7 +56,8 @@ export const authCallbacksContract = {
       },
       responseHeaders: {
         'Cache-Control': optional(string),
-        'Content-Type': optional(string)
+        'Content-Type': optional(string),
+        'Content-Security-Policy': optional(string)
       },
       responses: {
         200: {

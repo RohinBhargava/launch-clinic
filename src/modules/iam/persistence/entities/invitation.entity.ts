@@ -12,7 +12,7 @@ export const Invitation = defineComplianceEntity({
   name: 'Invitation',
   properties: {
     ...sqlBaseProperties,
-    organizationId: fp.string().compliance('none'),
+    organizationId: fp.string().index().compliance('none'),
     email: fp
       .string()
       .compliance('pii', { queryable: true, normalize: 'lowercase' }),

@@ -5,6 +5,7 @@
  */
 
 import { getEnvVar } from '@forklaunch/common';
+import { securityHeaders } from '@launch-clinic/core';
 import { betterAuthSurface } from './api/contracts/auth.surface';
 import {
   forklaunchExpress,
@@ -41,6 +42,13 @@ const app = forklaunchExpress(schemaValidator, openTelemetryCollector, {
   cors: 'environment',
   ...(await ci.resolve(tokens.ExpressApplicationOptions))
 });
+
+//! security headers on every response (the API reference keeps its own policy)
+app.internal.use(
+  securityHeaders({
+    htmlPaths: [`/api/${ci.resolve(tokens.VERSION)}${ci.resolve(tokens.DOCS_PATH)}`]
+  })
+);
 
 //! Use the resolved URL: Better Auth lets a base URL path override basePath.
 const resolvedAuth = ci.resolve(tokens.BetterAuth) as BetterAuth;

@@ -1,5 +1,20 @@
 import { mcpServer, type ToolSource } from '@forklaunch/core/agent';
+import { assertRecipientApproved } from '@launch-clinic/core';
 import { askBeforeActing } from './approvals';
+
+/** The evidence server must be reached over TLS, except on this machine. */
+function evidenceUrlAllowed(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return (
+      parsed.protocol === 'https:' ||
+      (parsed.protocol === 'http:' &&
+        ['localhost', '127.0.0.1', '::1'].includes(parsed.hostname))
+    );
+  } catch {
+    return false;
+  }
+}
 
 // The Evidence Engine's tools only look things up, but it publishes no MCP
 // annotations, so the ones that may run without asking are named here. Any
@@ -32,6 +47,12 @@ export function evidenceEngine(
       const url = process.env.EVIDENCE_MCP_URL || '';
       const token = process.env.EVIDENCE_MCP_TOKEN || '';
       if (!url || !token) return [];
+      // Questions the assistant searches with can carry health information,
+      // so the evidence server must be a listed recipient approved for it.
+      assertRecipientApproved('forklaunch-evidence-engine', 'phi');
+      if (!evidenceUrlAllowed(url)) {
+        throw new Error('EVIDENCE_MCP_URL must be an https:// address');
+      }
       const key = `${url}\n${token}`;
       if (connected?.key !== key) {
         connected = {
