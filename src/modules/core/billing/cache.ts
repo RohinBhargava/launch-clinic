@@ -75,11 +75,31 @@ export type BillingCacheService = {
   deleteCachedEntitlements: (partyKey: string) => Promise<void>;
 };
 
+/** The part of the service logger the cache reports failures to. */
+export type BillingCacheLogger = {
+  warn: (message: string, ...args: unknown[]) => void;
+  debug: (message: string, ...args: unknown[]) => void;
+};
+
 export function createBillingCacheService(
-  cache: BillingCacheLike
+  cache: BillingCacheLike,
+  logger: BillingCacheLogger
 ): BillingCacheService {
   const TTL = 5 * 60 * 1000; // 5 minutes
   const PLAN_TTL = 15 * 60 * 1000; // 15 minutes
+
+  // A failed read falls back to the source of truth and a failed write
+  // leaves an entry that expires with its TTL; both are logged.
+  const readMissed = (operation: string, error: unknown) =>
+    logger.debug('Billing cache read missed', {
+      operation,
+      error: error instanceof Error ? error.message : String(error)
+    });
+  const writeFailed = (operation: string, error: unknown) =>
+    logger.warn('Billing cache operation failed', {
+      operation,
+      error: error instanceof Error ? error.message : String(error)
+    });
 
   return {
     async getCachedSubscription(organizationId: string) {
@@ -98,7 +118,8 @@ export function createBillingCacheService(
           );
         }
         return subscription;
-      } catch {
+      } catch (error) {
+        readMissed('getCachedSubscription', error);
         return null;
       }
     },
@@ -115,8 +136,8 @@ export function createBillingCacheService(
           },
           { tenantId: organizationId }
         );
-      } catch {
-        // Silently fail - cache is not critical
+      } catch (error) {
+        writeFailed('setCachedSubscription', error);
       }
     },
     async deleteCachedSubscription(organizationId: string) {
@@ -124,8 +145,8 @@ export function createBillingCacheService(
         await cache.deleteRecord(
           `${SUBSCRIPTION_CACHE_PREFIX}${organizationId}`
         );
-      } catch {
-        // Silently fail
+      } catch (error) {
+        writeFailed('deleteCachedSubscription', error);
       }
     },
     async getCachedPlan(organizationId: string, planId: string) {
@@ -135,7 +156,8 @@ export function createBillingCacheService(
           { tenantId: organizationId }
         );
         return result.value;
-      } catch {
+      } catch (error) {
+        readMissed('getCachedPlan', error);
         return null;
       }
     },
@@ -153,8 +175,8 @@ export function createBillingCacheService(
           },
           { tenantId: organizationId }
         );
-      } catch {
-        // Silently fail
+      } catch (error) {
+        writeFailed('setCachedPlan', error);
       }
     },
     async getCachedFeatures(organizationId: string) {
@@ -167,7 +189,8 @@ export function createBillingCacheService(
           return new Set<string>(result.value);
         }
         return null;
-      } catch {
+      } catch (error) {
+        readMissed('getCachedFeatures', error);
         return null;
       }
     },
@@ -181,8 +204,8 @@ export function createBillingCacheService(
           },
           { tenantId: organizationId }
         );
-      } catch {
-        // Silently fail
+      } catch (error) {
+        writeFailed('setCachedFeatures', error);
       }
     },
     async getCachedEntitlements(partyKey: string) {
@@ -196,7 +219,8 @@ export function createBillingCacheService(
           entitlement.syncedAt = new Date(entitlement.syncedAt);
         }
         return entitlement;
-      } catch {
+      } catch (error) {
+        readMissed('getCachedEntitlements', error);
         return null;
       }
     },
@@ -210,15 +234,15 @@ export function createBillingCacheService(
           },
           { tenantId: partyKey }
         );
-      } catch {
-        // Silently fail
+      } catch (error) {
+        writeFailed('setCachedEntitlements', error);
       }
     },
     async deleteCachedEntitlements(partyKey: string) {
       try {
         await cache.deleteRecord(`${ENTITLEMENT_PREFIX}${partyKey}`);
-      } catch {
-        // Silently fail
+      } catch (error) {
+        writeFailed('deleteCachedEntitlements', error);
       }
     }
   };

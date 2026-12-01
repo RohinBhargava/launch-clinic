@@ -66,7 +66,7 @@ export const createOrder = handlers.post(
     // request with the same key fails on the key's unique constraint and
     // rolls its order back, then returns the order that won.
     try {
-      const created = await entityManagerFactory().transactional(
+      const createdId = await entityManagerFactory().transactional(
         async (em) => {
           const order = await serviceFactory().createOrder(req.body, em);
           await em.nativeUpdate(
@@ -74,10 +74,11 @@ export const createOrder = handlers.post(
             { id: order.id },
             { idempotencyKey: key }
           );
-          return order;
+          return order.id;
         }
       );
-      res.status(200).json(created);
+      // Answered through the order mapper, like every other order read.
+      res.status(200).json(await serviceFactory().getOrder({ id: createdId }));
     } catch (error) {
       if (!(error instanceof UniqueConstraintViolationException)) throw error;
       const winnerId =

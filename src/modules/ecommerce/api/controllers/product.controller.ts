@@ -8,6 +8,7 @@ import {
   array,
   handlers,
   IdSchema,
+  MAX_IDS_PER_REQUEST,
   number,
   optional,
   schemaValidator,
@@ -294,11 +295,11 @@ export const listCatalog = handlers.get(
       }
     },
     query: {
-      ids: optional(array(string)),
-      title: optional(string),
+      ids: optional(array(string.max(64)).max(MAX_IDS_PER_REQUEST)),
+      title: optional(string.max(200)),
       limit: optional(number),
       offset: optional(number),
-      after: optional(string)
+      after: optional(string.max(200))
     },
     responses: { 200: CatalogPageSchema, 400: string }
   },

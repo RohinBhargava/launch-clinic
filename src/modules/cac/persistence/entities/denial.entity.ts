@@ -21,6 +21,8 @@ import { Claim } from './claim.entity';
 // comes from ScrubbingService, not from a payer response.
 export const Denial = defineComplianceEntity({
   name: 'Denial',
+  // The worklist reads one organization's denials by status, newest first.
+  indexes: [{ properties: ['organizationId', 'worklistStatus', 'createdAt'] }],
   properties: {
     ...sqlBaseProperties,
     organizationId: fp.uuid().compliance('none'),

@@ -58,14 +58,12 @@ export const eraseUserData = handlers.delete(
       jwt: {
         jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL
       },
+      // The clinic comes from the verified token, never from the request.
+      sessionSchema: { organizationId: uuid },
       allowedRoles: PLATFORM_SYSTEM_ROLES
     },
     params: {
       userId: uuid
-    },
-    // The clinic the patient belongs to: the lookup is scoped to it.
-    query: {
-      organizationId: uuid
     },
     responses: {
       200: {
@@ -84,7 +82,7 @@ export const eraseUserData = handlers.delete(
     const { userId } = req.params;
     const organizationId = await patientOrganization(
       userId,
-      req.query.organizationId
+      req.session.organizationId
     );
     if (!organizationId) {
       res.status(404).send('User not found or no PII data to erase');
@@ -129,14 +127,12 @@ export const exportUserData = handlers.get(
       jwt: {
         jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL
       },
+      // The clinic comes from the verified token, never from the request.
+      sessionSchema: { organizationId: uuid },
       allowedRoles: PLATFORM_SYSTEM_ROLES
     },
     params: {
       userId: uuid
-    },
-    // The clinic the patient belongs to: the lookup is scoped to it.
-    query: {
-      organizationId: uuid
     },
     responses: {
       200: {
@@ -155,7 +151,7 @@ export const exportUserData = handlers.get(
     const { userId } = req.params;
     const organizationId = await patientOrganization(
       userId,
-      req.query.organizationId
+      req.session.organizationId
     );
     if (!organizationId) {
       res.status(404).send('User not found or no PII data to export');

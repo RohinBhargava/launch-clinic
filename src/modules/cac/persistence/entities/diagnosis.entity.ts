@@ -12,7 +12,7 @@ export const Diagnosis = defineComplianceEntity({
   name: 'Diagnosis',
   properties: {
     ...sqlBaseProperties,
-    organizationId: fp.uuid().compliance('none'),
+    organizationId: fp.uuid().index().compliance('none'),
     encounter: () => fp.manyToOne(Encounter).deleteRule('cascade').updateRule('cascade').index(),
     // The code itself is public data (ICD-10-CM) — 'none', not 'phi'. See §4.
     //

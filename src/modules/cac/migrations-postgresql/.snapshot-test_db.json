@@ -192,6 +192,16 @@
         },
         {
           "columnNames": [
+            "organization_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "charge_organization_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
             "id"
           ],
           "composite": false,
@@ -417,6 +427,27 @@
           "keyName": "claim_encounter_id_unique",
           "primary": false,
           "unique": true
+        },
+        {
+          "columnNames": [
+            "organization_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "claim_organization_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
+            "organization_id",
+            "status"
+          ],
+          "composite": true,
+          "constraint": false,
+          "keyName": "claim_organization_id_status_index",
+          "primary": false,
+          "unique": false
         },
         {
           "columnNames": [
@@ -1114,6 +1145,18 @@
         },
         {
           "columnNames": [
+            "organization_id",
+            "worklist_status",
+            "created_at"
+          ],
+          "composite": true,
+          "constraint": false,
+          "keyName": "denial_organization_id_worklist_status_created_at_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
             "id"
           ],
           "composite": false,
@@ -1309,6 +1352,16 @@
         },
         {
           "columnNames": [
+            "organization_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "diagnosis_organization_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
             "id"
           ],
           "composite": false,
@@ -1479,6 +1532,16 @@
         }
       },
       "indexes": [
+        {
+          "columnNames": [
+            "organization_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "encounter_organization_id_index",
+          "primary": false,
+          "unique": false
+        },
         {
           "columnNames": [
             "patient_id"
@@ -1980,6 +2043,16 @@
         }
       },
       "indexes": [
+        {
+          "columnNames": [
+            "organization_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "insurance_organization_id_index",
+          "primary": false,
+          "unique": false
+        },
         {
           "columnNames": [
             "patient_id"
@@ -2598,6 +2671,15 @@
       "checks": [],
       "triggers": [
         {
+          "name": "phi_audit_event_no_early_delete",
+          "timing": "before",
+          "events": [
+            "delete"
+          ],
+          "forEach": "row",
+          "body": "if old.occurred_at > now() - interval '6 years' then raise exception 'phi_audit_event rows are kept for six years'; end if; return old"
+        },
+        {
           "name": "phi_audit_event_no_update",
           "timing": "before",
           "events": [
@@ -2793,6 +2875,16 @@
           "composite": false,
           "constraint": false,
           "keyName": "remittance_claim_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
+            "organization_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "remittance_organization_id_index",
           "primary": false,
           "unique": false
         },

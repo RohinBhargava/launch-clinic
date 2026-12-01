@@ -68,14 +68,15 @@ export const listDenials = handlers.get(
       claimId: optional(uuid),
       worklistStatus: optional(string),
       limit: optional(number),
-      offset: optional(number)
+      offset: optional(number),
+      after: optional(uuid)
     },
     responses: {
       200: schemaValidator.array(denialResponseSchema)
     }
   },
   async (req, res) => {
-    const { claimId, worklistStatus, limit, offset } = req.query;
+    const { claimId, worklistStatus, limit, offset, after } = req.query;
     const organizationId = req.session?.organizationId;
     openTelemetryCollector.debug('Listing denials', {
       claimId,
@@ -87,7 +88,8 @@ export const listDenials = handlers.get(
         claimId,
         worklistStatus: worklistStatus as WorklistStatus | undefined,
         limit,
-        offset
+        offset,
+        after
       },
       req.session.sub
     );

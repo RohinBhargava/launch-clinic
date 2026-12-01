@@ -22,7 +22,7 @@ import {
 } from '@launch-clinic/monitoring';
 import { UniqueConstraintViolationException } from '@mikro-orm/core';
 import { errorFields } from './domain/utils/errorFields.util';
-import { MAX_REQUEUED_RETRY_COUNT } from './domain/utils/boundedRedisWorkerConsumer';
+import { shouldRequeue } from './domain/utils/boundedRedisWorkerConsumer';
 
 const ORDER_EVENTS_QUEUE = 'order-events';
 
@@ -168,7 +168,8 @@ const processFailures: WorkerFailureHandler<OrderEventRecord> = async (
   events
 ) => {
   for (const event of events) {
-    const exhausted = event.value.retryCount >= MAX_REQUEUED_RETRY_COUNT + 1;
+    // Not re-queued: either the failure is not transient, or the retries ran out.
+    const exhausted = !shouldRequeue(event.value, event.error);
     openTelemetryCollector.error('Order event processing failed', {
       queue: ORDER_EVENTS_QUEUE,
       jobId: event.value.id,

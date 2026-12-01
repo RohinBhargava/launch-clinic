@@ -171,14 +171,25 @@ export class ClaimService {
     // A blank code is left to scrub(), which reports it as a missing field
     // (one CO-16 per blank field). Looking it up here as well would deny
     // the same blank field a second time as "not recognized".
+    //
+    // HCPCS codes are checked for every line in one query; the code-set
+    // provider is then asked once per distinct remaining code.
     const unknownProcedureFindings: ScrubbingFinding[] = [];
+    const procedureCodes = lines
+      .map((line) => line.procedureCode)
+      .filter((code) => code !== '');
+    const knownProcedures = await this.codeValidationService.knownHcpcsCodes(
+      procedureCodes
+    );
+    for (const code of new Set(procedureCodes)) {
+      if (knownProcedures.has(code)) continue;
+      if ((await codeSetProvider.lookupProcedureCode({ code })) != null) {
+        knownProcedures.add(code);
+      }
+    }
     for (let i = 0; i < lines.length; i++) {
       if (lines[i].procedureCode === '') continue;
-      const known =
-        (await codeSetProvider.lookupProcedureCode({
-          code: lines[i].procedureCode
-        })) != null ||
-        (await this.codeValidationService.validateHcpcs(lines[i].procedureCode)).valid;
+      const known = knownProcedures.has(lines[i].procedureCode);
       if (!known) {
         unknownProcedureFindings.push({
           category: 'required_fields',
@@ -201,12 +212,12 @@ export class ClaimService {
     // scrubbed clean as long as it happened not to match any crosswalk
     // entry. Blank diagnoses are left to scrub() here too.
     const unknownDiagnosisFindings: ScrubbingFinding[] = [];
+    const knownDiagnoses = await this.codeValidationService.knownIcd10Codes(
+      diagnosisCodes
+    );
     for (let i = 0; i < diagnosisCodes.length; i++) {
       if (diagnosisCodes[i] === '') continue;
-      const validated = await this.codeValidationService.validateIcd10(
-        diagnosisCodes[i]
-      );
-      if (!validated.valid) {
+      if (!knownDiagnoses.has(diagnosisCodes[i])) {
         unknownDiagnosisFindings.push({
           category: 'required_fields',
           carcCode: 'CO-16',

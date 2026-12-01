@@ -80,11 +80,10 @@ export function createComplianceClient<
   const headers = { authorization: `Bearer ${config.token}` } as const;
 
   return {
-    /** `organizationId` is the clinic the subject belongs to (cac scopes its lookup to it). */
-    async erase(userId: string, organizationId: string) {
+    async erase(userId: string) {
       const [assistant, cac, ecommerce, iam, pricing, reminders, visits] = await Promise.all([
         config.assistant.compliance.eraseUserData({ params: { userId }, headers }),
-        config.cac.compliance.eraseUserData({ params: { userId }, query: { organizationId }, headers }),
+        config.cac.compliance.eraseUserData({ params: { userId }, headers }),
         config.ecommerce.compliance.eraseUserData({ params: { userId }, headers }),
         config.iam.core.compliance.eraseUserData({ params: { userId }, headers }),
         config.pricing.compliance.eraseUserData({ params: { userId }, headers }),
@@ -94,10 +93,10 @@ export function createComplianceClient<
       return { assistant, cac, ecommerce, iam, pricing, reminders, visits };
     },
 
-    async export(userId: string, organizationId: string) {
+    async export(userId: string) {
       const [assistant, cac, ecommerce, iam, pricing, reminders, visits] = await Promise.all([
         config.assistant.compliance.exportUserData({ params: { userId }, headers }),
-        config.cac.compliance.exportUserData({ params: { userId }, query: { organizationId }, headers }),
+        config.cac.compliance.exportUserData({ params: { userId }, headers }),
         config.ecommerce.compliance.exportUserData({ params: { userId }, headers }),
         config.iam.core.compliance.exportUserData({ params: { userId }, headers }),
         config.pricing.compliance.exportUserData({ params: { userId }, headers }),

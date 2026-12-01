@@ -14,7 +14,7 @@ export const Encounter = defineComplianceEntity({
   name: 'Encounter',
   properties: {
     ...sqlBaseProperties,
-    organizationId: fp.uuid().compliance('none'),
+    organizationId: fp.uuid().index().compliance('none'),
     patient: () => fp.manyToOne(Patient).deleteRule('cascade').updateRule('cascade').index(),
     // Provider is an IAM User (coder/biller-facing staff record lives in a
     // separate service) — stored as an id pointer, not a local relation.

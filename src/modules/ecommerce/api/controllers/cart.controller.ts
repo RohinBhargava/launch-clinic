@@ -23,6 +23,7 @@ import {
 
 const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
 const serviceFactory = ci.scopedResolver(tokens.CartService);
+const shopCartServiceFactory = ci.scopedResolver(tokens.ShopCartService);
 const HMAC_SECRET_KEY = ci.resolve(tokens.HMAC_SECRET_KEY);
 const HMAC_NONCE_STORE = ci.resolve(tokens.HmacNonceStore);
 
@@ -43,6 +44,15 @@ export const createCart = handlers.post(
     responses: { 200: CartMapper.schema }
   },
   async (req, res) => {
+    // A customer has at most one open cart (a partial unique index): a
+    // repeated create for the same customer answers with that cart.
+    if (req.body.customerId) {
+      const cartId = await shopCartServiceFactory().openCartId(
+        req.body.customerId
+      );
+      res.status(200).json(await serviceFactory().getCart({ id: cartId }));
+      return;
+    }
     res.status(200).json(await serviceFactory().createCart(req.body));
   }
 );

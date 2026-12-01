@@ -992,7 +992,7 @@ describe('cac-base end-to-end (real Postgres + Redis via testcontainers)', () =>
       const patientId = await patientOf(encounterId);
       setTestRoles(['system']);
 
-      const exported = await call(baseUrl, `/compliance/export/${patientId}?organizationId=${TEST_ORGANIZATION_ID}`, {
+      const exported = await call(baseUrl, `/compliance/export/${patientId}`, {
         token: jwt
       });
       expect(exported.status).toBe(200);
@@ -1002,7 +1002,7 @@ describe('cac-base end-to-end (real Postgres + Redis via testcontainers)', () =>
       // PHI comes back decrypted under the patient's organization
       expect(entities.Patient[0]).toMatchObject({ firstName: 'Test', lastName: 'Patient' });
 
-      const erased = await call(baseUrl, `/compliance/erase/${patientId}?organizationId=${TEST_ORGANIZATION_ID}`, {
+      const erased = await call(baseUrl, `/compliance/erase/${patientId}`, {
         method: 'DELETE',
         token: jwt
       });
@@ -1019,24 +1019,18 @@ describe('cac-base end-to-end (real Postgres + Redis via testcontainers)', () =>
       setTestRoles(['system']);
       const unknown = await call(
         baseUrl,
-        `/compliance/export/99999999-9999-9999-9999-999999999999?organizationId=${TEST_ORGANIZATION_ID}`,
+        `/compliance/export/99999999-9999-9999-9999-999999999999`,
         { token: jwt }
       );
       expect(unknown.status).toBe(404);
 
       const malformed = await call(
         baseUrl,
-        `/compliance/export/not-a-uuid?organizationId=${TEST_ORGANIZATION_ID}`,
+        `/compliance/export/not-a-uuid`,
         { token: jwt }
       );
       expect(malformed.status).toBe(400);
 
-      const noClinic = await call(
-        baseUrl,
-        '/compliance/export/99999999-9999-9999-9999-999999999999',
-        { token: jwt }
-      );
-      expect(noClinic.status).toBe(400);
     });
 
     it("does not find another clinic's patient", async () => {
@@ -1047,11 +1041,13 @@ describe('cac-base end-to-end (real Postgres + Redis via testcontainers)', () =>
       });
       const patientId = await patientOf(encounterId);
       setTestRoles(['system']);
-      const res = await call(
-        baseUrl,
-        `/compliance/export/${patientId}?organizationId=99999999-9999-9999-9999-999999999999`,
-        { token: jwt }
-      );
+      // A system token for another clinic: the clinic comes from the token.
+      const otherClinicJwt = await signTestJwt({
+        organizationId: '99999999-9999-4999-8999-999999999999'
+      });
+      const res = await call(baseUrl, `/compliance/export/${patientId}`, {
+        token: otherClinicJwt
+      });
       expect(res.status).toBe(404);
     });
 
@@ -1062,7 +1058,7 @@ describe('cac-base end-to-end (real Postgres + Redis via testcontainers)', () =>
         procedureCode: 'PROC-001'
       });
       const patientId = await patientOf(encounterId);
-      const res = await call(baseUrl, `/compliance/erase/${patientId}?organizationId=${TEST_ORGANIZATION_ID}`, {
+      const res = await call(baseUrl, `/compliance/erase/${patientId}`, {
         method: 'DELETE',
         token: jwt
       });

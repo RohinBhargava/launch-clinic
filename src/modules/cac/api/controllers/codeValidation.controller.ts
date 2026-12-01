@@ -49,7 +49,7 @@ export const validateIcd10Code = handlers.get(
   },
   async (req, res) => {
     const { code } = req.params;
-    openTelemetryCollector.debug('Validating ICD-10-CM code', { code });
+    openTelemetryCollector.debug('Validating an ICD-10-CM code');
     const result = await serviceFactory().validateIcd10(code);
     res.status(200).json(result);
   }
@@ -83,7 +83,7 @@ export const validateHcpcsCode = handlers.get(
   },
   async (req, res) => {
     const { code } = req.params;
-    openTelemetryCollector.debug('Validating HCPCS code', { code });
+    openTelemetryCollector.debug('Validating an HCPCS code');
     const result = await serviceFactory().validateHcpcs(code);
     res.status(200).json(result);
   }

@@ -10,9 +10,12 @@ import {
   IdSchema,
   IdsSchema,
   MAX_IDS_PER_REQUEST,
+  number,
+  optional,
   schemaValidator,
   string
 } from '../../schema';
+import { Variant } from '../../persistence/entities/variant.entity';
 import { ci, tokens } from '../../bootstrapper';
 import {
   CreateVariantMapper,
@@ -21,6 +24,11 @@ import {
 } from '../../domain/mappers/variant.mappers';
 
 const serviceFactory = ci.scopedResolver(tokens.VariantService);
+const entityManagerFactory = ci.scopedResolver(tokens.EntityManager);
+
+/** Variants per page of one product's list, and the most a caller may ask for. */
+const DEFAULT_VARIANT_PAGE = 100;
+const MAX_VARIANT_PAGE = 250;
 const catalogLookupServiceFactory = ci.scopedResolver(
   tokens.CatalogLookupService
 );
@@ -82,13 +90,32 @@ export const listVariantsByProduct = handlers.get(
         nonceStore: HMAC_NONCE_STORE
       }
     },
-    params: { productId: string },
+    params: { productId: string.max(64) },
+    query: {
+      // Page size (at most 250) and the id of the last variant of the
+      // previous page; variants come in id order.
+      limit: optional(number),
+      after: optional(string.max(64))
+    },
     responses: { 200: array(VariantMapper.schema) }
   },
   async (req, res) => {
+    const limit = Math.min(
+      Math.max(1, Math.floor(req.query?.limit ?? DEFAULT_VARIANT_PAGE)),
+      MAX_VARIANT_PAGE
+    );
+    const after = req.query?.after;
+    const variants = await entityManagerFactory().find(
+      Variant,
+      {
+        productId: req.params.productId,
+        ...(after ? { id: { $gt: after } } : {})
+      },
+      { orderBy: { id: 'asc' }, limit }
+    );
     res
       .status(200)
-      .json(await serviceFactory().listVariantsByProduct(req.params));
+      .json(await Promise.all(variants.map((variant) => VariantMapper.toDto(variant))));
   }
 );
 

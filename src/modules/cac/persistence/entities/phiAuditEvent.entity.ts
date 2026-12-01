@@ -9,8 +9,9 @@ import { sqlBaseProperties } from '@launch-clinic/core';
 // One read or change of a patient's coding record (patient, encounter, its
 // diagnoses and charges, the claim's denials): who, what,
 // which record, when, and for a change the values it replaced. Rows are only
-// ever inserted; the app has no path that updates or deletes them. Kept six
-// years (HIPAA documentation retention), then deleted.
+// ever inserted: the database refuses any update, any truncate, and any
+// delete of a row younger than six years (HIPAA documentation retention), so
+// only the retention run can remove a row, and only once it has expired.
 export const PhiAuditEvent = defineComplianceEntity({
   name: 'PhiAuditEvent',
   retention: {
@@ -18,7 +19,6 @@ export const PhiAuditEvent = defineComplianceEntity({
     action: 'delete'
   },
   indexes: [{ properties: ['organizationId', 'recordId', 'occurredAt'] }],
-  // The database refuses any change to a recorded event.
   triggers: [
     {
       name: 'phi_audit_event_no_update',
@@ -26,7 +26,17 @@ export const PhiAuditEvent = defineComplianceEntity({
       events: ['update'],
       forEach: 'row',
       body: "raise exception 'phi_audit_event rows cannot be changed';"
+    },
+    {
+      name: 'phi_audit_event_no_early_delete',
+      timing: 'before',
+      events: ['delete'],
+      forEach: 'row',
+      body: "if old.occurred_at > now() - interval '6 years' then raise exception 'phi_audit_event rows are kept for six years'; end if; return old;"
     }
+    // A statement-level trigger also refuses TRUNCATE; it lives only in
+    // Migration20261201201136 because MikroORM cannot read statement
+    // triggers back when it compares the schema.
   ],
   properties: {
     ...sqlBaseProperties,

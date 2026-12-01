@@ -21,7 +21,7 @@ export const Claim = defineComplianceEntity({
   name: 'Claim',
   properties: {
     ...sqlBaseProperties,
-    organizationId: fp.uuid().compliance('none'),
+    organizationId: fp.uuid().index().compliance('none'),
     patient: () => fp.manyToOne(Patient).deleteRule('cascade').updateRule('cascade').index(),
     // One claim per encounter (see `uniques` below).
     encounter: () => fp.manyToOne(Encounter).deleteRule('cascade').updateRule('cascade'),
@@ -46,6 +46,7 @@ export const Claim = defineComplianceEntity({
   },
   // a double-submitted build answers 409 instead of creating a second claim
   uniques: [{ properties: ['encounter'] }],
+  indexes: [{ properties: ['organizationId', 'status'] }],
   userIdField: 'patient'
 });
 

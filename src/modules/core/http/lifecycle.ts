@@ -79,7 +79,7 @@ export function installGracefulShutdown(options: {
   service: string;
   logger: Logger;
   orm?: { close: (force?: boolean) => Promise<void> };
-  server?: Promise<unknown> | unknown;
+  server?: unknown;
   graceMs?: number;
 }) {
   const graceMs = options.graceMs ?? 10_000;

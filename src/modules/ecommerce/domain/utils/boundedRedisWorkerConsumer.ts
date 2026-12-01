@@ -18,6 +18,77 @@ type PollLogger = {
  */
 export const MAX_REQUEUED_RETRY_COUNT = 3;
 
+/** Postgres error codes for a failure that a later attempt can get past. */
+const TRANSIENT_SQLSTATES = new Set([
+  '40001', // serialization failure
+  '40P01', // deadlock detected
+  '55P03', // lock not available
+  '57014', // statement timeout / query canceled
+  '53300', // too many connections
+  '57P01', // admin shutdown
+  '57P03' // cannot connect now
+]);
+/** Node network error codes for a dropped or timed-out connection. */
+const TRANSIENT_NETWORK_CODES = new Set([
+  'ECONNRESET',
+  'ECONNREFUSED',
+  'ETIMEDOUT',
+  'EAI_AGAIN',
+  'EPIPE',
+  'UND_ERR_CONNECT_TIMEOUT',
+  'UND_ERR_SOCKET'
+]);
+const TRANSIENT_HTTP_STATUS = new Set([408, 425, 429, 500, 502, 503, 504]);
+
+/**
+ * Only failures known to be transient are retried: a lost or refused
+ * connection, a timeout, a deadlock or serialization conflict, a busy
+ * database, or a 408/425/429/5xx answer. Anything else (a missing order, a
+ * validation error, a bug) is dead-lettered on its first failure.
+ */
+export function isTransientJobError(error: unknown): boolean {
+  for (
+    let current: unknown = error, depth = 0;
+    current && typeof current === 'object' && depth < 4;
+    current = (current as { cause?: unknown }).cause, depth++
+  ) {
+    const fields = current as {
+      name?: unknown;
+      code?: unknown;
+      status?: unknown;
+      statusCode?: unknown;
+    };
+    if (fields.name === 'AbortError' || fields.name === 'TimeoutError')
+      return true;
+    if (
+      fields.name === 'ConnectionException' ||
+      fields.name === 'DeadlockException' ||
+      fields.name === 'LockWaitTimeoutException'
+    )
+      return true;
+    if (typeof fields.code === 'string') {
+      if (TRANSIENT_SQLSTATES.has(fields.code)) return true;
+      if (TRANSIENT_NETWORK_CODES.has(fields.code)) return true;
+      if (fields.code.startsWith('08')) return true; // connection exception class
+    }
+    const status =
+      typeof fields.status === 'number' ? fields.status : fields.statusCode;
+    if (typeof status === 'number' && TRANSIENT_HTTP_STATUS.has(status))
+      return true;
+  }
+  return false;
+}
+
+/** Whether a failed event goes back on the queue for another attempt. */
+export function shouldRequeue(
+  event: { retryCount: number },
+  error: unknown
+): boolean {
+  return (
+    event.retryCount <= MAX_REQUEUED_RETRY_COUNT && isTransientJobError(error)
+  );
+}
+
 /**
  * Same queue protocol as the framework's RedisWorkerConsumer, but the poll
  * loop waits for each batch to finish before the next one (no overlapping
@@ -27,8 +98,7 @@ export const MAX_REQUEUED_RETRY_COUNT = 3;
 export class BoundedRedisWorkerConsumer<
   EventEntity extends WorkerEventEntity,
   Options extends RedisWorkerOptions
-> implements WorkerConsumer<EventEntity>
-{
+> implements WorkerConsumer<EventEntity> {
   private stopped = false;
   private consecutiveFailures = 0;
 
@@ -59,9 +129,14 @@ export class BoundedRedisWorkerConsumer<
     const failed = await this.processEvents(events);
     await this.failureHandler(failed);
     const retry = failed
-      .map((event) => event.value)
-      .filter((event) => event != null && event.retryCount <= MAX_REQUEUED_RETRY_COUNT)
-      .map((event) => ({ ...event, retryCount: event.retryCount + 1 }));
+      .filter(
+        (failure) =>
+          failure.value != null && shouldRequeue(failure.value, failure.error)
+      )
+      .map((failure) => ({
+        ...failure.value,
+        retryCount: failure.value.retryCount + 1
+      }));
     if (retry.length > 0) {
       await this.cache.enqueueBatchRecords(this.queueName, retry);
     }

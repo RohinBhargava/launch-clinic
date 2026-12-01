@@ -90,10 +90,10 @@ export const shopCatalog = handlers.get(
     summary: 'Products with their variants and stock, one page at a time',
     auth,
     query: {
-      title: optional(string),
+      title: optional(string.max(200)),
       limit: optional(number),
       offset: optional(number),
-      after: optional(string)
+      after: optional(string.max(200))
     },
     responses: { 200: CatalogPageSchema, 400: string, 401: string }
   },

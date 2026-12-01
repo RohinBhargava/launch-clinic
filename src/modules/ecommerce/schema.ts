@@ -36,7 +36,7 @@ export {
 } from '@launch-clinic/core';
 export type { SchemaValidator } from '@launch-clinic/core';
 
-export const IdSchema = { id: string };
+export const IdSchema = { id: string.max(64) };
 // Optional — every "list all" endpoint (Review, Subscription, PromoCode,
 // GiftCard, ...) uses this as its query type, and "list everything, no
 // filter" is the common case. Without `optional()` here, calling any of

@@ -166,11 +166,18 @@ async function dispatch(event: PlatformEvent): Promise<void> {
       try {
         await handleStripePaymentSucceeded(intent);
       } catch (error) {
+        if (!(error instanceof NotFoundError)) {
+          openTelemetryCollector.error('Could not record a succeeded payment', {
+            paymentIntentId: intent.id,
+            ...errorFields(error)
+          });
+          throw error;
+        }
         // An intent made by a hosted Checkout page has no record under its
         // own id (the session id is the record): expected, not a failure.
         openTelemetryCollector.debug(
           'payment_intent.succeeded with no payment record — ignored',
-          { paymentIntentId: intent.id, ...errorFields(error) }
+          { paymentIntentId: intent.id }
         );
       }
       break;
@@ -179,8 +186,18 @@ async function dispatch(event: PlatformEvent): Promise<void> {
       const intent = event.data as unknown as Stripe.PaymentIntent;
       try {
         await handleStripePaymentFailed(intent);
-      } catch {
-        // As above.
+      } catch (error) {
+        if (!(error instanceof NotFoundError)) {
+          openTelemetryCollector.error('Could not record a failed payment', {
+            paymentIntentId: intent.id,
+            ...errorFields(error)
+          });
+          throw error;
+        }
+        openTelemetryCollector.debug(
+          'payment_intent.payment_failed with no payment record — ignored',
+          { paymentIntentId: intent.id }
+        );
       }
       break;
     }

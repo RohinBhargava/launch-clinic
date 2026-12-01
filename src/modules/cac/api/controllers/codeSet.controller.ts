@@ -88,8 +88,7 @@ export const lookupProcedureCode = handlers.get(
   async (req, res) => {
     const { code } = req.params;
     const organizationId = req.session?.organizationId;
-    openTelemetryCollector.debug('Looking up procedure code', {
-      code,
+    openTelemetryCollector.debug('Looking up a procedure code', {
       organizationId
     });
     const codeSetProvider = await resolverFactory({ context: { tenantId: organizationId } }).resolve(organizationId);

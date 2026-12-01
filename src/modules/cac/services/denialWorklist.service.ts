@@ -9,6 +9,7 @@ import {
   MetricsDefinition,
   OpenTelemetryCollector
 } from '@forklaunch/core/http';
+import type { FilterQuery } from '@mikro-orm/core';
 import { EntityManager } from '@mikro-orm/postgresql';
 import { WorklistStatus } from '../domain/enum/worklistStatus.enum';
 import { Denial } from '../persistence/entities/denial.entity';
@@ -18,11 +19,15 @@ export interface DenialListFilter {
   worklistStatus?: WorklistStatus;
   /** Page size; at most MAX_DENIAL_PAGE_SIZE. */
   limit?: number;
+  /** Rows to skip; at most MAX_DENIAL_OFFSET. Prefer `after`. */
   offset?: number;
+  /** Id of the last denial of the previous page (keyset paging). */
+  after?: string;
 }
 
 export const DEFAULT_DENIAL_PAGE_SIZE = 50;
 export const MAX_DENIAL_PAGE_SIZE = 100;
+export const MAX_DENIAL_OFFSET = 1000;
 
 // Backs the denial worklist API — the one piece of the old "eligibility &
 // remittance" phase that never depended on Stedi (plan §12 item 12, §14).
@@ -40,7 +45,7 @@ export class DenialWorklistService {
     filter?: DenialListFilter,
     actorId?: string
   ): Promise<Denial[]> {
-    const where: {
+    const where: FilterQuery<Denial> & {
       organizationId: string;
       claim?: string;
       worklistStatus?: WorklistStatus;
@@ -52,7 +57,27 @@ export class DenialWorklistService {
       Math.max(1, Math.floor(filter?.limit ?? DEFAULT_DENIAL_PAGE_SIZE)),
       MAX_DENIAL_PAGE_SIZE
     );
-    const offset = Math.max(0, Math.floor(filter?.offset ?? 0));
+    let offset = Math.min(
+      Math.max(0, Math.floor(filter?.offset ?? 0)),
+      MAX_DENIAL_OFFSET
+    );
+    if (filter?.after) {
+      // Keyset paging on (createdAt, id), newest first: the rows after the
+      // given denial, read from the (organizationId, worklistStatus,
+      // createdAt) index without scanning the skipped ones.
+      const anchor = await this.em.findOne(
+        Denial,
+        { id: filter.after, organizationId },
+        { fields: ['id', 'createdAt'] }
+      );
+      if (anchor) {
+        (where as Record<string, unknown>).$or = [
+          { createdAt: { $lt: anchor.createdAt } },
+          { createdAt: anchor.createdAt, id: { $lt: anchor.id } }
+        ];
+        offset = 0;
+      }
+    }
     const denials = await this.em.find(Denial, where, {
       orderBy: { createdAt: 'desc', id: 'desc' },
       limit,

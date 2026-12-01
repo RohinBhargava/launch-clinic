@@ -1,4 +1,8 @@
-import { EntityManager, LockMode } from '@mikro-orm/core';
+import {
+  EntityManager,
+  LockMode,
+  UniqueConstraintViolationException
+} from '@mikro-orm/core';
 
 /** Rows read per query when walking every cart. */
 const CART_BATCH_SIZE = 500;
@@ -40,8 +44,18 @@ export class ShopCartService {
       status: 'open',
       items: []
     });
-    await this.em.persist(cart).flush();
-    return cart.id;
+    try {
+      await this.em.persist(cart).flush();
+      return cart.id;
+    } catch (error) {
+      // A concurrent request opened the cart first: the open-cart unique
+      // index refused this one, so answer with the winner.
+      if (!(error instanceof UniqueConstraintViolationException)) throw error;
+      this.em.clear();
+      const winner = await this.findOpenCartId(userId);
+      if (!winner) throw error;
+      return winner;
+    }
   }
 
   /**

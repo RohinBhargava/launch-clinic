@@ -16,7 +16,7 @@ export const Insurance = defineComplianceEntity({
   name: 'Insurance',
   properties: {
     ...sqlBaseProperties,
-    organizationId: fp.uuid().compliance('none'),
+    organizationId: fp.uuid().index().compliance('none'),
     patient: () => fp.manyToOne(Patient).deleteRule('cascade').updateRule('cascade').index(),
     payerName: fp.string().compliance('none'),
     memberId: fp.string().compliance('phi'),
