@@ -1,0 +1,80 @@
+# Actions for the owner
+
+Things the report card asks for that code in this repository cannot do on its
+own: agreements, account settings, and decisions only the owner can make. Each
+item says what to do and what it unlocks.
+
+## Agreements
+
+1. **Business associate agreements for every recipient of health data.**
+   `src/modules/core/vendors.ts` lists who receives personal, health or payment
+   data and under which agreement the app expects to send it
+   (`forklaunch-model-gateway`, `forklaunch-email-gateway`,
+   `forklaunch-sms-gateway`: BAA). Confirm a signed BAA exists for each (with
+   ForkLaunch, and through it the model provider), or remove `phi` from that
+   recipient's `receives` list; the app then refuses to send it health data.
+2. **Data processing agreements** with ForkLaunch (payments gateway), Stripe and
+   PayPal. Keep the signed copies with the vendor list.
+3. **Privacy policy and consent.** Publish a privacy notice that names the
+   recipients above, and decide which processing is optional (for example
+   visit summaries by a model, SMS reminders) so it can be put behind a
+   recorded consent.
+
+## GitHub settings
+
+4. **Branch protection.** Apply the ruleset kept in code:
+   `scripts/apply-branch-protection.sh RohinBhargava/launch-clinic` (needs a
+   repository admin; rulesets on a private repository need a paid GitHub
+   plan). Check it later with `--check`.
+5. **Commit hook.** Everyone runs `pnpm install` once so the `commit-msg` hook
+   is installed.
+
+## ForkLaunch platform settings
+
+6. **Alerts that reach a person.** For each environment:
+   `ALERT_EMAIL=<on-call address> node scripts/apply-alerts.mjs --env <environment>`
+   (optionally `ALERT_SLACK_WEBHOOK_URL`). This creates the notifier and the
+   rules in `src/modules/monitoring/alerts.json`.
+7. **Staging before production, and approval for production.** Create a
+   `staging` environment and require deployment approval on the production
+   (and `demo`) environment so a second person signs off each deploy
+   (`forklaunch environment --help`, approval config; see
+   `docs/runbooks/release.md`). Approval needs a second organization member.
+8. **More than one instance, and autoscaling.** Set production compute for
+   each service to at least two instances with autoscaling
+   (`forklaunch deploy create ... --compute`), so one task failing does not
+   take a service down.
+9. **Encrypted traffic between services.** Visits reaches pricing by service
+   name over the platform's private network in plain HTTP
+   (`src/modules/visits/domain/utils/pricingClient.util.ts`). Ask ForkLaunch
+   for TLS (or a service mesh) on the private network; then remove the
+   private-network exception.
+10. **Backups.** Confirm the environment's database backups and snapshots are
+    encrypted and how long they are kept, and record it in
+    `docs/runbooks/rollback.md`.
+11. **API reference in production.** It is off in production. Set
+    `API_DOCS_ENABLED=true` on iam only if the public reference is wanted.
+
+## Policies to decide
+
+12. **Two-step sign-in for owners and admins.** It is available to every user
+    (account screen). Decide whether to require it for owners and admins; it
+    stays off on the locked public demo so visitors cannot lock the shared
+    accounts.
+13. **On-call.** Name who is paged (item 6) and who owns incidents
+    (`docs/runbooks/incident-response.md`).
+14. **Error tracking.** Server errors go to the ForkLaunch logs and alerts;
+    browser errors are logged in the browser only. If a tracker (for example
+    Sentry) is wanted, choose it, sign its DPA, and add it to
+    `src/modules/core/vendors.ts`.
+15. **Access reviews.** Review clinic owners and admins every quarter.
+
+## Framework items (ForkLaunch, not this repository)
+
+- `@forklaunch/core` 4.1.0's `RetentionService` reads an empty policy
+  registry, so declared retention is not enforced until the app moves to
+  core 4.1.1+ (with `@forklaunch/common` 2.x). Plan that upgrade.
+- The Rust framework depends on `chrono` (RUSTSEC-2026-0543, unmaintained, no
+  fixed version) and generates SDK manifests that pin TypeScript 5.9.3.
+- `forklaunch score`'s `better-auth-encryption-context` check does not
+  recognize this app's `createAuthEncryptionOrm` wiring.
