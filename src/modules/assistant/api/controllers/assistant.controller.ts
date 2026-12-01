@@ -35,13 +35,20 @@ export const assistantPost = handlers.post(
   assistantContract.post.path,
   bindRuntimeAuth(assistantContract.post.details, { jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL }),
   async (req, res) => {
-    res
-      .status(200)
-      .json(
-        // constructs a new service instance using the scopeFactory and calls the assistantPost method
-        await serviceFactory(
-          { scope: scopeFactory() }
-        ).assistantPost(req.body)
-      );
+    const activeOrganization: unknown = req.session?.activeOrganizationId;
+    const organizationId =
+      typeof activeOrganization === 'string' ? activeOrganization : undefined;
+    const subject: unknown = req.session?.sub;
+    const userId = typeof subject === 'string' ? subject : undefined;
+    if (!organizationId || !userId) {
+      res.status(403).send('Choose a clinic first');
+      return;
+    }
+    res.status(200).json(
+      await serviceFactory({
+        scope: scopeFactory(),
+        context: { tenantId: organizationId }
+      }).assistantPost(req.body, { organizationId, userId })
+    );
   }
 );

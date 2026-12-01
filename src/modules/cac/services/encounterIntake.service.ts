@@ -2,7 +2,10 @@ import {
   MetricsDefinition,
   OpenTelemetryCollector
 } from '@forklaunch/core/http';
-import { EntityManager } from '@mikro-orm/postgresql';
+import {
+  EntityManager,
+  UniqueConstraintViolationException
+} from '@mikro-orm/postgresql';
 import { Charge } from '../persistence/entities/charge.entity';
 import { Claim } from '../persistence/entities/claim.entity';
 import { Diagnosis } from '../persistence/entities/diagnosis.entity';
@@ -73,11 +76,6 @@ export class EncounterIntakeService {
         ...existing.diagnoses.getItems()
       ]);
     } else {
-      // The tenant filter hides other organizations' rows, so an id that is
-      // taken elsewhere looks free here. Checked without the filter, reading
-      // only the id, so it answers "not yours" instead of failing on insert.
-      const taken = await this.em.count(Encounter, { id }, { filters: false });
-      if (taken > 0) return null;
       this.em.persist(
         this.em.create(Encounter, {
           id,
@@ -115,8 +113,19 @@ export class EncounterIntakeService {
         })
       );
     });
-    // flush on its own statement, so it runs inside the tenant wrapper
-    await this.em.flush();
+    // flush on its own statement, so it runs inside the tenant wrapper.
+    // The tenant filter hides other organizations' rows, so an id taken by
+    // another organization looks free above; the primary key refuses it here
+    // and the whole flush rolls back.
+    try {
+      await this.em.flush();
+    } catch (error) {
+      if (!existing && error instanceof UniqueConstraintViolationException) {
+        this.em.clear();
+        return null;
+      }
+      throw error;
+    }
 
     const claim = await this.em.findOne(Claim, { encounter: id, organizationId });
     this.otel.info('Recorded encounter', {

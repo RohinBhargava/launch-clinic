@@ -5,7 +5,11 @@
  */
 
 import { sqlBaseProperties } from '@launch-clinic/core';
-import { defineComplianceEntity, fp } from '@forklaunch/core/persistence';
+import {
+  defineComplianceEntity,
+  fp,
+  RetentionDuration
+} from '@forklaunch/core/persistence';
 import { Patient } from './patient.entity';
 
 export const Insurance = defineComplianceEntity({
@@ -13,10 +17,15 @@ export const Insurance = defineComplianceEntity({
   properties: {
     ...sqlBaseProperties,
     organizationId: fp.uuid().compliance('none'),
-    patient: () => fp.manyToOne(Patient).deleteRule('cascade').updateRule('cascade'),
+    patient: () => fp.manyToOne(Patient).deleteRule('cascade').updateRule('cascade').index(),
     payerName: fp.string().compliance('none'),
     memberId: fp.string().compliance('phi'),
     groupNumber: fp.string().nullable().compliance('none')
   },
-  userIdField: 'patient'
+  userIdField: 'patient',
+  // Coverage details are kept as long as the claims that bill them.
+  retention: {
+    duration: RetentionDuration.years(7),
+    action: 'delete'
+  }
 });

@@ -182,6 +182,16 @@
       "indexes": [
         {
           "columnNames": [
+            "encounter_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "charge_encounter_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
             "id"
           ],
           "composite": false,
@@ -407,6 +417,26 @@
           "keyName": "claim_encounter_id_unique",
           "primary": false,
           "unique": true
+        },
+        {
+          "columnNames": [
+            "patient_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "claim_patient_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
+            "payer_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "claim_payer_id_index",
+          "primary": false,
+          "unique": false
         },
         {
           "columnNames": [
@@ -1074,6 +1104,16 @@
       "indexes": [
         {
           "columnNames": [
+            "claim_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "denial_claim_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
             "id"
           ],
           "composite": false,
@@ -1259,6 +1299,16 @@
       "indexes": [
         {
           "columnNames": [
+            "encounter_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "diagnosis_encounter_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
             "id"
           ],
           "composite": false,
@@ -1429,6 +1479,16 @@
         }
       },
       "indexes": [
+        {
+          "columnNames": [
+            "patient_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "encounter_patient_id_index",
+          "primary": false,
+          "unique": false
+        },
         {
           "columnNames": [
             "id"
@@ -1922,6 +1982,16 @@
       "indexes": [
         {
           "columnNames": [
+            "patient_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "insurance_patient_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
             "id"
           ],
           "composite": false,
@@ -2107,6 +2177,23 @@
           "enumItems": [],
           "mappedType": "text"
         },
+        "mrn_idx": {
+          "name": "mrn_idx",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
         "organization_id": {
           "name": "organization_id",
           "type": "uuid",
@@ -2231,11 +2318,11 @@
         {
           "columnNames": [
             "organization_id",
-            "mrn"
+            "mrn_idx"
           ],
           "composite": true,
           "constraint": true,
-          "keyName": "patient_organization_id_mrn_unique",
+          "keyName": "patient_organization_id_mrn_idx_unique",
           "primary": false,
           "unique": true
         },
@@ -2431,6 +2518,16 @@
         }
       },
       "indexes": [
+        {
+          "columnNames": [
+            "claim_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "remittance_claim_id_index",
+          "primary": false,
+          "unique": false
+        },
         {
           "columnNames": [
             "id"

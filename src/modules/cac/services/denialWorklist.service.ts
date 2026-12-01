@@ -15,7 +15,13 @@ import { Denial } from '../persistence/entities/denial.entity';
 export interface DenialListFilter {
   claimId?: string;
   worklistStatus?: WorklistStatus;
+  /** Page size; at most MAX_DENIAL_PAGE_SIZE. */
+  limit?: number;
+  offset?: number;
 }
+
+export const DEFAULT_DENIAL_PAGE_SIZE = 50;
+export const MAX_DENIAL_PAGE_SIZE = 100;
 
 // Backs the denial worklist API — the one piece of the old "eligibility &
 // remittance" phase that never depended on Stedi (plan §12 item 12, §14).
@@ -40,10 +46,23 @@ export class DenialWorklistService {
     if (filter?.claimId) where.claim = filter.claimId;
     if (filter?.worklistStatus) where.worklistStatus = filter.worklistStatus;
 
+    const limit = Math.min(
+      Math.max(1, Math.floor(filter?.limit ?? DEFAULT_DENIAL_PAGE_SIZE)),
+      MAX_DENIAL_PAGE_SIZE
+    );
+    const offset = Math.max(0, Math.floor(filter?.offset ?? 0));
     const denials = await this.em.find(Denial, where, {
-      orderBy: { createdAt: 'desc' }
+      orderBy: { createdAt: 'desc', id: 'desc' },
+      limit,
+      offset
     });
-    this.otel.debug('Listed denials', { filter, count: denials.length });
+    this.otel.debug('Listed denials', {
+      claimId: filter?.claimId,
+      worklistStatus: filter?.worklistStatus,
+      limit,
+      offset,
+      count: denials.length
+    });
     return denials;
   }
 

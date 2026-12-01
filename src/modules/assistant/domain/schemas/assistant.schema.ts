@@ -6,12 +6,14 @@
 
 import { string } from '@forklaunch/validator/zod';
 
+export const ASSISTANT_MESSAGE_MAX_LENGTH = 4000;
+
 // idiomatic validator schema defines the request schema. This should extend the request type
-export const AssistantRequestSchema = { 
-    message: string
+export const AssistantRequestSchema = {
+  message: string.min(1).max(ASSISTANT_MESSAGE_MAX_LENGTH)
 };
 
 // idiomatic validator schema defines the response schema. This should extend the response type
 export const AssistantResponseSchema = {
-    message: string
+  message: string
 };

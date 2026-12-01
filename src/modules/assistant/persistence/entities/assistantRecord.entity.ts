@@ -4,16 +4,29 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { defineComplianceEntity, fp } from '@forklaunch/core/persistence';
+import {
+  defineComplianceEntity,
+  fp,
+  RetentionDuration
+} from '@forklaunch/core/persistence';
 import type { InferEntity } from '@mikro-orm/core';
 import { sqlBaseProperties } from '@launch-clinic/core';
 
+// A message sent to the clinic assistant. Staff type free text here, which
+// can name a patient or describe their care, so it is stored as health
+// information: encrypted per clinic and removed after a year.
 export const AssistantRecord = defineComplianceEntity({
   name: 'AssistantRecord',
   properties: {
     ...sqlBaseProperties,
-    message: fp.string().compliance('none'),
+    organizationId: fp.uuid().index().compliance('none'),
+    userId: fp.string().index().compliance('none'),
+    message: fp.string().compliance('phi')
   },
+  retention: {
+    duration: RetentionDuration.years(1),
+    action: 'delete'
+  }
 });
 
 export type AssistantRecord = InferEntity<typeof AssistantRecord>;

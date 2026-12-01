@@ -52,7 +52,7 @@ describe('Assistant Routes E2E Tests', () => {
   });
 
   describe('POST /assistant - assistantPost', () => {
-    it('should handle assistant request successfully', async () => {
+    it('refuses a message with no clinic session', async () => {
       const { assistantPostRoute } = await import(
         '../api/routes/assistant.routes'
       );
@@ -64,11 +64,7 @@ describe('Assistant Routes E2E Tests', () => {
         }
       });
 
-      expect(response.code).toBe(200);
-      expect(response.response).toBeDefined();
-      if (response.code === 200) {
-        expect(response.response.message).toBeDefined();
-      }
+      expect(response.code).toBe(403);
     });
 
     it('should handle validation errors', async () => {
@@ -94,30 +90,44 @@ describe('Assistant Routes E2E Tests', () => {
     });
     
 
-    it('should persist data to database', async () => {
-      const { assistantPostRoute } = await import(
-        '../api/routes/assistant.routes'
-      );
-
-      await assistantPostRoute.sdk.assistantPost({
-        body: mockAssistantData,
-        headers: {
-          authorization: `Bearer test-token`
-        }
-      });
-
+    it('stores the message encrypted under the sender\'s clinic', async () => {
       if (!orm) throw new Error('ORM not initialized');
-      const em = orm.em.fork();
+      const { wrapEmWithTenantContext } = await import(
+        '@forklaunch/core/persistence'
+      );
+      const { BaseAssistantService } = await import(
+        '../domain/services/assistant.service'
+      );
       const { AssistantRecord } = await import(
         '../persistence/entities/assistantRecord.entity'
       );
+      const organizationId = '00000000-0000-4000-8000-000000000002';
+      const em = wrapEmWithTenantContext(orm.em.fork(), organizationId);
+      const otel = { info() {}, warn() {}, error() {}, debug() {} };
+      const service = new BaseAssistantService(
+        em as never,
+        otel as never
+      );
 
-      const records = await em.find(AssistantRecord, {
-        message: mockAssistantData.message
+      const reply = await service.assistantPost(mockAssistantData, {
+        organizationId,
+        userId: 'user-1'
       });
+      expect(reply.message).toBe(mockAssistantData.message);
 
-      expect(records.length).toBeGreaterThan(0);
+      const [row] = (await orm.em
+        .getConnection()
+        .execute(
+          `select "message", "organization_id" from "assistant_record" where "user_id" = 'user-1'`
+        )) as Array<{ message: string; organization_id: string }>;
+      expect(row.organization_id).toBe(organizationId);
+      expect(row.message).not.toContain(mockAssistantData.message);
+
+      const records = await wrapEmWithTenantContext(
+        orm.em.fork(),
+        organizationId
+      ).find(AssistantRecord, { userId: 'user-1' });
+      expect(records[0].message.deanon).toBe(mockAssistantData.message);
     });
-    
   });
 });

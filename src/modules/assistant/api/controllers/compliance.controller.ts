@@ -9,6 +9,7 @@ import { complianceContract } from '../contracts/compliance.contract';
 import { ci, tokens } from '../../bootstrapper';
 
 const complianceDataService = ci.resolve(tokens.ComplianceDataService);
+const authCacheService = ci.resolve(tokens.AuthCacheService);
 const JWKS_PUBLIC_KEY_URL = ci.resolve(tokens.JWKS_PUBLIC_KEY_URL);
 
 export const eraseUserData = handlers.delete(
@@ -18,6 +19,8 @@ export const eraseUserData = handlers.delete(
   async (req, res) => {
     const { userId } = req.params;
     const result = await complianceDataService.erase(userId);
+    // Cached roles and permissions for the erased user go with the data.
+    await authCacheService.deleteAllCachedData(userId);
 
     if (result.recordsDeleted === 0) {
       res.status(404).send('User not found or no PII data to erase');

@@ -10,7 +10,10 @@ import { EntityManager } from '@mikro-orm/core';
 import { Schema } from '@forklaunch/validator';
 import { SchemaValidator } from '@launch-clinic/core';
 import { Metrics } from '@launch-clinic/monitoring';
-import { AssistantService } from '../interfaces/assistant.interface';
+import {
+  AssistantMessageAuthor,
+  AssistantService
+} from '../interfaces/assistant.interface';
 import {
   AssistantRequestSchema,
   AssistantResponseSchema
@@ -36,15 +39,16 @@ export class BaseAssistantService implements AssistantService {
 
   // assistantPost method that implements the AssistantService interface
   assistantPost = async (
-    data: AssistantRequest
+    data: AssistantRequest,
+    author: AssistantMessageAuthor
   ): Promise<AssistantResponse> => {
-    // Map from request data to entity (inline DTO → Entity conversion)
     const entity = this.entityManager.create(AssistantRecord, {
-      ...data
+      organizationId: author.organizationId,
+      userId: author.userId,
+      message: data.message
     });
     await this.entityManager.persist(entity).flush();
 
-    // Map from entity to response (inline Entity → DTO conversion)
-    return entity;
+    return { message: entity.message.deanon };
   };
 }

@@ -68,12 +68,19 @@ export const setupTestData = async (em: EntityManager) => {
     '../persistence/entities/assistantRecord.entity'
   );
 
-  em.create(AssistantRecord, {
-    id: '123e4567-e89b-12d3-a456-426614174000',
-    message: 'Test message'
+  const { withEncryptionContext } = await import(
+    '@forklaunch/core/persistence'
+  );
+  const organizationId = '00000000-0000-4000-8000-000000000001';
+  await withEncryptionContext(organizationId, async () => {
+    em.create(AssistantRecord, {
+      id: '123e4567-e89b-12d3-a456-426614174000',
+      organizationId,
+      userId: 'test-user',
+      message: 'Test message'
+    });
+    await em.flush();
   });
-
-  await em.flush();
 };
 
 

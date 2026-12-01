@@ -65,14 +65,16 @@ export const listDenials = handlers.get(
     },
     query: {
       claimId: optional(uuid),
-      worklistStatus: optional(string)
+      worklistStatus: optional(string),
+      limit: optional(number),
+      offset: optional(number)
     },
     responses: {
       200: schemaValidator.array(denialResponseSchema)
     }
   },
   async (req, res) => {
-    const { claimId, worklistStatus } = req.query;
+    const { claimId, worklistStatus, limit, offset } = req.query;
     const organizationId = req.session?.organizationId;
     openTelemetryCollector.debug('Listing denials', {
       claimId,
@@ -80,7 +82,9 @@ export const listDenials = handlers.get(
     });
     const denials = await serviceFactory({ context: { tenantId: organizationId } }).listDenials(organizationId, {
       claimId,
-      worklistStatus: worklistStatus as WorklistStatus | undefined
+      worklistStatus: worklistStatus as WorklistStatus | undefined,
+      limit,
+      offset
     });
     res.status(200).json(
       denials.map((denial) => ({

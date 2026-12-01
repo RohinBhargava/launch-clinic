@@ -4,6 +4,7 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
+import { string } from '@forklaunch/validator/zod';
 import { AssistantRequestSchema, AssistantResponseSchema } from '../../domain/schemas/assistant.schema';
 
 // Shared by runtime handlers and the build-time exporter. Keep this module free
@@ -32,7 +33,7 @@ export const assistantContract = {
       access: 'protected',
       auth: { scheme: 'jwt', allowedRoles: ['admin'] },
       body: AssistantRequestSchema,
-      responses: { 200: AssistantResponseSchema }
+      responses: { 200: AssistantResponseSchema, 403: string }
     }
   }
 } as const;
