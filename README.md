@@ -240,6 +240,43 @@ What to know:
 - Nothing above uses a database connection. Changing a demo password later is
   `config set`, a deploy, and the seed again.
 
+## Publishing as a managed template (branch `managed-template`)
+
+On this branch the app is published as the managed template
+`launch-clinic-demo`: every customer gets a private copy with its own
+services, databases and keys. Two things differ from the public demo:
+
+- The website is built with `VITE_DEMO_LOCKED=false` (`apps/web/.env.production`),
+  and each copy runs with `DEMO_LOCKED=false`, so a customer can create an
+  account and a clinic. Sign-up is open to anyone who has a copy's address;
+  closing it after the first owner is not built yet.
+- Settings come from template variables, not `config set`. The platform
+  supplies the database, cache, gateway and key settings for each copy.
+
+```bash
+forklaunch managed template create --slug launch-clinic-demo --name "Launch Clinic (demo template)" \
+  --repo https://github.com/RohinBhargava/launch-clinic
+forklaunch managed template update --slug launch-clinic-demo --cluster-type platform-shared --default-instance-size pico
+# the same value in every copy
+forklaunch managed template vars set --slug launch-clinic-demo --key DEMO_LOCKED  --kind static --value false
+forklaunch managed template vars set --slug launch-clinic-demo --key JWT_ISSUER   --kind static --value launch-clinic-iam
+forklaunch managed template vars set --slug launch-clinic-demo --key JWT_AUDIENCE --kind static --value launch-clinic-api
+forklaunch managed template vars set --slug launch-clinic-demo --key BETTER_AUTH_BASE_PATH --kind static --value /api/auth --scope service --service iam
+forklaunch managed template vars set --slug launch-clinic-demo --key ORDER_EVENT_QUEUE --kind static --value order-events --scope service --service ecommerce
+# a different secret in every copy, derived by the platform (the demo seed is not used in a customer's copy)
+for key in DEMO_MAPLE_PASSWORD DEMO_HARBOR_PASSWORD DEMO_BOTH_PASSWORD; do
+  forklaunch managed template vars set --slug launch-clinic-demo --key $key --kind generated --generator 32-bytes-base64 --scope service --service iam
+done
+forklaunch managed template vars set --slug launch-clinic-demo --key DEMO_SEED_SECRET --kind generated --generator 32-bytes-base64 --scope service --service visits
+
+forklaunch managed template publish --slug launch-clinic-demo --semver <version> --git-ref <full commit sha>
+forklaunch managed template publish-template --slug launch-clinic-demo
+forklaunch managed instance create --template launch-clinic-demo --region us-west-2
+```
+
+While the template exists, `forklaunch deploy create` for the single public
+demo from this repository needs `--force`.
+
 ## More
 
 - `src/modules/README.md`: the package workspace (`pnpm` commands run there; `forklaunch` commands run here).
