@@ -9,8 +9,8 @@ item says what to do and what it unlocks.
 1. **Business associate agreements for every recipient of health data.**
    `src/modules/core/vendors.ts` lists who receives personal, health or payment
    data and under which agreement the app expects to send it
-   (`forklaunch-model-gateway`, `forklaunch-email-gateway`,
-   `forklaunch-sms-gateway`: BAA). Confirm a signed BAA exists for each (with
+   (`forklaunch-model-gateway`, `forklaunch-evidence-engine`,
+   `forklaunch-email-gateway`, `forklaunch-sms-gateway`: BAA). Confirm a signed BAA exists for each (with
    ForkLaunch, and through it the model provider), or remove `phi` from that
    recipient's `receives` list; the app then refuses to send it health data.
 2. **Data processing agreements** with ForkLaunch (payments gateway), Stripe and
