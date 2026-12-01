@@ -75,3 +75,13 @@ item says what to do and what it unlocks.
   fixed version) and generates SDK manifests that pin TypeScript 5.9.3.
 - `forklaunch score`'s `better-auth-encryption-context` check does not
   recognize this app's `createAuthEncryptionOrm` wiring.
+- Contract-based services (iam, visits, reminders, assistant) cannot pass a
+  shared `nonceStore` to `bindRuntimeAuth`: the CLI's contract exporter
+  (1.39 and 1.41.1) rejects any binding key other than credentials and
+  resource decoding. cac and ecommerce use a Redis nonce store; the others
+  keep the framework's per-process replay cache until the CLI allows it.
+- The framework's HTTP instrumentation records full request URLs (query
+  strings included) on spans; it has no hook in the app to drop them.
+- Two-factor secrets (`TwoFactor`) declare no retention: the framework's
+  retention runs on row age, and deleting an active enrollment would lock its
+  user out. They are removed with the user (erasure) instead.
