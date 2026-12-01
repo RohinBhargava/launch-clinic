@@ -52,8 +52,11 @@ item says what to do and what it unlocks.
 10. **Backups.** Confirm the environment's database backups and snapshots are
     encrypted and how long they are kept, and record it in
     `docs/runbooks/rollback.md`.
-11. **API reference in production.** It is off in production. Set
-    `API_DOCS_ENABLED=true` on iam only if the public reference is wanted.
+11. **Evidence server address.** The assistant only connects to the
+    evidence engine at a host listed for it in `src/modules/core/vendors.ts`
+    (`evidence.forklaunch.com`). If `EVIDENCE_MCP_URL` points elsewhere, add
+    that host to the list (after confirming the BAA covers it); until then
+    the assistant runs without evidence tools and logs why.
 
 ## Policies to decide
 

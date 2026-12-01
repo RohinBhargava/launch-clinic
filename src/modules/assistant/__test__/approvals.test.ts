@@ -392,14 +392,21 @@ describe('evidence engine', () => {
     expect(fakeServer).not.toHaveBeenCalled();
   });
 
-  it('connects with the key from settings and lets lookups run without asking', async () => {
+  it('is not connected at an address the recipient list does not name', async () => {
     process.env.EVIDENCE_MCP_URL = 'https://evidence.test/mcp';
+    process.env.EVIDENCE_MCP_TOKEN = 'test-evidence-key';
+    expect(await evidenceEngine(fakeServer).list(user('ana'))).toEqual([]);
+    expect(fakeServer).not.toHaveBeenCalled();
+  });
+
+  it('connects with the key from settings and lets lookups run without asking', async () => {
+    process.env.EVIDENCE_MCP_URL = 'https://evidence.forklaunch.com/mcp';
     process.env.EVIDENCE_MCP_TOKEN = 'test-evidence-key';
     const tools = await evidenceEngine(fakeServer).list(user('ana'));
 
     expect(fakeServer).toHaveBeenCalledWith({
       name: 'evidence',
-      url: 'https://evidence.test/mcp',
+      url: 'https://evidence.forklaunch.com/mcp',
       headers: { authorization: 'Bearer test-evidence-key' }
     });
     expect(tools.map((t) => [t.name, t.annotations.readOnlyHint])).toEqual([

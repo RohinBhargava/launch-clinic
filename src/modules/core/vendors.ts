@@ -23,6 +23,8 @@ export type DataRecipient = {
   receives: readonly DataClass[];
   /** The agreement that covers what it receives. */
   agreement: 'baa' | 'dpa' | 'pci-dss' | 'none';
+  /** Hosts the app may send it data at, when the address is configurable. */
+  hosts?: readonly string[];
 };
 
 export const DATA_RECIPIENTS = {
@@ -40,7 +42,8 @@ export const DATA_RECIPIENTS = {
       'Clinic assistant: literature search and claim checks for clinical questions',
     usedBy: ['assistant'],
     receives: ['none', 'phi'],
-    agreement: 'baa'
+    agreement: 'baa',
+    hosts: ['evidence.forklaunch.com']
   },
   'forklaunch-email-gateway': {
     name: 'ForkLaunch platform email gateway',
@@ -100,6 +103,29 @@ export function assertRecipientApproved(
     throw new UnapprovedRecipientError(recipient, dataClass);
   }
   return entry;
+}
+
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1']);
+
+/**
+ * Throws unless `url` is an address the recipient is listed at: https on one
+ * of its `hosts` (or, for local development, http on this machine).
+ */
+export function assertRecipientEndpoint(recipient: string, url: string): void {
+  const entry = (DATA_RECIPIENTS as Record<string, DataRecipient>)[recipient];
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new UnapprovedRecipientError(recipient, 'none');
+  }
+  const local = LOCAL_HOSTS.has(parsed.hostname);
+  const listed =
+    parsed.protocol === 'https:' &&
+    (entry?.hosts ?? []).includes(parsed.hostname.toLowerCase());
+  if (!entry || !(listed || (local && parsed.protocol === 'http:'))) {
+    throw new UnapprovedRecipientError(recipient, 'none');
+  }
 }
 
 /**
