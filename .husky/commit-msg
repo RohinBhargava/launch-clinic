@@ -1,0 +1,3 @@
+#!/usr/bin/env sh
+# Enforces the commit message convention in CONTRIBUTING.md.
+node scripts/check-commit-message.mjs "$1"
