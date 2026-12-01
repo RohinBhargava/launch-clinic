@@ -12,7 +12,8 @@ import {
 } from '@forklaunch/core/http';
 import { EntityManager, FilterQuery } from '@mikro-orm/core';
 
-import { Metrics } from '@launch-clinic/monitoring';
+import { assertRecipientApproved } from '@launch-clinic/core';
+import { Metrics, recordBusinessEvent } from '@launch-clinic/monitoring';
 import { VisitCodeKind } from '../enum/visitCodeKind.enum';
 import { VisitCodeStatus } from '../enum/visitCodeStatus.enum';
 import { VisitStatus } from '../enum/visitStatus.enum';
@@ -39,6 +40,9 @@ import {
   reminderText
 } from '../utils/reminderMessage.util';
 import { Patient, Visit } from '../../persistence/entities';
+import { MAX_VISIT_PAGE_SIZE } from '../schemas/visits.schema';
+import { pageOf } from '../utils/page.util';
+import { recordPhiAudit } from '../utils/phiAudit.util';
 
 // The clients this service reaches other systems through. Email and models
 // are built only when a route needs them, so the service still runs where the
@@ -95,6 +99,11 @@ function toSummaryDto(visit: Visit): VisitSummaryDto {
   };
 }
 
+// Minimum necessary: the schedule entry without the visit's health details.
+function toLimitedVisitDto(visit: Visit): VisitResponseDto {
+  return { ...toSummaryDto(visit), codes: [] };
+}
+
 // The full visit: every protected field is read with `.deanon`, on purpose.
 function toVisitDto(visit: Visit): VisitResponseDto {
   return {
@@ -113,15 +122,39 @@ export class BaseVisitsService implements VisitsService {
   private entityManager: EntityManager;
   private readonly openTelemetryCollector: OpenTelemetryCollector<Metrics>;
   private readonly clients: VisitsServiceClients;
+  // Who is acting, for the health-record audit trail.
+  private readonly actorId: string;
 
   constructor(
     entityManager: EntityManager,
     openTelemetryCollector: OpenTelemetryCollector<Metrics>,
-    clients: VisitsServiceClients
+    clients: VisitsServiceClients,
+    options: { actorId?: string } = {}
   ) {
     this.entityManager = entityManager;
     this.openTelemetryCollector = openTelemetryCollector;
     this.clients = clients;
+    this.actorId = options.actorId ?? 'unknown';
+  }
+
+  // Queues an audit row for this visit; the next flush writes it together
+  // with the change it describes.
+  private audit(
+    visit: Visit,
+    action: 'read' | 'create' | 'update',
+    change: {
+      changedFields?: string[];
+      previousValues?: Record<string, unknown>;
+    } = {}
+  ): void {
+    recordPhiAudit(this.entityManager, {
+      organizationId: visit.organizationId,
+      actorId: this.actorId,
+      action,
+      entityType: 'Visit',
+      recordId: visit.id,
+      ...change
+    });
   }
 
   private async requireVisit(id: string): Promise<Visit> {
@@ -143,15 +176,38 @@ export class BaseVisitsService implements VisitsService {
         ...(query.from ? { $gte: parseDateTime(query.from, 'from') } : {}),
         ...(query.to ? { $lte: parseDateTime(query.to, 'to') } : {})
       };
+    const page = pageOf(query, MAX_VISIT_PAGE_SIZE);
+    // Only what the schedule shows: no reason, notes, summary or codes.
     const visits = await this.entityManager.find(Visit, where, {
       populate: ['patient'],
-      orderBy: { scheduledAt: 'ASC' }
+      fields: [
+        'id',
+        'scheduledAt',
+        'visitType',
+        'durationMinutes',
+        'status',
+        'estimateCents',
+        'reminderSentAt',
+        'patient.id',
+        'patient.name'
+      ],
+      orderBy: { scheduledAt: 'ASC', id: 'ASC' },
+      limit: page.limit,
+      offset: page.offset
     });
-    return visits.map(toSummaryDto);
+    // toSummaryDto reads only the fields selected above.
+    return (visits as unknown as Visit[]).map(toSummaryDto);
   };
 
-  getVisit = async (id: string): Promise<VisitResponseDto> =>
-    toVisitDto(await this.requireVisit(id));
+  getVisit = async (
+    id: string,
+    view: { fullRecord: boolean } = { fullRecord: true }
+  ): Promise<VisitResponseDto> => {
+    const visit = await this.requireVisit(id);
+    this.audit(visit, 'read');
+    await this.entityManager.flush();
+    return view.fullRecord ? toVisitDto(visit) : toLimitedVisitDto(visit);
+  };
 
   createVisit = async (
     organizationId: string,
@@ -183,7 +239,12 @@ export class BaseVisitsService implements VisitsService {
       status: VisitStatus.SCHEDULED,
       reason: data.reason
     });
-    await this.entityManager.persist(visit).flush();
+    this.entityManager.persist(visit);
+    this.audit(visit, 'create');
+    await this.entityManager.flush();
+    recordBusinessEvent(this.openTelemetryCollector, 'visit_booked', {
+      visit_type: visit.visitType
+    });
     this.openTelemetryCollector.info('Visit scheduled', { id: visit.id });
     return toVisitDto(visit);
   };
@@ -193,7 +254,9 @@ export class BaseVisitsService implements VisitsService {
     if (visit.status !== VisitStatus.SCHEDULED)
       throw new ClinicError(409, `A ${visit.status} visit cannot be cancelled.`);
     this.entityManager.assign(visit, { status: VisitStatus.CANCELLED });
+    this.audit(visit, 'update', { changedFields: ['status'] });
     await this.entityManager.flush();
+    recordBusinessEvent(this.openTelemetryCollector, 'visit_cancelled');
     this.openTelemetryCollector.info('Visit cancelled', { id: visit.id });
     return toVisitDto(visit);
   };
@@ -253,7 +316,13 @@ export class BaseVisitsService implements VisitsService {
 
     const reminderSentAt = new Date();
     this.entityManager.assign(visit, { reminderSentAt });
+    // The patient's contact details were read to send it.
+    this.audit(visit, 'read');
     await this.entityManager.flush();
+    recordBusinessEvent(this.openTelemetryCollector, 'reminder_sent', {
+      email: email.sent,
+      sms: sms.sent
+    });
     this.openTelemetryCollector.info('Visit reminder sent', {
       id: visit.id,
       email: email.sent,
@@ -280,11 +349,21 @@ export class BaseVisitsService implements VisitsService {
       throw new ClinicError(400, 'clinicianNote must not be empty.');
 
     // The note is stored first, so it is kept even if coding is unavailable.
+    const previousNote = visit.clinicianNote?.deanon ?? null;
+    const previousStatus = visit.status;
     this.entityManager.assign(visit, {
       clinicianNote,
       status: VisitStatus.COMPLETED
     });
+    this.audit(visit, 'update', {
+      changedFields: ['clinicianNote', 'status'],
+      previousValues: { clinicianNote: previousNote, status: previousStatus }
+    });
     await this.entityManager.flush();
+    if (previousStatus !== VisitStatus.COMPLETED)
+      recordBusinessEvent(this.openTelemetryCollector, 'visit_completed', {
+        visit_type: visit.visitType
+      });
 
     // A person chooses the codes: entered with the request or, failing that,
     // written out in the note. The coding service says which are real codes
@@ -323,7 +402,12 @@ export class BaseVisitsService implements VisitsService {
     // code a person entered on purpose is kept and shown as invalid.
     if (!asEntered)
       codes = codes.filter((code) => code.status === VisitCodeStatus.VALID);
+    const previousCodes = visit.codes?.deanon ?? null;
     this.entityManager.assign(visit, { codes });
+    this.audit(visit, 'update', {
+      changedFields: ['codes'],
+      previousValues: { codes: previousCodes }
+    });
     await this.entityManager.flush();
     this.openTelemetryCollector.info('Visit completed', {
       id: visit.id,
@@ -343,6 +427,8 @@ export class BaseVisitsService implements VisitsService {
         `A ${visit.status} visit has no claim to check. Complete it first.`
       );
     const codes = storedCodes(visit);
+    this.audit(visit, 'read');
+    await this.entityManager.flush();
     let check;
     try {
       check = await withTimeout(
@@ -413,6 +499,9 @@ export class BaseVisitsService implements VisitsService {
 
   summarizeVisit = async (id: string): Promise<VisitResponseDto> => {
     const visit = await this.requireVisit(id);
+    // The reason and note are health information: only a recipient listed
+    // for it in core/vendors.ts may receive them.
+    assertRecipientApproved('forklaunch-model-gateway', 'phi');
     const note = visit.clinicianNote?.deanon;
     let summary: string | null | undefined;
     try {
@@ -444,7 +533,12 @@ export class BaseVisitsService implements VisitsService {
     }
     if (!summary)
       throw new ClinicError(502, 'The summary could not be written.');
+    const previousSummary = visit.summary?.deanon ?? null;
     this.entityManager.assign(visit, { summary });
+    this.audit(visit, 'update', {
+      changedFields: ['summary'],
+      previousValues: { summary: previousSummary }
+    });
     await this.entityManager.flush();
     return toVisitDto(visit);
   };

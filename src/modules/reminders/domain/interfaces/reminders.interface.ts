@@ -7,7 +7,8 @@
 import {
   EnqueueReminderRequestDto,
   EnqueueReminderResponseDto,
-  ReminderJobDto
+  ReminderJobDto,
+  RequeueReminderJobResponseDto
 } from '../types/reminders.types';
 
 // Interface that defines the methods that the RemindersService must implement
@@ -16,4 +17,6 @@ export interface RemindersService {
     data: EnqueueReminderRequestDto
   ) => Promise<EnqueueReminderResponseDto>;
   listReminderJobs: () => Promise<ReminderJobDto[]>;
+  listDeadLetteredJobs: () => Promise<ReminderJobDto[]>;
+  requeueReminderJob: (id: string) => Promise<RequeueReminderJobResponseDto>;
 }

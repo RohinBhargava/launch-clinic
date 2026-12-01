@@ -127,6 +127,59 @@ describe('Internal Routes E2E Tests', () => {
       const swept = await call('POST', SWEEP, { headers: scheduleHeaders() });
       expect(swept.body).toEqual({ due: 1, queued: 0 });
     });
+
+    it('skips a run while another sweep holds the lock', async () => {
+      await seedVisit(CLINIC_A, 5);
+      stubs.enqueue.mockResolvedValue(true);
+      const { SWEEP_LOCK_KEY } =
+        await import('../domain/services/internal.service');
+      const em = setup.orm!.em.fork();
+      await em.transactional(async (tx) => {
+        await (
+          tx as unknown as {
+            execute: (sql: string, params: unknown[]) => Promise<unknown>;
+          }
+        ).execute('select pg_advisory_xact_lock(?)', [SWEEP_LOCK_KEY]);
+        const swept = await call('POST', SWEEP, { headers: scheduleHeaders() });
+        expect(swept.body).toEqual({ due: 0, queued: 0 });
+      });
+      const after = await call('POST', SWEEP, { headers: scheduleHeaders() });
+      expect(after.body).toEqual({ due: 1, queued: 1 });
+    });
+
+    it('works through more due visits than one batch', async () => {
+      const { SWEEP_BATCH_SIZE } =
+        await import('../domain/services/internal.service');
+      stubs.enqueue.mockResolvedValue(true);
+      const seeded = await seedVisit(CLINIC_A, 5);
+      const { wrapEmWithTenantContext } =
+        await import('@forklaunch/core/persistence');
+      const { Visit } = await import('../persistence/entities');
+      const em = wrapEmWithTenantContext(setup.orm!.em.fork(), CLINIC_A);
+      const template = await em.findOneOrFail(
+        Visit,
+        { id: seeded.id },
+        { populate: ['patient'] }
+      );
+      for (let i = 0; i < SWEEP_BATCH_SIZE; i++)
+        em.create(Visit, {
+          organizationId: CLINIC_A,
+          patient: template.patient,
+          scheduledAt: new Date(Date.now() + (i + 60) * 60_000),
+          visitType: template.visitType,
+          durationMinutes: 30,
+          status: template.status,
+          reason: 'Check-up'
+        });
+      await em.flush();
+      const swept = await call('POST', SWEEP, { headers: scheduleHeaders() });
+      expect(swept.body).toEqual({
+        due: SWEEP_BATCH_SIZE + 1,
+        queued: SWEEP_BATCH_SIZE + 1
+      });
+      expect(new Set(stubs.enqueue.mock.calls.map(([job]) => job.visitId)).size)
+        .toBe(SWEEP_BATCH_SIZE + 1);
+    });
   });
 
   describe('routes for the reminders worker', () => {

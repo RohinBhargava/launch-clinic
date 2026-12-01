@@ -135,18 +135,24 @@ export function Patients() {
                   )}
                   {state?.record && (
                     <div className="reveal">
-                      <div className="mock-row">
-                        <span className="muted label">Date of birth</span>
-                        <span className="mono">{state.record.dateOfBirth}</span>
-                      </div>
-                      <div className="mock-row">
-                        <span className="muted label">Phone</span>
-                        <span className="mono">{state.record.phone}</span>
-                      </div>
-                      <div className="mock-row">
-                        <span className="muted label">Email</span>
-                        <span className="mono clip">{state.record.email}</span>
-                      </div>
+                      {state.record.dateOfBirth && (
+                        <div className="mock-row">
+                          <span className="muted label">Date of birth</span>
+                          <span className="mono">{state.record.dateOfBirth}</span>
+                        </div>
+                      )}
+                      {state.record.phone && (
+                        <div className="mock-row">
+                          <span className="muted label">Phone</span>
+                          <span className="mono">{state.record.phone}</span>
+                        </div>
+                      )}
+                      {state.record.email && (
+                        <div className="mock-row">
+                          <span className="muted label">Email</span>
+                          <span className="mono clip">{state.record.email}</span>
+                        </div>
+                      )}
                       {state.record.notes && (
                         <div className="mock-row">
                           <span className="muted label">Notes</span>

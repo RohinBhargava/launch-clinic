@@ -526,4 +526,63 @@ describe('Visits Routes E2E Tests', () => {
       expect(read.body.summary).toBe(summarized.body.summary);
     });
   });
+
+  describe('health-record audit and minimum necessary', () => {
+    it('keeps the replaced clinical note in the audit trail, encrypted', async () => {
+      stubs.checkCodes.mockResolvedValue([]);
+      const visit = await createVisit(-1);
+      for (const clinicianNote of ['First note.', 'Second note.'])
+        await call('POST', `/visits/${visit.id}/complete`, {
+          authorization,
+          body: { clinicianNote, diagnosisCodes: [] }
+        });
+      const rows = await setup.orm!.em
+        .getConnection()
+        .execute(
+          "select action, changed_fields, previous_values from phi_audit_event where record_id = ? and action = 'update' order by occurred_at",
+          [visit.id]
+        );
+      const noteChanges = rows.filter((row: { changed_fields: string[] }) =>
+        row.changed_fields.includes('clinicianNote')
+      );
+      expect(noteChanges).toHaveLength(2);
+      expect(noteChanges[1].previous_values).toMatch(/^v4:/);
+      expect(JSON.stringify(rows)).not.toContain('First note.');
+
+      const { wrapEmWithTenantContext } =
+        await import('@forklaunch/core/persistence');
+      const { PhiAuditEvent } = await import('../persistence/entities');
+      const em = wrapEmWithTenantContext(setup.orm!.em.fork(), CLINIC_A);
+      const events = await em.find(
+        PhiAuditEvent,
+        { recordId: visit.id, action: 'update' },
+        { orderBy: { occurredAt: 'ASC' } }
+      );
+      const previous = events
+        .map((event) => event.previousValues?.deanon)
+        .filter((values) => values && 'clinicianNote' in values);
+      expect(previous[1]).toMatchObject({ clinicianNote: 'First note.' });
+    });
+
+    it('a viewer sees the visit without its health details', async () => {
+      const visit = await createVisit();
+      const viewer = await signIn(setup, CLINIC_A, 'viewer');
+      const read = await call('GET', `/visits/${visit.id}`, {
+        authorization: viewer
+      });
+      expect(read.status).toBe(200);
+      expect(read.body.reason).toBeUndefined();
+      expect(read.body.codes).toEqual([]);
+      const full = await call('GET', `/visits/${visit.id}`, { authorization });
+      expect(full.body.reason).toBe(mockVisitData(patientId).reason);
+    });
+
+    it('refuses an over-long reason', async () => {
+      const response = await call('POST', '/visits', {
+        authorization,
+        body: { ...mockVisitData(patientId), reason: 'x'.repeat(2_001) }
+      });
+      expect(response.status).toBe(400);
+    });
+  });
 });

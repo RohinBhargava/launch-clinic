@@ -126,12 +126,14 @@ export const startTestApp = async (): Promise<string> => {
   const { clinicProfileRouter } =
     await import('../api/routes/clinicProfile.routes');
 
+  const { rememberCallerRoles } =
+    await import('../domain/utils/callerRoles.util');
   const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
   setupTenantFilter(ci.resolve(tokens.Orm), { logger: openTelemetryCollector });
 
   const app = forklaunchExpress(SchemaValidator(), openTelemetryCollector, {
     cors: 'environment',
-    auth: surfaceFromTestClaims
+    auth: rememberCallerRoles(surfaceFromTestClaims)
   });
   app.use(visitsRouter);
   app.use(patientsRouter);

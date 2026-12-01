@@ -1,5 +1,11 @@
 import { generateHmacAuthHeaders } from '@forklaunch/core/http';
 import { universalSdk } from '@forklaunch/universal-sdk';
+import type { OpenTelemetryCollector } from '@forklaunch/core/http';
+import {
+  measureDependencyCall,
+  outboundRequestHeaders,
+  type Metrics
+} from '@launch-clinic/monitoring';
 import type { CacSdkClient } from '@launch-clinic/cac';
 import { VisitCodeKind } from '../enum/visitCodeKind.enum';
 import { VisitCodeStatus } from '../enum/visitCodeStatus.enum';
@@ -75,12 +81,16 @@ function asSignedIn(authorization: string): {
 } {
   if (!authorization.startsWith('Bearer '))
     throw new Error('The coding service needs the signed-in user’s token.');
-  return { authorization: authorization as `Bearer ${string}` };
+  return {
+    ...outboundRequestHeaders(),
+    authorization: authorization as `Bearer ${string}`
+  };
 }
 
 export function createCodingClient(options: {
   cacUrl: string | undefined;
   hmacSecretKey: string;
+  otel: OpenTelemetryCollector<Metrics>;
 }): CodingClient {
   let sdk: Promise<CacSdkClient> | undefined;
   const client = () => {
@@ -101,16 +111,18 @@ export function createCodingClient(options: {
   // service-to-service key. Everything about a clinic's own visits goes with
   // the signed-in user's token instead, so the coding service decides for
   // itself which clinic is asking.
-  const serviceKey = (path: string) =>
-    generateHmacAuthHeaders({
+  const serviceKey = (path: string) => ({
+    ...outboundRequestHeaders(),
+    ...generateHmacAuthHeaders({
       secretKey: options.hmacSecretKey,
       method: 'GET',
       path
-    });
+    })
+  });
   const refused = (what: string, code: number) =>
     new Error(`The coding service answered ${code} to ${what}.`);
 
-  return {
+  const client_: CodingClient = {
     async checkCodes(entered, authorization) {
       const cac = await client();
       const codes: VisitCode[] = [];
@@ -256,5 +268,15 @@ export function createCodingClient(options: {
         findings: scrubbed.response.denials
       };
     }
+  };
+  return {
+    checkCodes: (entered, authorization) =>
+      measureDependencyCall(options.otel, 'cac', 'checkCodes', () =>
+        client_.checkCodes(entered, authorization)
+      ),
+    checkClaim: (request, authorization) =>
+      measureDependencyCall(options.otel, 'cac', 'checkClaim', () =>
+        client_.checkClaim(request, authorization)
+      )
   };
 }

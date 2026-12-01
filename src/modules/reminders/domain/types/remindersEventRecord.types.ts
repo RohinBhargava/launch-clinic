@@ -11,4 +11,13 @@ import type { WorkerEventEntity } from '@forklaunch/interfaces-worker/types';
 export interface RemindersEventRecord extends WorkerEventEntity {
   visitId: string;
   organizationId: string;
+  nextAttemptAt?: Date | null;
+  deadLetteredAt?: Date | null;
+  lastError?: string | null;
+  sentAt?: Date | null;
+  traceContext?: {
+    traceparent?: string;
+    tracestate?: string;
+    correlationId?: string;
+  } | null;
 }

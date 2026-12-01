@@ -7,15 +7,19 @@
 import { isE164, OpenTelemetryCollector } from '@forklaunch/core/http';
 import { EntityManager } from '@mikro-orm/core';
 
-import { Metrics } from '@launch-clinic/monitoring';
+import { Metrics, recordBusinessEvent } from '@launch-clinic/monitoring';
 import { PatientsService } from '../interfaces/patients.interface';
 import {
   CreatePatientRequestDto,
+  ListPatientsQueryDto,
   PatientResponseDto,
   PatientSummaryDto
 } from '../types/patients.types';
 import { ClinicError } from '../utils/clinicError.util';
 import { Patient } from '../../persistence/entities';
+import { MAX_PATIENT_PAGE_SIZE } from '../schemas/patients.schema';
+import { recordPhiAudit } from '../utils/phiAudit.util';
+import { pageOf } from '../utils/page.util';
 
 // The full record: every protected field is read with `.deanon`, on purpose.
 // example.com never accepts mail (RFC 2606), and 555-0100 to 555-0199 are the
@@ -36,6 +40,16 @@ export function toPatientDto(patient: Patient): PatientResponseDto {
   };
 }
 
+// Minimum necessary: who the patient is, without contact details, date of
+// birth or notes.
+export function toLimitedPatientDto(patient: Patient): PatientResponseDto {
+  return {
+    id: patient.id,
+    name: patient.name.deanon,
+    createdAt: patient.createdAt.toISOString()
+  };
+}
+
 // BasePatientsService class that implements the PatientsService interface.
 // Its entity manager is bound to the signed-in user's clinic, so every query
 // here only ever sees that clinic's patients.
@@ -44,22 +58,33 @@ export class BasePatientsService implements PatientsService {
   private readonly openTelemetryCollector: OpenTelemetryCollector<Metrics>;
 
   private readonly demoLocked: boolean;
+  // Who is acting, for the health-record audit trail.
+  private readonly actorId: string;
 
   constructor(
     entityManager: EntityManager,
     openTelemetryCollector: OpenTelemetryCollector<Metrics>,
-    options: { demoLocked?: boolean } = {}
+    options: { demoLocked?: boolean; actorId?: string } = {}
   ) {
     this.entityManager = entityManager;
     this.openTelemetryCollector = openTelemetryCollector;
     this.demoLocked = options.demoLocked === true;
+    this.actorId = options.actorId ?? 'unknown';
   }
 
-  listPatients = async (): Promise<PatientSummaryDto[]> => {
+  listPatients = async (
+    query: ListPatientsQueryDto = {}
+  ): Promise<PatientSummaryDto[]> => {
+    const page = pageOf(query, MAX_PATIENT_PAGE_SIZE);
     const patients = await this.entityManager.find(
       Patient,
       {},
-      { orderBy: { createdAt: 'ASC' } }
+      {
+        orderBy: { createdAt: 'ASC', id: 'ASC' },
+        limit: page.limit,
+        offset: page.offset,
+        fields: ['id', 'name', 'dateOfBirth', 'phone']
+      }
     );
     return patients.map((patient) => ({
       id: patient.id,
@@ -70,9 +95,21 @@ export class BasePatientsService implements PatientsService {
     }));
   };
 
-  getPatient = async (id: string): Promise<PatientResponseDto | null> => {
+  getPatient = async (
+    id: string,
+    view: { fullRecord: boolean } = { fullRecord: true }
+  ): Promise<PatientResponseDto | null> => {
     const patient = await this.entityManager.findOne(Patient, { id });
-    return patient ? toPatientDto(patient) : null;
+    if (!patient) return null;
+    recordPhiAudit(this.entityManager, {
+      organizationId: patient.organizationId,
+      actorId: this.actorId,
+      action: 'read',
+      entityType: 'Patient',
+      recordId: patient.id
+    });
+    await this.entityManager.flush();
+    return view.fullRecord ? toPatientDto(patient) : toLimitedPatientDto(patient);
   };
 
   createPatient = async (
@@ -107,8 +144,16 @@ export class BasePatientsService implements PatientsService {
       dateOfBirth,
       notes: data.notes ?? null
     });
-    await this.entityManager.persist(patient).flush();
-    this.openTelemetryCollector.info('Patient created', { id: patient.id });
+    this.entityManager.persist(patient);
+    recordPhiAudit(this.entityManager, {
+      organizationId,
+      actorId: this.actorId,
+      action: 'create',
+      entityType: 'Patient',
+      recordId: patient.id
+    });
+    await this.entityManager.flush();
+    recordBusinessEvent(this.openTelemetryCollector, 'patient_registered');
     return toPatientDto(patient);
   };
 }

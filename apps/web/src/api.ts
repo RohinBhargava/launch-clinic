@@ -137,8 +137,9 @@ export type VisitSummary = {
   estimateCents?: number;
   reminderSentAt?: string;
 };
+// Viewers get the minimum: no reason, note, summary or codes.
 export type Visit = VisitSummary & {
-  reason: string;
+  reason?: string;
   clinicianNote?: string;
   codes: VisitCode[];
   summary?: string;
@@ -175,9 +176,10 @@ export type PatientSummary = { id: string; name: string; birthYear: string; phon
 export type Patient = {
   id: string;
   name: string;
-  email: string;
-  phone: string;
-  dateOfBirth: string;
+  // Left out for viewers (minimum necessary).
+  email?: string;
+  phone?: string;
+  dateOfBirth?: string;
   notes?: string;
   createdAt: string;
 };

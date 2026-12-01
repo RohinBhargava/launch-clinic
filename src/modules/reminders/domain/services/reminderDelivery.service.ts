@@ -3,7 +3,7 @@ import {
   OpenTelemetryCollector,
   SmsClient
 } from '@forklaunch/core/http';
-import { Metrics } from '@launch-clinic/monitoring';
+import { Metrics, recordBusinessEvent } from '@launch-clinic/monitoring';
 import type { RemindersEventRecord } from '../types/remindersEventRecord.types';
 import { reminderEmail, reminderText } from '../utils/reminderMessage.util';
 import type { VisitsClient } from '../utils/visitsClient.util';
@@ -22,9 +22,20 @@ export class ReminderDeliveryService {
   ) {}
 
   deliver = async (
-    job: Pick<RemindersEventRecord, 'visitId' | 'organizationId'>
+    job: Pick<RemindersEventRecord, 'visitId' | 'organizationId'> & {
+      sentAt?: Date | null;
+    },
+    hooks: { onSent?: () => void } = {}
   ): Promise<ReminderDeliveryOutcome> => {
-    const contact = await this.visits.getReminderContact(job);
+    const target = { visitId: job.visitId, organizationId: job.organizationId };
+    // An earlier run sent the message but could not tell visits: only that
+    // step is repeated.
+    if (job.sentAt) {
+      await this.visits.markReminderSent(target);
+      return 'sent';
+    }
+
+    const contact = await this.visits.getReminderContact(target);
     // Cancelled, completed, deleted or already reminded since it was queued.
     if (!contact || contact.alreadySent || contact.status !== 'scheduled') {
       this.openTelemetryCollector.info('Reminder skipped', {
@@ -65,7 +76,12 @@ export class ReminderDeliveryService {
           .join('; ')}`
       );
 
-    await this.visits.markReminderSent(job);
+    hooks.onSent?.();
+    await this.visits.markReminderSent(target);
+    recordBusinessEvent(this.openTelemetryCollector, 'reminder_sent', {
+      email: results[0].status === 'fulfilled',
+      sms: results[1].status === 'fulfilled'
+    });
     this.openTelemetryCollector.info('Reminder sent', {
       visitId: job.visitId,
       email: results[0].status === 'fulfilled',

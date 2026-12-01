@@ -16,10 +16,9 @@ import {
   RetentionService,
 } from "@forklaunch/core/services";
 import { FieldEncryptor, parseEncryptionKeyList, wrapEmWithTenantContext } from "@forklaunch/core/persistence";
-import { DatabaseWorkerConsumer } from '@forklaunch/implementation-worker-database/consumers';
+import { BoundedWorkerConsumer, DEFAULT_WORKER_LIMITS } from './domain/utils/boundedWorkerConsumer';
 import { DatabaseWorkerProducer } from '@forklaunch/implementation-worker-database/producers';
 import { DatabaseWorkerSchemas } from '@forklaunch/implementation-worker-database/schemas';
-import { DatabaseWorkerOptions } from '@forklaunch/implementation-worker-database/types';
 import { WorkerProcessFunction, WorkerFailureHandler } from '@forklaunch/interfaces-worker/types';
 
 import { ForkOptions } from "@mikro-orm/core";
@@ -160,9 +159,9 @@ const runtimeDependencies = environmentConfig.chain({
       validator: SchemaValidator()
     }),
     value: {
-  retries: 3,
-  interval: 5000
-}
+      retries: DEFAULT_WORKER_LIMITS.retries,
+      interval: DEFAULT_WORKER_LIMITS.interval
+    }
   },
   OtelCollector: {
     lifetime: Lifetime.Singleton,
@@ -228,8 +227,12 @@ const runtimeDependencies = environmentConfig.chain({
   VisitsClient: {
     lifetime: Lifetime.Singleton,
     type: type<VisitsClient>(),
-    factory: ({ VISITS_URL, HMAC_SECRET_KEY }) =>
-      createVisitsClient({ visitsUrl: VISITS_URL, hmacSecretKey: HMAC_SECRET_KEY })
+    factory: ({ VISITS_URL, HMAC_SECRET_KEY, OtelCollector }) =>
+      createVisitsClient({
+        visitsUrl: VISITS_URL,
+        hmacSecretKey: HMAC_SECRET_KEY,
+        otel: OtelCollector
+      })
   },
 });
 
@@ -241,22 +244,20 @@ const serviceDependencies = runtimeDependencies.chain({
       type<WorkerProcessFunction<RemindersEventRecord>>(),
       type<WorkerFailureHandler<RemindersEventRecord>>()
     ],
-      type<DatabaseWorkerConsumer<RemindersEventRecord, DatabaseWorkerOptions>>()
+      type<BoundedWorkerConsumer>()
     ),
-    factory:
-      
-({ EntityMgr, WorkerOptions }) =>
-  (
-    processEventsFunction: WorkerProcessFunction<RemindersEventRecord>,
-    failureHandler: WorkerFailureHandler<RemindersEventRecord>
-  ) =>
-    new DatabaseWorkerConsumer(
-      RemindersEventRecord,
-      EntityMgr,
-      WorkerOptions,
-      processEventsFunction,
-      failureHandler
-    )
+    factory: ({ EntityMgr, OtelCollector }) =>
+      (
+        processEventsFunction: WorkerProcessFunction<RemindersEventRecord>,
+        failureHandler: WorkerFailureHandler<RemindersEventRecord>
+      ) =>
+        new BoundedWorkerConsumer(
+          EntityMgr,
+          DEFAULT_WORKER_LIMITS,
+          processEventsFunction,
+          failureHandler,
+          OtelCollector
+        )
   },
   WorkerProducer: {
     lifetime: Lifetime.Scoped,

@@ -8,7 +8,9 @@ import { string } from '@forklaunch/validator/zod';
 import {
   EnqueueReminderRequestSchema,
   EnqueueReminderResponseSchema,
-  ReminderJobListResponseSchema
+  ReminderJobIdParamsSchema,
+  ReminderJobListResponseSchema,
+  RequeueReminderJobResponseSchema
 } from '../../domain/schemas/reminders.schema';
 
 // Shared by runtime handlers and the build-time exporter. Keep this module free
@@ -40,6 +42,32 @@ export const remindersContract = {
       auth: { scheme: 'hmac' },
       body: EnqueueReminderRequestSchema,
       responses: { 200: EnqueueReminderResponseSchema, 401: string }
+    }
+  },
+  listDeadLetteredJobs: {
+    method: 'get',
+    path: '/dead-letter',
+    operationId: 'reminders.listDeadLetteredJobs',
+    details: {
+      name: 'List Dead-Lettered Reminder Jobs',
+      summary:
+        'Lists reminder jobs that exhausted their retries or failed permanently',
+      access: 'internal',
+      auth: { scheme: 'hmac' },
+      responses: { 200: ReminderJobListResponseSchema, 401: string }
+    }
+  },
+  requeueReminderJob: {
+    method: 'post',
+    path: '/dead-letter/:id/requeue',
+    operationId: 'reminders.requeueReminderJob',
+    details: {
+      name: 'Requeue Reminder Job',
+      summary: 'Moves one dead-lettered reminder job back onto the queue',
+      access: 'internal',
+      auth: { scheme: 'hmac' },
+      params: ReminderJobIdParamsSchema,
+      responses: { 200: RequeueReminderJobResponseSchema, 401: string }
     }
   }
 } as const;

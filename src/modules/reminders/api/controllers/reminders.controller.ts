@@ -36,3 +36,27 @@ export const enqueueReminder = handlers.post(
     res.status(200).json(await serviceFactory().enqueueReminder(req.body));
   }
 );
+
+export const listDeadLetteredJobs = handlers.get(
+  schemaValidator,
+  remindersContract.listDeadLetteredJobs.path,
+  bindRuntimeAuth(remindersContract.listDeadLetteredJobs.details, {
+    secretKeys: { default: HMAC_SECRET_KEY }
+  }),
+  async (_req, res) => {
+    res.status(200).json(await serviceFactory().listDeadLetteredJobs());
+  }
+);
+
+export const requeueReminderJob = handlers.post(
+  schemaValidator,
+  remindersContract.requeueReminderJob.path,
+  bindRuntimeAuth(remindersContract.requeueReminderJob.details, {
+    secretKeys: { default: HMAC_SECRET_KEY }
+  }),
+  async (req, res) => {
+    res
+      .status(200)
+      .json(await serviceFactory().requeueReminderJob(req.params.id));
+  }
+);

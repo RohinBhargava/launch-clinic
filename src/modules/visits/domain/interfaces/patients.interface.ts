@@ -6,14 +6,18 @@
 
 import {
   CreatePatientRequestDto,
+  ListPatientsQueryDto,
   PatientResponseDto,
   PatientSummaryDto
 } from '../types/patients.types';
 
 // Interface that defines the methods that the PatientsService must implement
 export interface PatientsService {
-  listPatients: () => Promise<PatientSummaryDto[]>;
-  getPatient: (id: string) => Promise<PatientResponseDto | null>;
+  listPatients: (query?: ListPatientsQueryDto) => Promise<PatientSummaryDto[]>;
+  getPatient: (
+    id: string,
+    view?: { fullRecord: boolean }
+  ) => Promise<PatientResponseDto | null>;
   createPatient: (
     organizationId: string,
     data: CreatePatientRequestDto

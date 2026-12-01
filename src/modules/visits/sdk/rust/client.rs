@@ -1406,39 +1406,29 @@ impl Client {
         }
     }
     /// Construct a transport request.
-    #[must_use]
     pub fn patients_list_patients_request(
         &self,
         input: PatientsListPatientsRequest,
-    ) -> SdkRequest {
-        let path = runtime::path_with_params(
-            "/patients",
-            &::std::collections::BTreeMap::new(),
-        );
-        SdkRequest {
+    ) -> Result<SdkRequest, serde_json::Error> {
+        let path = runtime::path_with_params("/patients", &input.params);
+        Ok(SdkRequest {
             method: "GET",
             url: format!("{}{}", self.runtime.base_url(), path),
-            query: ::std::collections::BTreeMap::new(),
+            query: runtime::request_fields(&input.query)?,
             headers: input.headers,
             body: None,
             body_bytes: None,
             multipart: None,
             content_type: "application/json",
-        }
+        })
     }
-    /// Invoke this operation without request parameters or a body.
     pub async fn patients_list_patients(
-        &self,
-    ) -> Result<PatientsListPatientsResponses, SdkError> {
-        self.patients_list_patients_with_options(PatientsListPatientsRequest::default())
-            .await
-    }
-    /// Invoke this operation with per-request transport headers.
-    pub async fn patients_list_patients_with_options(
         &self,
         input: PatientsListPatientsRequest,
     ) -> Result<PatientsListPatientsResponses, SdkError> {
-        let request = self.patients_list_patients_request(input);
+        let request = self
+            .patients_list_patients_request(input)
+            .map_err(SdkError::Encode)?;
         let response = self.runtime.execute(request).await?;
         let status = response.status().as_u16();
         let _content_type = runtime::response_content_type(&response)?;

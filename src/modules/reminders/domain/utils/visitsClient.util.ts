@@ -1,4 +1,12 @@
-import { generateHmacAuthHeaders } from '@forklaunch/core/http';
+import {
+  generateHmacAuthHeaders,
+  type OpenTelemetryCollector
+} from '@forklaunch/core/http';
+import {
+  measureDependencyCall,
+  outboundRequestHeaders,
+  type Metrics
+} from '@launch-clinic/monitoring';
 import { universalSdk } from '@forklaunch/universal-sdk';
 import type { VisitsSdkClient } from '@launch-clinic/visits';
 
@@ -31,6 +39,7 @@ export interface VisitsClient {
 export function createVisitsClient(options: {
   visitsUrl: string | undefined;
   hmacSecretKey: string;
+  otel: OpenTelemetryCollector<Metrics>;
 }): VisitsClient {
   let sdk: Promise<VisitsSdkClient> | undefined;
   const client = () => {
@@ -50,15 +59,24 @@ export function createVisitsClient(options: {
   return {
     async getReminderContact({ visitId, organizationId }) {
       const visits = await client();
-      const response = await visits.internal.getReminderContact({
-        params: { id: visitId },
-        query: { organizationId },
-        headers: generateHmacAuthHeaders({
-          secretKey: options.hmacSecretKey,
-          method: 'GET',
-          path: `/internal/visits/${visitId}/reminder-contact`
-        })
-      });
+      const response = await measureDependencyCall(
+        options.otel,
+        'visits',
+        'getReminderContact',
+        () =>
+          visits.internal.getReminderContact({
+            params: { id: visitId },
+            query: { organizationId },
+            headers: {
+              ...outboundRequestHeaders(),
+              ...generateHmacAuthHeaders({
+                secretKey: options.hmacSecretKey,
+                method: 'GET',
+                path: `/internal/visits/${visitId}/reminder-contact`
+              })
+            }
+          })
+      );
       if (response.code === 404) return undefined;
       if (response.code !== 200)
         throw new Error(`The visits service answered ${response.code}.`);
@@ -67,16 +85,25 @@ export function createVisitsClient(options: {
     async markReminderSent({ visitId, organizationId }) {
       const visits = await client();
       const body = { organizationId };
-      const response = await visits.internal.markReminderSent({
-        params: { id: visitId },
-        body,
-        headers: generateHmacAuthHeaders({
-          secretKey: options.hmacSecretKey,
-          method: 'POST',
-          path: `/internal/visits/${visitId}/reminder-sent`,
-          body
-        })
-      });
+      const response = await measureDependencyCall(
+        options.otel,
+        'visits',
+        'markReminderSent',
+        () =>
+          visits.internal.markReminderSent({
+            params: { id: visitId },
+            body,
+            headers: {
+              ...outboundRequestHeaders(),
+              ...generateHmacAuthHeaders({
+                secretKey: options.hmacSecretKey,
+                method: 'POST',
+                path: `/internal/visits/${visitId}/reminder-sent`,
+                body
+              })
+            }
+          })
+      );
       if (response.code !== 200)
         throw new Error(`The visits service answered ${response.code}.`);
     }

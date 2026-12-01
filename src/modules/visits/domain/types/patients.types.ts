@@ -8,6 +8,7 @@ import { Schema } from '@forklaunch/validator';
 import { SchemaValidator } from '@launch-clinic/core';
 import {
   CreatePatientRequestSchema,
+  ListPatientsQuerySchema,
   PatientResponseSchema,
   PatientSummarySchema
 } from '../schemas/patients.schema';
@@ -22,5 +23,9 @@ export type PatientSummaryDto = Schema<
 >;
 export type PatientResponseDto = Schema<
   typeof PatientResponseSchema,
+  SchemaValidator
+>;
+export type ListPatientsQueryDto = Schema<
+  typeof ListPatientsQuerySchema,
   SchemaValidator
 >;

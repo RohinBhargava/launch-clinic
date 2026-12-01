@@ -150,10 +150,12 @@ function Detail({ id, timeZone, onChanged, onClose }: { id: string; timeZone?: s
               <StatusPill visit={visit} />
             </span>
           </div>
-          <div className="mock-row">
-            <span className="muted">Reason</span>
-            <span>{visit.reason}</span>
-          </div>
+          {visit.reason && (
+            <div className="mock-row">
+              <span className="muted">Reason</span>
+              <span>{visit.reason}</span>
+            </div>
+          )}
 
           <h3 className="block-title">Estimate</h3>
           <div className="row-actions">

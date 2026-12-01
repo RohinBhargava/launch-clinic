@@ -21,6 +21,10 @@ import type { ReminderQueueClient } from '../utils/reminderQueueClient.util';
 import { Visit } from '../../persistence/entities';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+export const SWEEP_BATCH_SIZE = 100;
+// Postgres advisory lock id for the reminder sweep (any fixed number unique
+// in this database).
+export const SWEEP_LOCK_KEY = 7_401_220_001;
 
 // BaseInternalService class that implements the InternalService interface
 export class BaseInternalService implements InternalService {
@@ -40,35 +44,82 @@ export class BaseInternalService implements InternalService {
 
   // Runs across every clinic, so its entity manager is bound to none. It
   // selects only the two id columns: no protected field is loaded, and what
-  // goes on the queue is ids, never patient data.
+  // goes on the queue is ids, never patient data. Due visits are read in
+  // pages of SWEEP_BATCH_SIZE, and the whole run holds a transaction-scoped
+  // advisory lock: a run that starts while another is still going returns
+  // at once instead of queueing the same visits a second time.
   sweepReminders = async (
     now: Date = new Date()
-  ): Promise<ReminderSweepResponseDto> => {
-    const due = await this.entityManager.find(
-      Visit,
-      {
+  ): Promise<ReminderSweepResponseDto> =>
+    this.entityManager.transactional(async (em) => {
+      const [{ locked }] = (await (
+        em as unknown as {
+          execute: (
+            sql: string,
+            params: unknown[]
+          ) => Promise<Array<{ locked: boolean }>>;
+        }
+      ).execute('select pg_try_advisory_xact_lock(?) as locked', [
+        SWEEP_LOCK_KEY
+      ])) ?? [{ locked: false }];
+      if (!locked) {
+        this.openTelemetryCollector.info(
+          'Reminder sweep skipped: another sweep is still running'
+        );
+        return { due: 0, queued: 0 };
+      }
+
+      const window = {
         status: VisitStatus.SCHEDULED,
         reminderSentAt: null,
         scheduledAt: { $gte: now, $lte: new Date(now.getTime() + DAY_MS) }
-      },
-      { fields: ['id', 'organizationId'], orderBy: { scheduledAt: 'ASC' } }
-    );
-    let queued = 0;
-    for (const visit of due) {
-      if (
-        await this.reminderQueue.enqueue({
-          visitId: visit.id,
-          organizationId: visit.organizationId
-        })
-      )
-        queued++;
-    }
-    this.openTelemetryCollector.info('Reminder sweep finished', {
-      due: due.length,
-      queued
+      };
+      let due = 0;
+      let queued = 0;
+      let after: { scheduledAt: Date; id: string } | undefined;
+      for (;;) {
+        const page = await em.find(
+          Visit,
+          after
+            ? {
+                $and: [
+                  window,
+                  {
+                    $or: [
+                      { scheduledAt: { $gt: after.scheduledAt } },
+                      { scheduledAt: after.scheduledAt, id: { $gt: after.id } }
+                    ]
+                  }
+                ]
+              }
+            : window,
+          {
+            fields: ['id', 'organizationId', 'scheduledAt'],
+            orderBy: { scheduledAt: 'ASC', id: 'ASC' },
+            limit: SWEEP_BATCH_SIZE
+          }
+        );
+        for (const visit of page) {
+          if (
+            await this.reminderQueue.enqueue({
+              visitId: visit.id,
+              organizationId: visit.organizationId
+            })
+          )
+            queued++;
+        }
+        due += page.length;
+        em.clear();
+        if (page.length < SWEEP_BATCH_SIZE) break;
+        const last = page[page.length - 1];
+        after = { scheduledAt: last.scheduledAt, id: last.id };
+      }
+      this.openTelemetryCollector.info('Reminder sweep finished', {
+        due,
+        queued
+      });
+      return { due, queued };
     });
-    return { due: due.length, queued };
-  };
 
   // The two methods below run with the entity manager bound to the job's
   // clinic, so a visit of any other clinic is simply not found.

@@ -16,7 +16,26 @@ export const RemindersEventRecord = defineComplianceEntity({
     visitId: fp.string().index().compliance('none'),
     organizationId: fp.string().index().compliance('none'),
     processed: fp.boolean().compliance('none'),
-    retryCount: fp.integer().compliance('none')
+    retryCount: fp.integer().compliance('none'),
+    // When a failed job may run again (exponential backoff with jitter).
+    nextAttemptAt: fp.datetime().nullable().index().compliance('none'),
+    // Set when the job is moved to the dead-letter set: it exhausted its
+    // retries or failed in a way a retry cannot fix. Kept for inspection and
+    // requeue.
+    deadLetteredAt: fp.datetime().nullable().index().compliance('none'),
+    lastError: fp.string().nullable().compliance('none'),
+    // Set once a message reached the patient, so a redelivered job never
+    // sends a second reminder.
+    sentAt: fp.datetime().nullable().compliance('none'),
+    // Trace context and request id of the request that queued the job.
+    traceContext: fp
+      .json<{
+        traceparent?: string;
+        tracestate?: string;
+        correlationId?: string;
+      }>()
+      .nullable()
+      .compliance('none')
   }
 });
 

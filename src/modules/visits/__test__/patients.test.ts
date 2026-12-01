@@ -198,4 +198,79 @@ describe('Patients Routes E2E Tests', () => {
       expect(response.status).toBe(400);
     });
   });
+
+  describe('minimum necessary, paging and the audit trail', () => {
+    it('gives a viewer the name only, and staff who edit the full record', async () => {
+      const created = await call('POST', '/patients', {
+        authorization: clinicA,
+        body: mockPatientData
+      });
+      const viewer = await signIn(setup, CLINIC_A, 'viewer');
+      const limited = await call('GET', `/patients/${created.body.id}`, {
+        authorization: viewer
+      });
+      expect(limited.status).toBe(200);
+      expect(limited.body).toEqual({
+        id: created.body.id,
+        name: mockPatientData.name,
+        createdAt: created.body.createdAt
+      });
+      const editor = await signIn(setup, CLINIC_A, 'editor');
+      const full = await call('GET', `/patients/${created.body.id}`, {
+        authorization: editor
+      });
+      expect(full.body.email).toBe(mockPatientData.email);
+    });
+
+    it('returns one page of patients at a time', async () => {
+      for (let i = 0; i < 3; i++)
+        await call('POST', '/patients', {
+          authorization: clinicA,
+          body: { ...mockPatientData, name: `Patient ${i}` }
+        });
+      const first = await call('GET', '/patients?limit=2', {
+        authorization: clinicA
+      });
+      const second = await call('GET', '/patients?limit=2&offset=2', {
+        authorization: clinicA
+      });
+      expect(first.body.map((p: { name: string }) => p.name)).toEqual([
+        'Patient 0',
+        'Patient 1'
+      ]);
+      expect(second.body.map((p: { name: string }) => p.name)).toEqual([
+        'Patient 2'
+      ]);
+    });
+
+    it('records who created and who read a patient, and the rows cannot be changed', async () => {
+      const created = await call('POST', '/patients', {
+        authorization: clinicA,
+        body: mockPatientData
+      });
+      await call('GET', `/patients/${created.body.id}`, {
+        authorization: clinicA
+      });
+      const rows = await setup.orm!.em
+        .getConnection()
+        .execute(
+          'select organization_id, actor_id, action, entity_type, record_id, occurred_at from phi_audit_event where record_id = ? order by occurred_at',
+          [created.body.id]
+        );
+      expect(rows.map((row: { action: string }) => row.action)).toEqual([
+        'create',
+        'read'
+      ]);
+      for (const row of rows) {
+        expect(row.organization_id).toBe(CLINIC_A);
+        expect(row.entity_type).toBe('Patient');
+        expect(row.actor_id).toMatch(/^[0-9a-f-]{36}$/);
+      }
+      await expect(
+        setup.orm!.em
+          .getConnection()
+          .execute("update phi_audit_event set action = 'x'")
+      ).rejects.toThrow(/cannot be changed/);
+    });
+  });
 });

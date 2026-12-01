@@ -8,6 +8,7 @@ import { bindRuntimeAuth, handlers, schemaValidator } from '@launch-clinic/core'
 import { patientsContract } from '../contracts/patients.contract';
 import { ci, tokens } from '../../bootstrapper';
 import { ClinicError } from '../../domain/utils/clinicError.util';
+import { seesFullHealthRecord } from '../../domain/utils/callerRoles.util';
 
 //! resolve the dependencies
 // serviceFactory returns a new service instance on demand. The `tenantId` it is
@@ -28,8 +29,11 @@ export const listPatients = handlers.get(
       .status(200)
       .json(
         await serviceFactory({
-          context: { tenantId: req.session.activeOrganizationId }
-        }).listPatients()
+          context: {
+            tenantId: req.session.activeOrganizationId,
+            actorId: req.session.sub
+          }
+        }).listPatients(req.query)
       );
   }
 );
@@ -42,8 +46,11 @@ export const getPatient = handlers.get(
   }),
   async (req, res) => {
     const patient = await serviceFactory({
-      context: { tenantId: req.session.activeOrganizationId }
-    }).getPatient(req.params.id);
+      context: {
+        tenantId: req.session.activeOrganizationId,
+        actorId: req.session.sub
+      }
+    }).getPatient(req.params.id, { fullRecord: seesFullHealthRecord(req) });
     if (!patient) {
       res.status(404).send('Patient not found');
       return;
@@ -65,7 +72,7 @@ export const createPatient = handlers.post(
         .status(201)
         .json(
           await serviceFactory({
-            context: { tenantId: organizationId }
+            context: { tenantId: organizationId, actorId: req.session.sub }
           }).createPatient(organizationId, req.body)
         );
     } catch (error) {

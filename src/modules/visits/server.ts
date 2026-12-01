@@ -15,6 +15,7 @@ import { visitsRouter } from './api/routes/visits.routes';
 import { complianceRouter } from './api/routes/compliance.routes';
 import { setupRls, setupTenantFilter } from '@forklaunch/core/persistence';
 import { ci, tokens } from './bootstrapper';
+import { rememberCallerRoles } from './domain/utils/callerRoles.util';
 import { visitsSdkClient } from './sdk';
 import { platformEventsRouter } from './api/routes/platformEvents.routes';
 /**
@@ -69,7 +70,7 @@ async function startServer() {
    */
   const app = forklaunchExpress(SchemaValidator(), openTelemetryCollector, {
     cors: 'environment',
-    auth: authOptions
+    auth: rememberCallerRoles(authOptions)
   });
   //! resolves the protocol, host, port, and version from the configuration
   const protocol = ci.resolve(tokens.PROTOCOL);

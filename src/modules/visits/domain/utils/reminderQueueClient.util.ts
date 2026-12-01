@@ -1,4 +1,12 @@
-import { generateHmacAuthHeaders } from '@forklaunch/core/http';
+import {
+  generateHmacAuthHeaders,
+  type OpenTelemetryCollector
+} from '@forklaunch/core/http';
+import {
+  measureDependencyCall,
+  outboundRequestHeaders,
+  type Metrics
+} from '@launch-clinic/monitoring';
 import { universalSdk } from '@forklaunch/universal-sdk';
 
 // The one route of the reminders worker this service calls (its
@@ -9,7 +17,7 @@ type RemindersSdkClient = {
   reminders: {
     enqueueReminder: (request: {
       body: { visitId: string; organizationId: string };
-      headers: { authorization: string };
+      headers: Record<string, string>;
     }) => Promise<
       | { code: 200; response: { visitId: string; queued: boolean } }
       | { code: 400 | 401 | 403 | 404 | 500; response: string }
@@ -28,6 +36,7 @@ export interface ReminderQueueClient {
 export function createReminderQueueClient(options: {
   remindersUrl: string | undefined;
   hmacSecretKey: string;
+  otel: OpenTelemetryCollector<Metrics>;
 }): ReminderQueueClient {
   let sdk: Promise<RemindersSdkClient> | undefined;
   const client = () => {
@@ -47,15 +56,24 @@ export function createReminderQueueClient(options: {
   return {
     async enqueue(job) {
       const reminders = await client();
-      const response = await reminders.reminders.enqueueReminder({
-        body: job,
-        headers: generateHmacAuthHeaders({
-          secretKey: options.hmacSecretKey,
-          method: 'POST',
-          path: '/reminders',
-          body: job
-        })
-      });
+      const response = await measureDependencyCall(
+        options.otel,
+        'reminders',
+        'enqueueReminder',
+        () =>
+          reminders.reminders.enqueueReminder({
+            body: job,
+            headers: {
+              ...outboundRequestHeaders(),
+              ...generateHmacAuthHeaders({
+                secretKey: options.hmacSecretKey,
+                method: 'POST',
+                path: '/reminders',
+                body: job
+              })
+            }
+          })
+      );
       if (response.code !== 200)
         throw new Error(`The reminders worker answered ${response.code}.`);
       return response.response.queued;

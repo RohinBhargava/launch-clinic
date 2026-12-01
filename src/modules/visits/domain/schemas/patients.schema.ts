@@ -6,14 +6,22 @@
 
 import { array, email, optional, string } from '@forklaunch/validator/zod';
 
+export const MAX_PATIENT_PAGE_SIZE = 200;
+
 export const CreatePatientRequestSchema = {
-  name: string,
-  email: email,
+  name: string.min(1).max(200),
+  email: email.max(320),
   // E.164, for example +12025550143
-  phone: string,
+  phone: string.max(16),
   // YYYY-MM-DD
-  dateOfBirth: string,
-  notes: optional(string)
+  dateOfBirth: string.max(10),
+  notes: optional(string.max(10_000))
+};
+
+// One page of the patient list, in the order patients were added.
+export const ListPatientsQuerySchema = {
+  limit: optional(string.regex(/^\d{1,4}$/)),
+  offset: optional(string.regex(/^\d{1,7}$/))
 };
 
 // What a patient list shows: enough to pick the right person, nothing more.
@@ -28,13 +36,14 @@ export const PatientSummarySchema = {
 
 export const PatientListResponseSchema = array(PatientSummarySchema);
 
-// The full record, read on purpose for one patient.
+// The full record, read on purpose for one patient. Staff who only view
+// get the name without contact details, date of birth or notes.
 export const PatientResponseSchema = {
   id: string,
   name: string,
-  email: string,
-  phone: string,
-  dateOfBirth: string,
+  email: optional(string),
+  phone: optional(string),
+  dateOfBirth: optional(string),
   notes: optional(string),
   createdAt: string
 };

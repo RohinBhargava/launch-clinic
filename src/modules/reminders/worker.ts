@@ -13,6 +13,10 @@ import { setupRls, setupTenantFilter } from '@forklaunch/core/persistence';
 import dotenv from 'dotenv';
 import { createDependencyContainer } from './registrations';
 import type { RemindersEventRecord } from './persistence/entities';
+import {
+  describeJobError,
+  isRetryable
+} from './domain/utils/boundedWorkerConsumer';
 
 const envFilePath = getEnvVar('DOTENV_FILE_PATH');
 dotenv.config({ path: envFilePath });
@@ -34,7 +38,13 @@ const processEvents: WorkerProcessFunction<RemindersEventRecord> =
 
     for (const event of events) {
       try {
-        await reminderDelivery.deliver(event);
+        await reminderDelivery.deliver(event, {
+          // Recorded on the job before visits is told, so a redelivered job
+          // whose first run sent the message does not send it again.
+          onSent: () => {
+            event.sentAt = new Date();
+          }
+        });
         event.processed = true;
       } catch (error) {
         failedEvents.push({
@@ -50,9 +60,18 @@ const processEvents: WorkerProcessFunction<RemindersEventRecord> =
 const processErrors: WorkerFailureHandler<RemindersEventRecord> = async (
   events
 ) => {
-  events.forEach(() => {
-    openTelemetryCollector.error('Worker message processing failed');
-  });
+  for (const { value, error } of events) {
+    openTelemetryCollector.error('Reminder job failed', {
+      queue: 'reminders',
+      jobId: value.id,
+      visitId: value.visitId,
+      organizationId: value.organizationId,
+      attempt: value.retryCount + 1,
+      retryable: isRetryable(error),
+      error: describeJobError(error),
+      stack: error?.stack
+    });
+  }
 };
 
 const workerConsumer = ci.resolve(

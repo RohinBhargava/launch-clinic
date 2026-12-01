@@ -1,9 +1,21 @@
-import { defineComplianceEntity, fp } from '@forklaunch/core/persistence';
+import {
+  defineComplianceEntity,
+  fp,
+  RetentionDuration
+} from '@forklaunch/core/persistence';
 import type { InferEntity } from '@mikro-orm/core';
 import { sqlBaseProperties } from '@launch-clinic/core';
 
 export const Patient = defineComplianceEntity({
   name: 'Patient',
+  // Seven years from registration; a patient whose visits are still kept is
+  // not deleted (the visit's foreign key holds it).
+  retention: {
+    duration: RetentionDuration.years(7),
+    action: 'delete'
+  },
+  // The patient list pages through a clinic's patients in creation order.
+  indexes: [{ properties: ['organizationId', 'createdAt'] }],
   properties: {
     ...sqlBaseProperties,
     // The tenant wall: the framework's tenant filter scopes every query on an

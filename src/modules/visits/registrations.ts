@@ -309,34 +309,51 @@ const runtimeDependencies = environmentConfig.chain({
   CodingClient: {
     lifetime: Lifetime.Singleton,
     type: type<CodingClient>(),
-    factory: ({ CAC_URL, HMAC_SECRET_KEY }) =>
-      createCodingClient({ cacUrl: CAC_URL, hmacSecretKey: HMAC_SECRET_KEY })
+    factory: ({ CAC_URL, HMAC_SECRET_KEY, OtelCollector }) =>
+      createCodingClient({
+        cacUrl: CAC_URL,
+        hmacSecretKey: HMAC_SECRET_KEY,
+        otel: OtelCollector
+      })
   },
   PricingClient: {
     lifetime: Lifetime.Singleton,
     type: type<PricingClient>(),
-    factory: ({ PRICING_URL, PRICING_ALLOW_PLAINTEXT_DEVELOPMENT }) =>
+    factory: ({
+      PRICING_URL,
+      PRICING_ALLOW_PLAINTEXT_DEVELOPMENT,
+      OtelCollector
+    }) =>
       createPricingClient({
         pricingUrl: PRICING_URL,
-        allowPlaintextDevelopment: PRICING_ALLOW_PLAINTEXT_DEVELOPMENT === 'true'
+        allowPlaintextDevelopment: PRICING_ALLOW_PLAINTEXT_DEVELOPMENT === 'true',
+        otel: OtelCollector
       })
   },
   DemoPeerClient: {
     lifetime: Lifetime.Singleton,
     type: type<DemoPeerClient>(),
-    factory: ({ IAM_URL, ECOMMERCE_URL, CAC_URL, HMAC_SECRET_KEY }) =>
+    factory: ({
+      IAM_URL,
+      ECOMMERCE_URL,
+      CAC_URL,
+      HMAC_SECRET_KEY,
+      OtelCollector
+    }) =>
       createDemoPeerClient({
         urls: { iam: IAM_URL, ecommerce: ECOMMERCE_URL, cac: CAC_URL },
-        hmacSecretKey: HMAC_SECRET_KEY
+        hmacSecretKey: HMAC_SECRET_KEY,
+        otel: OtelCollector
       })
   },
   ReminderQueueClient: {
     lifetime: Lifetime.Singleton,
     type: type<ReminderQueueClient>(),
-    factory: ({ REMINDERS_URL, HMAC_SECRET_KEY }) =>
+    factory: ({ REMINDERS_URL, HMAC_SECRET_KEY, OtelCollector }) =>
       createReminderQueueClient({
         remindersUrl: REMINDERS_URL,
-        hmacSecretKey: HMAC_SECRET_KEY
+        hmacSecretKey: HMAC_SECRET_KEY,
+        otel: OtelCollector
       })
   }
 });
@@ -357,7 +374,10 @@ const serviceDependencies = runtimeDependencies.chain({
       context,
       resolve
     ) =>
-      new BaseVisitsService(EntityMgr, OtelCollector, {
+      new BaseVisitsService(
+        EntityMgr,
+        OtelCollector,
+        {
         // Built on first use: without gateway settings these two refuse to
         // be created, and most routes never need them.
         email: () => resolve('EmailClient', context),
@@ -366,7 +386,9 @@ const serviceDependencies = runtimeDependencies.chain({
         coding: CodingClient,
         pricing: PricingClient,
         summaryModel: VISIT_SUMMARY_MODEL || 'luna'
-      })
+        },
+        { actorId: (context as { actorId?: string } | undefined)?.actorId }
+      )
   },
   RetentionService: {
     lifetime: Lifetime.Singleton,
@@ -383,9 +405,13 @@ const serviceDependencies = runtimeDependencies.chain({
   PatientsService: {
     lifetime: Lifetime.Scoped,
     type: BasePatientsService,
-    factory: ({ EntityMgr, OtelCollector, DEMO_LOCKED }) =>
+    factory: (
+      { EntityMgr, OtelCollector, DEMO_LOCKED },
+      context?: { actorId?: string }
+    ) =>
       new BasePatientsService(EntityMgr, OtelCollector, {
-        demoLocked: DEMO_LOCKED?.trim().toLowerCase() === 'true'
+        demoLocked: DEMO_LOCKED?.trim().toLowerCase() === 'true',
+        actorId: context?.actorId
       })
   },
   DemoService: {

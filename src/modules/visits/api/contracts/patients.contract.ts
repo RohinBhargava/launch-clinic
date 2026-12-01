@@ -7,6 +7,7 @@
 import { uuid } from '@forklaunch/validator/zod';
 import {
   CreatePatientRequestSchema,
+  ListPatientsQuerySchema,
   PatientListResponseSchema,
   PatientResponseSchema
 } from '../../domain/schemas/patients.schema';
@@ -23,9 +24,10 @@ export const patientsContract = {
     details: {
       name: 'List Patients',
       summary:
-        'Lists the clinic’s patients: name, birth year and the last four digits of the phone number',
+        'Lists one page of the clinic’s patients: name, birth year and the last four digits of the phone number',
       access: 'protected',
       auth: staffRead,
+      query: ListPatientsQuerySchema,
       responses: { 200: PatientListResponseSchema, ...failures }
     }
   },
@@ -36,7 +38,7 @@ export const patientsContract = {
     details: {
       name: 'Get Patient',
       summary:
-        'Reads one patient’s full record: contact details, date of birth and notes',
+        'Reads one patient’s record: contact details, date of birth and notes for staff who edit records, the name only for viewers',
       access: 'protected',
       auth: staffRead,
       params: { id: uuid },

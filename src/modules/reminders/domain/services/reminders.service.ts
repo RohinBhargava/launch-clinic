@@ -8,13 +8,14 @@ import { OpenTelemetryCollector } from '@forklaunch/core/http';
 import { WorkerProducer } from '@forklaunch/interfaces-worker/interfaces';
 import { EntityManager } from '@mikro-orm/core';
 import { v4 } from 'uuid';
-import { Metrics } from '@launch-clinic/monitoring';
+import { captureJobTraceContext, Metrics } from '@launch-clinic/monitoring';
 import { RemindersEventRecord as RemindersEventRecordEntity } from '../../persistence/entities';
 import { RemindersService } from '../interfaces/reminders.interface';
 import {
   EnqueueReminderRequestDto,
   EnqueueReminderResponseDto,
-  ReminderJobDto
+  ReminderJobDto,
+  RequeueReminderJobResponseDto
 } from '../types/reminders.types';
 import type { RemindersEventRecord } from '../types/remindersEventRecord.types';
 
@@ -41,7 +42,8 @@ export class BaseRemindersService implements RemindersService {
     // reminder is still waiting is not queued twice.
     const waiting = await this.entityManager.count(RemindersEventRecordEntity, {
       visitId: data.visitId,
-      processed: false
+      processed: false,
+      deadLetteredAt: null
     });
     if (waiting > 0) return { visitId: data.visitId, queued: false };
 
@@ -51,6 +53,7 @@ export class BaseRemindersService implements RemindersService {
       organizationId: data.organizationId,
       processed: false,
       retryCount: 0,
+      traceContext: captureJobTraceContext(),
       createdAt: new Date(),
       updatedAt: new Date()
     };
@@ -67,13 +70,61 @@ export class BaseRemindersService implements RemindersService {
       {},
       { orderBy: { createdAt: 'DESC' }, limit: 50 }
     );
-    return jobs.map((job) => ({
-      id: job.id,
-      visitId: job.visitId,
-      organizationId: job.organizationId,
-      processed: job.processed,
-      retryCount: job.retryCount,
-      createdAt: job.createdAt.toISOString()
-    }));
+    return jobs.map(toJobDto);
+  };
+
+  listDeadLetteredJobs = async (): Promise<ReminderJobDto[]> => {
+    const jobs = await this.entityManager.find(
+      RemindersEventRecordEntity,
+      { processed: false, deadLetteredAt: { $ne: null } },
+      { orderBy: { deadLetteredAt: 'DESC' }, limit: 100 }
+    );
+    return jobs.map(toJobDto);
+  };
+
+  requeueReminderJob = async (
+    id: string
+  ): Promise<RequeueReminderJobResponseDto> => {
+    const requeued = await this.entityManager.nativeUpdate(
+      RemindersEventRecordEntity,
+      { id, processed: false, deadLetteredAt: { $ne: null } },
+      {
+        deadLetteredAt: null,
+        nextAttemptAt: null,
+        retryCount: 0,
+        lastError: null
+      }
+    );
+    if (requeued > 0)
+      this.openTelemetryCollector.info('Dead-lettered reminder requeued', {
+        jobId: id
+      });
+    return { id, requeued: requeued > 0 };
   };
 }
+
+const toJobDto = (job: {
+  id: string;
+  visitId: string;
+  organizationId: string;
+  processed: boolean;
+  retryCount: number;
+  createdAt: Date;
+  nextAttemptAt?: Date | null;
+  deadLetteredAt?: Date | null;
+  lastError?: string | null;
+}): ReminderJobDto => ({
+  id: job.id,
+  visitId: job.visitId,
+  organizationId: job.organizationId,
+  processed: job.processed,
+  retryCount: job.retryCount,
+  createdAt: job.createdAt.toISOString(),
+  ...(job.nextAttemptAt
+    ? { nextAttemptAt: job.nextAttemptAt.toISOString() }
+    : {}),
+  ...(job.deadLetteredAt
+    ? { deadLetteredAt: job.deadLetteredAt.toISOString() }
+    : {}),
+  ...(job.lastError ? { lastError: job.lastError } : {})
+});
