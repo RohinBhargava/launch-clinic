@@ -9,3 +9,4 @@ export * from './billing';
 export * from './persistence';
 export * from './plan';
 export * from './registrations';
+export * from './vendors';

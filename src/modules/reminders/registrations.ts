@@ -202,7 +202,7 @@ const runtimeDependencies = environmentConfig.chain({
   AuthCacheService: {
     lifetime: Lifetime.Singleton,
     type: type<AuthCacheService>(),
-    factory: ({ TtlCache }) => createAuthCacheService(TtlCache)
+    factory: ({ TtlCache, OtelCollector }) => createAuthCacheService(TtlCache, OtelCollector)
   },
   SmsClient: {
     lifetime: Lifetime.Singleton,

@@ -19,5 +19,25 @@ export const metrics = metricsDefinitions({
   http_errors_total: 'counter',
 
   // Saturation: number of HTTP requests currently being processed.
-  http_requests_in_flight: 'upDownCounter'
+  http_requests_in_flight: 'upDownCounter',
+
+  // Domain events that show the product is working (label: event, outcome).
+  // A drop in visits booked or checkouts completed is visible here before
+  // anyone reports it.
+  business_events_total: 'counter',
+
+  // Calls to other services, vendors and the database gateway
+  // (labels: dependency, operation, outcome).
+  dependency_call_duration_ms: 'histogram',
+  dependency_call_errors_total: 'counter',
+
+  // Background jobs (labels: queue, outcome = succeeded | failed | dead_lettered).
+  worker_jobs_total: 'counter',
+  worker_job_duration_ms: 'histogram',
+  // Jobs waiting to run and jobs that exhausted their retries (label: queue).
+  worker_queue_depth: 'gauge',
+  worker_dead_letter_jobs: 'gauge',
+
+  // Security-relevant events (labels: event_type, severity).
+  security_events_total: 'counter'
 });

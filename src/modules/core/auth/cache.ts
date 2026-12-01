@@ -33,8 +33,31 @@ export interface AuthCacheService {
   deleteCachedOrganizationRoles(organizationId: string): Promise<void>;
 }
 
-export function createAuthCacheService(cache: TtlCache): AuthCacheService {
+/** The part of the service logger the cache reports failures to. */
+export type AuthCacheLogger = {
+  warn: (message: string, ...args: unknown[]) => void;
+  debug: (message: string, ...args: unknown[]) => void;
+};
+
+export function createAuthCacheService(
+  cache: TtlCache,
+  logger: AuthCacheLogger
+): AuthCacheService {
   const TTL = 5 * 60 * 1000; // 5 minutes
+
+  // The cache only saves database round trips: a failed read falls back to
+  // the database and a failed write or delete leaves an entry that expires
+  // with its TTL. Failures are logged so a broken Redis is visible.
+  const readMissed = (operation: string, error: unknown) =>
+    logger.debug('Auth cache read missed', {
+      operation,
+      error: error instanceof Error ? error.message : String(error)
+    });
+  const writeFailed = (operation: string, error: unknown) =>
+    logger.warn('Auth cache operation failed', {
+      operation,
+      error: error instanceof Error ? error.message : String(error)
+    });
 
   return {
     async getCachedRoles(userId: string) {
@@ -44,7 +67,8 @@ export function createAuthCacheService(cache: TtlCache): AuthCacheService {
           { tenantId: userId }
         );
         return new Set(result.value);
-      } catch {
+      } catch (error) {
+        readMissed('getCachedRoles', error);
         return null;
       }
     },
@@ -59,8 +83,8 @@ export function createAuthCacheService(cache: TtlCache): AuthCacheService {
           },
           { tenantId: userId }
         );
-      } catch {
-        // Silently fail - cache is not critical
+      } catch (error) {
+        writeFailed('setCachedRoles', error);
       }
     },
 
@@ -71,7 +95,8 @@ export function createAuthCacheService(cache: TtlCache): AuthCacheService {
           { tenantId: userId }
         );
         return new Set(result.value);
-      } catch {
+      } catch (error) {
+        readMissed('getCachedPermissions', error);
         return null;
       }
     },
@@ -86,37 +111,37 @@ export function createAuthCacheService(cache: TtlCache): AuthCacheService {
           },
           { tenantId: userId }
         );
-      } catch {
-        // Silently fail - cache is not critical
+      } catch (error) {
+        writeFailed('setCachedPermissions', error);
       }
     },
 
     async deleteCachedRoles(userId: string) {
       try {
         await cache.deleteRecord(`${ROLES_CACHE_PREFIX}${userId}`);
-      } catch {
-        // Silently fail
+      } catch (error) {
+        writeFailed('deleteCachedRoles', error);
       }
     },
 
     async deleteCachedPermissions(userId: string) {
       try {
         await cache.deleteRecord(`${PERMISSIONS_CACHE_PREFIX}${userId}`);
-      } catch {
-        // Silently fail
+      } catch (error) {
+        writeFailed('deleteCachedPermissions', error);
       }
     },
 
     async deleteAllCachedData(userId: string) {
       try {
         await cache.deleteRecord(`${ROLES_CACHE_PREFIX}${userId}`);
-      } catch {
-        // Silently fail
+      } catch (error) {
+        writeFailed('deleteAllCachedData', error);
       }
       try {
         await cache.deleteRecord(`${PERMISSIONS_CACHE_PREFIX}${userId}`);
-      } catch {
-        // Silently fail
+      } catch (error) {
+        writeFailed('deleteAllCachedData', error);
       }
     },
 
@@ -126,8 +151,8 @@ export function createAuthCacheService(cache: TtlCache): AuthCacheService {
         if (keys.length > 0) {
           await cache.deleteBatchRecords(keys);
         }
-      } catch {
-        // Silently fail
+      } catch (error) {
+        writeFailed('deleteByPrefix', error);
       }
     },
 
@@ -138,7 +163,8 @@ export function createAuthCacheService(cache: TtlCache): AuthCacheService {
           { tenantId: organizationId }
         );
         return result.value;
-      } catch {
+      } catch (error) {
+        readMissed('getCachedOrganizationRoles', error);
         return null;
       }
     },
@@ -153,16 +179,16 @@ export function createAuthCacheService(cache: TtlCache): AuthCacheService {
           },
           { tenantId: organizationId }
         );
-      } catch {
-        // Silently fail
+      } catch (error) {
+        writeFailed('setCachedOrganizationRoles', error);
       }
     },
 
     async deleteCachedOrganizationRoles(organizationId: string) {
       try {
         await cache.deleteRecord(`${ORG_ROLES_CACHE_PREFIX}${organizationId}`);
-      } catch {
-        // Silently fail
+      } catch (error) {
+        writeFailed('deleteCachedOrganizationRoles', error);
       }
     }
   };

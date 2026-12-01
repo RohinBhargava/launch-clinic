@@ -34,7 +34,7 @@ setupRls(orm, { logger: openTelemetryCollector });
 //! resolves the IAM cross-service call config (§3 "Cross-service calls to IAM")
 const iamUrl = ci.resolve(tokens.IAM_URL);
 const hmacSecretKey = ci.resolve(tokens.HMAC_SECRET_KEY);
-const authCacheService = createAuthCacheService(ci.resolve(tokens.TtlCache));
+const authCacheService = createAuthCacheService(ci.resolve(tokens.TtlCache), ci.resolve(tokens.OtelCollector));
 
 // Launch Clinic signs in with Better Auth (iam-better-auth). The generated
 // ./surfacing.ts asks IAM for a user's permissions by user id alone, a lookup

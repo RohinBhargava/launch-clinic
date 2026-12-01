@@ -359,7 +359,7 @@ export async function startTestServer(): Promise<string> {
 
   const iamUrl = ci.resolve(tokens.IAM_URL);
   const hmacSecretKey = ci.resolve(tokens.HMAC_SECRET_KEY);
-  const authCacheService = createAuthCacheService(ci.resolve(tokens.TtlCache));
+  const authCacheService = createAuthCacheService(ci.resolve(tokens.TtlCache), ci.resolve(tokens.OtelCollector));
 
   const app = forklaunchExpress(schemaValidator, openTelemetryCollector, {
     cors: 'environment',

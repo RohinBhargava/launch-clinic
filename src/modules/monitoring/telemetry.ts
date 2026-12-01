@@ -1,0 +1,189 @@
+import type { OpenTelemetryCollector } from '@forklaunch/core/http';
+import {
+  context,
+  propagation,
+  trace,
+  type Attributes
+} from '@opentelemetry/api';
+import type { Metrics } from './metricsDefinitions';
+
+type Collector = OpenTelemetryCollector<Metrics>;
+
+const CORRELATION_ATTRIBUTE = 'correlation.id';
+
+/** The id of the request being handled, as the framework recorded it on the active span. */
+export function currentCorrelationId(): string | undefined {
+  const span = trace.getActiveSpan() as
+    | (ReturnType<typeof trace.getActiveSpan> & {
+        attributes?: Record<string, unknown>;
+      })
+    | undefined;
+  const value = span?.attributes?.[CORRELATION_ATTRIBUTE];
+  return typeof value === 'string' && value !== 'none' ? value : undefined;
+}
+
+/**
+ * Headers every call to another service carries: the W3C trace context
+ * (`traceparent`, `tracestate`), so the callee's spans join this trace, and the
+ * request id (`x-correlation-id` and `x-request-id`), so both services' log
+ * lines for one user action share an id.
+ */
+export function outboundRequestHeaders(): Record<string, string> {
+  const headers: Record<string, string> = {};
+  propagation.inject(context.active(), headers);
+  const correlationId = currentCorrelationId();
+  if (correlationId) {
+    headers['x-correlation-id'] = correlationId;
+    headers['x-request-id'] = correlationId;
+  }
+  return headers;
+}
+
+/** Trace context and request id to store with a queued job. */
+export type JobTraceContext = {
+  traceparent?: string;
+  tracestate?: string;
+  correlationId?: string;
+};
+
+export function captureJobTraceContext(): JobTraceContext {
+  const carrier: Record<string, string> = {};
+  propagation.inject(context.active(), carrier);
+  return {
+    ...(carrier.traceparent ? { traceparent: carrier.traceparent } : {}),
+    ...(carrier.tracestate ? { tracestate: carrier.tracestate } : {}),
+    ...(currentCorrelationId()
+      ? { correlationId: currentCorrelationId() }
+      : {})
+  };
+}
+
+/**
+ * Runs a job handler inside a span that continues the trace of the request
+ * that queued it, with the request id on the span (and so on every log line
+ * written while the job runs).
+ */
+export async function runJobInTraceContext<T>(
+  queue: string,
+  jobId: string,
+  traceContext: JobTraceContext | null | undefined,
+  fn: () => Promise<T>
+): Promise<T> {
+  const carrier: Record<string, string> = {};
+  if (traceContext?.traceparent)
+    carrier.traceparent = traceContext.traceparent;
+  if (traceContext?.tracestate) carrier.tracestate = traceContext.tracestate;
+  const parent = propagation.extract(context.active(), carrier);
+  const tracer = trace.getTracer('launch-clinic-workers');
+  return tracer.startActiveSpan(
+    `job ${queue}`,
+    {
+      attributes: {
+        'job.queue': queue,
+        'job.id': jobId,
+        ...(traceContext?.correlationId
+          ? { [CORRELATION_ATTRIBUTE]: traceContext.correlationId }
+          : {})
+      }
+    },
+    parent,
+    async (span) => {
+      try {
+        return await fn();
+      } catch (error) {
+        span.recordException(error as Error);
+        throw error;
+      } finally {
+        span.end();
+      }
+    }
+  );
+}
+
+/**
+ * Times a call to another service or vendor and records its duration and
+ * outcome, so a slow or failing dependency shows up in the metrics.
+ */
+export async function measureDependencyCall<T>(
+  otel: Collector,
+  dependency: string,
+  operation: string,
+  fn: () => Promise<T>
+): Promise<T> {
+  const started = performance.now();
+  let outcome = 'success';
+  try {
+    return await fn();
+  } catch (error) {
+    outcome = 'error';
+    otel
+      .getMetric('dependency_call_errors_total')
+      .add(1, { dependency, operation });
+    throw error;
+  } finally {
+    otel
+      .getMetric('dependency_call_duration_ms')
+      .record(performance.now() - started, { dependency, operation, outcome });
+  }
+}
+
+/** Counts a domain event (a visit booked, a checkout paid, a reminder sent). */
+export function recordBusinessEvent(
+  otel: Collector,
+  event: string,
+  attributes: Attributes = {}
+): void {
+  otel.getMetric('business_events_total').add(1, { event, ...attributes });
+}
+
+export type SecurityEventSeverity = 'low' | 'medium' | 'high';
+
+/**
+ * Logs a security event as a named, structured record and counts it, so it
+ * can be searched in the logs and alerted on from the metrics. Attributes
+ * must already be safe to log (hashed or de-identified).
+ */
+export function recordSecurityEvent(
+  otel: Collector,
+  eventType: string,
+  severity: SecurityEventSeverity,
+  attributes: Record<string, string | number | boolean | undefined> = {}
+): void {
+  const safe = Object.fromEntries(
+    Object.entries(attributes).filter(([, value]) => value !== undefined)
+  ) as Attributes;
+  otel
+    .getMetric('security_events_total')
+    .add(1, { event_type: eventType, severity });
+  otel.warn(`security_event ${eventType}`, {
+    'event.name': eventType,
+    'security.severity': severity,
+    ...safe
+  });
+}
+
+/** Records how long a job took and how it ended. */
+export function recordJobOutcome(
+  otel: Collector,
+  queue: string,
+  outcome: 'succeeded' | 'failed' | 'dead_lettered',
+  durationMs: number
+): void {
+  otel.getMetric('worker_jobs_total').add(1, { queue, outcome });
+  otel
+    .getMetric('worker_job_duration_ms')
+    .record(durationMs, { queue, outcome });
+}
+
+/**
+ * Exponential backoff with full jitter: a random delay between zero and
+ * `baseMs * 2^attempt`, capped at `capMs`.
+ */
+export function jitteredBackoffMs(
+  attempt: number,
+  baseMs: number,
+  capMs: number
+): number {
+  const ceiling = Math.min(capMs, baseMs * 2 ** Math.max(0, attempt));
+  return Math.floor(Math.random() * ceiling);
+}
