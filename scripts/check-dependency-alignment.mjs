@@ -1,22 +1,19 @@
 #!/usr/bin/env node
 // Fails when two package.json files in the repository declare different
 // versions of the same library, so every service and the web app run the
-// same version of what they share. Packages the ForkLaunch build generates
-// (SDKs and event packages under src/modules/*/sdk and */events) are
-// excluded: the framework writes their manifests.
+// same version of what they share, generated SDK packages included.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const SKIP_DIRS = new Set(['node_modules', '.git', 'target', 'dist', 'lib', 'website', '.dev']);
-const GENERATED = /\/src\/modules\/[^/]+\/(sdk|events)\//;
 
 function manifests(dir, found = []) {
   for (const entry of readdirSync(dir)) {
     if (SKIP_DIRS.has(entry)) continue;
     const full = path.join(dir, entry);
     if (statSync(full).isDirectory()) manifests(full, found);
-    else if (entry === 'package.json' && !GENERATED.test(full)) found.push(full);
+    else if (entry === 'package.json') found.push(full);
   }
   return found;
 }
