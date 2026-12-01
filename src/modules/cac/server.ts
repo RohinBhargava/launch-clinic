@@ -102,10 +102,18 @@ app.use(encounterRouter);
 //! registers the sdk client
 app.registerSdks(cacSdkClient);
 
+const serviceMetadata = ci.resolve(tokens.SERVICE_METADATA);
+
 //! starts the server
 // hyper-express returns a Promise from listen; nothing awaits startup here.
 void app.listen(port, host, () => {
   openTelemetryCollector.info(
-    `🎉 CAC Server is running at http://${host}:${port} 🎉.\nAn API reference can be accessed at http://${host}:${port}/api/${version}${docsPath}`
+    `🎉 CAC Server is running at http://${host}:${port} 🎉.\nAn API reference can be accessed at http://${host}:${port}/api/${version}${docsPath}`,
+    {
+      service: serviceMetadata.name,
+      version: serviceMetadata.version,
+      commit:
+        process.env.GIT_SHA ?? process.env.COMMIT_SHA ?? process.env.SOURCE_COMMIT ?? 'unknown'
+    }
   );
 });
