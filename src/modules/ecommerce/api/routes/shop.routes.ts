@@ -8,6 +8,10 @@ import { ci, tokens } from '../../bootstrapper';
 import {
   shopAddCartItem,
   shopCatalog,
+  shopCheckout,
+  shopOrders,
+  shopPaymentsOnboardingLink,
+  shopPaymentsStatus,
   shopClearCart,
   shopGetCart,
   shopRemoveCartItem
@@ -32,3 +36,13 @@ export const shopRemoveCartItemRoute = shopRouter.delete(
   shopRemoveCartItem
 );
 export const shopClearCartRoute = shopRouter.delete('/cart', shopClearCart);
+export const shopPaymentsStatusRoute = shopRouter.get(
+  '/payments/status',
+  shopPaymentsStatus
+);
+export const shopPaymentsOnboardingLinkRoute = shopRouter.post(
+  '/payments/onboarding-link',
+  shopPaymentsOnboardingLink
+);
+export const shopCheckoutRoute = shopRouter.post('/checkout', shopCheckout);
+export const shopOrdersRoute = shopRouter.get('/orders', shopOrders);

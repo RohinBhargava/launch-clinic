@@ -270,6 +270,18 @@ export type Product = {
   variants: Variant[];
 };
 export type Cart = { id: string; status: string; items: { variantId: string; quantity: number }[] };
+export type PaymentsStatus = { ready: boolean; reason?: string; requirementsDue?: string[] };
+export type Order = {
+  id: string;
+  status: 'pending' | 'paid' | 'fulfilled' | 'cancelled' | 'refunded' | string;
+  items: { variantId: string; quantity: number; unitPriceCents: number }[];
+  subtotalCents: number;
+  taxCents: number;
+  totalCents: number;
+  createdAt?: string;
+};
+/** This page without its #route: where Stripe sends people back to. The service checks it is this website. */
+const thisPage = () => `${window.location.origin}${window.location.pathname}`;
 export const shopApi = {
   catalog: () =>
     request<{ products: Product[]; total: number; limit: number; offset: number }>('shop', '/shop/catalog', {
@@ -281,4 +293,12 @@ export const shopApi = {
     request<Cart>('shop', '/shop/cart/items', { method: 'POST', body: { variantId, quantity } }),
   removeItem: (variantId: string) => request<Cart>('shop', `/shop/cart/items/${variantId}`, { method: 'DELETE' }),
   clearCart: () => request<Cart>('shop', '/shop/cart', { method: 'DELETE' }),
+  /** Whether this clinic can take card payments yet. */
+  paymentsStatus: () => request<PaymentsStatus>('shop', '/shop/payments/status'),
+  /** A one-time link to Stripe's own sign-up form. Stripe sends the person back to this page. */
+  paymentsSetupLink: () =>
+    request<{ url: string }>('shop', '/shop/payments/onboarding-link', { method: 'POST', body: { returnUrl: thisPage() } }),
+  /** Turns the cart into an order. `url` is Stripe's page to pay on; it is missing when the order is already paid. */
+  checkout: () => request<{ order: Order; url?: string }>('shop', '/shop/checkout', { method: 'POST', body: { returnUrl: thisPage() } }),
+  orders: () => request<Order[]>('shop', '/shop/orders'),
 };

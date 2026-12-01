@@ -203,8 +203,10 @@ write_service_env() {
   file="$MODULES/ecommerce/.env.local"
   env_default "$file" ORDER_EVENT_QUEUE order-events
   # Placeholders: card and PayPal payments stay off until real test keys are put here.
-  env_default "$file" STRIPE_API_KEY replace-with-stripe-api-key
-  env_default "$file" STRIPE_WEBHOOK_SECRET replace-with-stripe-webhook-signing-secret
+  # No Stripe key: payments go through the gateway mock. A key here, even a
+  # placeholder, would win over the gateway and send every call to Stripe.
+  env_set "$file" STRIPE_API_KEY ""
+  env_set "$file" STRIPE_WEBHOOK_SECRET ""
   env_default "$file" PAYPAL_CLIENT_ID replace-with-paypal-client-id
   env_default "$file" PAYPAL_CLIENT_SECRET replace-with-paypal-client-secret
   env_default "$file" PAYPAL_BASE_URL https://api-m.sandbox.paypal.com

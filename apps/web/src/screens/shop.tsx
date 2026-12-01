@@ -1,9 +1,20 @@
-import React, { useMemo, useState } from 'react';
-import { messageOf, shopApi, type Cart, type Variant } from '../api';
-import { Empty, Failed, Loading, Note, Pill, money, useLoad } from '../ui';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { messageOf, shopApi, type Cart, type Order, type Variant } from '../api';
+import { Empty, Failed, Loading, Note, Pill, dayOf, money, useLoad } from '../ui';
 
-/* Products and the signed-in person's cart, from the ecommerce module.
-   Checkout is switched off in this demo, so the flow ends at the cart. */
+/* Products, the signed-in person's cart, paying and their orders, from the
+   ecommerce module. Paying happens on Stripe's own page: "Pay" asks the
+   service for an order and a page to pay it on, then sends the browser there.
+   Stripe sends the person back here with ?paid=1 or ?cancelled=1. */
+
+const orderWords: Record<string, { label: string; tone: 'ok' | 'warn' | 'bad' | 'plain' }> = {
+  pending: { label: 'Waiting for payment', tone: 'warn' },
+  paid: { label: 'Paid', tone: 'ok' },
+  fulfilled: { label: 'Picked up', tone: 'ok' },
+  cancelled: { label: 'Cancelled', tone: 'plain' },
+  refunded: { label: 'Refunded', tone: 'plain' },
+};
 
 export function Shop() {
   const catalog = useLoad(() => shopApi.catalog(), []);
@@ -13,6 +24,61 @@ export function Shop() {
   const [busy, setBusy] = useState('');
   const [picked, setPicked] = useState<Record<string, string>>({});
   const cart = changed ?? saved.data ?? null;
+  const payments = useLoad(() => shopApi.paymentsStatus(), []);
+  const orders = useLoad(() => shopApi.orders(), []);
+  const [params, setParams] = useSearchParams();
+  const cameBack = params.get('paid') ? 'paid' : params.get('cancelled') ? 'cancelled' : params.get('payments') ? 'setup' : '';
+  const [settling, setSettling] = useState(cameBack === 'paid');
+
+  // Back from Stripe after paying. Stripe tells the service a moment later, so
+  // look a few times until the newest order shows as paid, then show the cart
+  // the service emptied.
+  useEffect(() => {
+    if (cameBack !== 'paid') return;
+    let stop = false;
+    (async () => {
+      for (let tries = 0; tries < 8 && !stop; tries += 1) {
+        try {
+          const latest = await shopApi.orders();
+          if (latest[0] && latest[0].status !== 'pending') break;
+        } catch {
+          // keep looking
+        }
+        await new Promise(resolve => setTimeout(resolve, 1500));
+      }
+      if (stop) return;
+      setSettling(false);
+      setChanged(null);
+      saved.reload();
+      orders.reload();
+      catalog.reload();
+    })();
+    return () => {
+      stop = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cameBack]);
+
+  // An order replaced because the basket changed is cancelled by the service;
+  // it was never paid for, so it is not worth a line here.
+  const shown = (orders.data ?? []).filter(order => order.status !== 'cancelled').slice(0, 5);
+
+  const go = async (label: string, link: () => Promise<{ url?: string }>) => {
+    setBusy(label);
+    setCartError('');
+    try {
+      const { url } = await link();
+      if (url) {
+        window.location.assign(url);
+        return; // leaving the page: keep the button busy
+      }
+      // No page to go to: the order was already paid.
+      setParams({ paid: '1' });
+    } catch (error) {
+      setCartError(messageOf(error));
+    }
+    setBusy('');
+  };
 
   const variants = useMemo(() => {
     const map = new Map<string, { variant: Variant; product: string; options: number }>();
@@ -42,7 +108,7 @@ export function Shop() {
       <div className="screen-head">
         <div>
           <h1>Shop</h1>
-          <p className="muted">Things the clinic sells. Nothing is charged or shipped.</p>
+          <p className="muted">Things the clinic sells. You pay on Stripe’s page and pick up at the front desk. Test mode: no real money moves.</p>
         </div>
       </div>
 
@@ -127,15 +193,60 @@ export function Shop() {
                 <span className="mono">{money(subtotal)}</span>
               </div>
               <div className="row-actions">
-                <span />
                 <button type="button" className="ghost-btn" disabled={Boolean(busy)} onClick={() => change('clear', () => shopApi.clearCart())}>
                   {busy === 'clear' ? 'Emptying…' : 'Empty cart'}
                 </button>
+                <button
+                  type="button"
+                  className="solid-btn"
+                  disabled={Boolean(busy) || !payments.data?.ready}
+                  onClick={() => go('pay', () => shopApi.checkout())}
+                >
+                  {busy === 'pay' ? 'Opening Stripe…' : 'Pay'}
+                </button>
               </div>
+              <div className="mock-note">Tax is added on the next page. Pick up at the front desk.</div>
             </>
           )}
+          {cameBack === 'paid' && (
+            <Note tone="ok">{settling ? 'Thanks. Checking your payment…' : 'Payment received. Your order is below.'}</Note>
+          )}
+          {cameBack === 'cancelled' && <Note tone="bad">You left before paying. Nothing was charged, and your cart is still here.</Note>}
           {cartError && <Note tone="bad">{cartError}</Note>}
-          <div className="mock-note">Test mode — checkout is off in this demo</div>
+          {payments.data && !payments.data.ready && (
+            <div className="mock-note">
+              <div>{payments.data.reason ?? 'This clinic cannot take payments yet.'}</div>
+              <div className="row-actions">
+                <span />
+                <button type="button" className="ghost-btn" disabled={Boolean(busy)} onClick={() => go('setup', () => shopApi.paymentsSetupLink())}>
+                  {busy === 'setup' ? 'Opening Stripe…' : 'Set up payments'}
+                </button>
+              </div>
+            </div>
+          )}
+          {cameBack === 'setup' && payments.data?.ready && <Note tone="ok">Payments are set up. This clinic can take cards now.</Note>}
+
+          <div className="panel-head">
+            <span>Your orders</span>
+          </div>
+          {orders.loading && !orders.data && <Loading>Loading your orders…</Loading>}
+          {orders.error && !orders.data && <Failed message={orders.error} retry={orders.reload} />}
+          {orders.data && shown.length === 0 && <Empty>No orders yet.</Empty>}
+          {shown.map((order: Order) => {
+            const words = orderWords[order.status] ?? { label: order.status, tone: 'plain' as const };
+            const count = order.items.reduce((sum, item) => sum + item.quantity, 0);
+            return (
+              <div className="mock-row" key={order.id}>
+                <span className="clip">
+                  {count} {count === 1 ? 'item' : 'items'}
+                  {order.createdAt ? <span className="muted"> · {dayOf(order.createdAt)}</span> : null}
+                </span>
+                <span className="grow" />
+                <span className="mono">{money(order.totalCents)}</span>
+                <Pill tone={words.tone}>{words.label}</Pill>
+              </div>
+            );
+          })}
         </aside>
       </div>
     </div>
