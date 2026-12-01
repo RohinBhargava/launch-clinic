@@ -5,4 +5,4 @@
  */
 
 export * from "./assistant.controller";
-export * from "./compliance.controller";
+export * from "./compliance.controller";export * from "./clientError.controller";

@@ -6,6 +6,7 @@
 
 import { string } from '@forklaunch/validator/zod';
 import { AssistantRequestSchema, AssistantResponseSchema } from '../../domain/schemas/assistant.schema';
+import { ClientErrorReportSchema } from '../../domain/schemas/clientError.schema';
 
 // Shared by runtime handlers and the build-time exporter. Keep this module free
 // of registrations, environment access, database connections and server imports.
@@ -34,6 +35,23 @@ export const assistantContract = {
       auth: { scheme: 'jwt', allowedRoles: ['admin'] },
       body: AssistantRequestSchema,
       responses: { 200: AssistantResponseSchema, 403: string }
+    }
+  },
+  // Errors the web app hits in the browser, reported by its error boundary.
+  clientError: {
+    method: 'post',
+    path: '/client-errors',
+    operationId: 'assistant.reportClientError',
+    details: {
+      name: 'Report Client Error',
+      summary: 'Records an error the web app hit in the browser',
+      access: 'protected',
+      auth: {
+        scheme: 'jwt',
+        allowedRoles: ['viewer', 'editor', 'admin', 'owner', 'system']
+      },
+      body: ClientErrorReportSchema,
+      responses: { 202: string }
     }
   }
 } as const;

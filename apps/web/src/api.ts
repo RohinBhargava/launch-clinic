@@ -68,7 +68,11 @@ type Options = {
   body?: unknown;
   /** Send exactly once: no second try after a 401. For calls that must never repeat. */
   once?: boolean;
+  /** How long to wait for the service before giving up (default 60 s). */
+  timeoutMs?: number;
 };
+
+const DEFAULT_TIMEOUT_MS = 60_000;
 
 function readable(status: number, text: string, service: string) {
   let detail = text.trim();
@@ -106,8 +110,12 @@ export async function request<T>(service: ServiceName, path: string, options: Op
           ...(options.body !== undefined ? { 'content-type': 'application/json' } : {}),
         },
         body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+        signal: AbortSignal.timeout(options.timeoutMs ?? DEFAULT_TIMEOUT_MS),
       });
-    } catch {
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'TimeoutError') {
+        throw new ApiError(0, `The ${name} service took too long to answer. Try again in a moment.`);
+      }
       throw new ApiError(0, `We can’t reach the ${name} service. Check that it is running, then try again.`);
     }
   };
