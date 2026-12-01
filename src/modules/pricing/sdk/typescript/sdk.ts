@@ -47,6 +47,12 @@ export type HealthResponse = {
   status: string
 };
 
+export type LivenessResponse = {
+  service: string;
+  status: string;
+  version: string
+};
+
 export type PricingEstimatesCreateEstimateResponseLinesItem = EstimateLinesItem;
 
 export type PricingFeeScheduleListFeeScheduleResponseFeesItem = FeeScheduleFeesItem;
@@ -114,6 +120,48 @@ export type GetHealthResponse =
     >
   | ForkLaunchSdkResponse<Omit<ForkLaunchErrorResponses, 200 | 400 | 401 | 403 | 404 | 408 | 409 | 413 | 415 | 429 | 500 | 502 | 503>>;
 
+export type GetLivenessRequest = ForkLaunchSdkRequest<
+  never,
+  never,
+  never,
+  ForkLaunchHeaders
+>;
+
+export type GetLivenessResponse =
+  | {
+      code: 200;
+      status: 200;
+      contentType: 'application/json';
+      response: LivenessResponse;
+    }
+  | ForkLaunchSdkResponse<
+      Record<400 | 401 | 403 | 404 | 408 | 409 | 413 | 415 | 429 | 500 | 502 | 503, EndpointFailure>,
+      never,
+      Record<number, 'application/json'>
+    >
+  | ForkLaunchSdkResponse<Omit<ForkLaunchErrorResponses, 200 | 400 | 401 | 403 | 404 | 408 | 409 | 413 | 415 | 429 | 500 | 502 | 503>>;
+
+export type GetReadinessRequest = ForkLaunchSdkRequest<
+  never,
+  never,
+  never,
+  ForkLaunchHeaders
+>;
+
+export type GetReadinessResponse =
+  | {
+      code: 200;
+      status: 200;
+      contentType: 'application/json';
+      response: HealthResponse;
+    }
+  | ForkLaunchSdkResponse<
+      Record<400 | 401 | 403 | 404 | 408 | 409 | 413 | 415 | 429 | 500 | 502 | 503, EndpointFailure>,
+      never,
+      Record<number, 'application/json'>
+    >
+  | ForkLaunchSdkResponse<Omit<ForkLaunchErrorResponses, 200 | 400 | 401 | 403 | 404 | 408 | 409 | 413 | 415 | 429 | 500 | 502 | 503>>;
+
 export type PricingSdkClient = {
   estimates: {
     createEstimate: (input: CreateEstimateRequest) => Promise<CreateEstimateResponse>;
@@ -123,5 +171,7 @@ export type PricingSdkClient = {
   };
   health: {
     getHealth: (input?: GetHealthRequest) => Promise<GetHealthResponse>;
+    getLiveness: (input?: GetLivenessRequest) => Promise<GetLivenessResponse>;
+    getReadiness: (input?: GetReadinessRequest) => Promise<GetReadinessResponse>;
   };
 };

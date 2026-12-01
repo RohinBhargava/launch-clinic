@@ -14,4 +14,12 @@ pub struct HealthResponse {
     pub routes: Vec<String>,
 }
 
+#[forklaunch_core::contract::schema(rename_all = "camelCase")]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LivenessResponse {
+    pub service: String,
+    pub status: String,
+    pub version: String,
+}
+
 pub mod estimates;

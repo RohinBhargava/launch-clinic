@@ -4,11 +4,16 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-use crate::{api::controllers::health::health, registrations::AppState};
+use crate::{
+    api::controllers::health::{health, liveness, readiness},
+    registrations::AppState,
+};
 use forklaunch_axum::native::ContractRouter;
 pub fn mount(router: ContractRouter<AppState>) -> Result<ContractRouter<AppState>, String> {
     crate::api::controllers::health::contract::Bindings {
         health: crate::api::controllers::health::contract::Health::bind(health),
+        liveness: crate::api::controllers::health::contract::Liveness::bind(liveness),
+        readiness: crate::api::controllers::health::contract::Readiness::bind(readiness),
     }
     .mount(router)
 }

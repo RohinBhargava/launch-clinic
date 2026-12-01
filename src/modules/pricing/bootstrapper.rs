@@ -34,7 +34,13 @@ async fn start() -> ApplicationResult {
     config.set_bound_port(listener.local_addr()?.port());
     let state = registrations::register(config).await?;
     let stopping = Shutdown::new();
-    println!("pricing listening on http://{}", listener.local_addr()?);
+    tracing::info!(
+        service = "pricing",
+        version = env!("CARGO_PKG_VERSION"),
+        commit = env::var("GIT_SHA").unwrap_or_else(|_| "unknown".into()),
+        address = %listener.local_addr()?,
+        "pricing listening"
+    );
     let repository = state.repository.clone();
     forklaunch_axum::native::with_cleanup(
         server::serve(state, listener, stopping.signal()),

@@ -134,8 +134,8 @@
         "sha256": "425abbd36156f23fdc0bc66d59e797c11b592cce63499b5cfe7358af5397cfd1"
       },
       "Cargo.lock": {
-        "bytes": 104391,
-        "sha256": "8bf048dcd913646a100f09bb9406b788ef92cd5aed9f5f2b790588574c4ba1d7"
+        "bytes": 104403,
+        "sha256": "972941657bca3c2f28efd6d480851d530b906dfec7fb5d69942531fdcf71a1e2"
       },
       "Cargo.toml": {
         "bytes": 393,
@@ -154,16 +154,16 @@
         "sha256": "c69c478307a118fe95dc222c1c6f57b008c0d82c1484b43c3f44e9c80a86d8c4"
       },
       "src/modules/pricing/Cargo.toml": {
-        "bytes": 1459,
-        "sha256": "5f533bd1e0119ed7e336025f73d06402f71b3084afddc2dfb39096d93d220156"
+        "bytes": 1475,
+        "sha256": "8d3ad36efd6af4105910b52f54b168f66bd299bb812572c83eea3e94f8cee54c"
       },
       "src/modules/pricing/api/controllers/estimates.rs": {
         "bytes": 2259,
         "sha256": "7e1e29842585d79b0245363c20eb627026aa85a6571a62a29296340b46748ff5"
       },
       "src/modules/pricing/api/controllers/health.rs": {
-        "bytes": 880,
-        "sha256": "f3f2be2e7cb58203d13d6a0c70bf7ee054181934f316918ba1af26c7377f0e3d"
+        "bytes": 1956,
+        "sha256": "820e5df9128f864eb7693f863896561ad0f53090cf4198b64ddb90906156eda8"
       },
       "src/modules/pricing/api/controllers/mod.rs": {
         "bytes": 187,
@@ -182,8 +182,8 @@
         "sha256": "923445d5d8b161cf857b4ba81002f36ed5e62db591d49a16d31857b230380c50"
       },
       "src/modules/pricing/api/routes/health.rs": {
-        "bytes": 530,
-        "sha256": "6a362765806b33f1647d86a0f5460d5e2d79f537ca3d396c21c615dcad557a94"
+        "bytes": 741,
+        "sha256": "9f3ddc1d4278e1015016d4761fdd3ca2ee8d1d20e300e8a8d9cf7e9506ec2bcb"
       },
       "src/modules/pricing/api/routes/mod.rs": {
         "bytes": 356,
@@ -194,8 +194,8 @@
         "sha256": "489d742b4481a843bde17e378025d9d8fd69ab9fb6a621fcffb7f909da9bd43c"
       },
       "src/modules/pricing/bootstrapper.rs": {
-        "bytes": 1723,
-        "sha256": "d02d4036fee5958b7bcf3b7b15afd88373089eb2de07ca2a8881b1453983db79"
+        "bytes": 1898,
+        "sha256": "886c599c5574be950a0239a1eea65b5d7c3ac81f0aa1b82e2de43b80490ac386"
       },
       "src/modules/pricing/build.rs": {
         "bytes": 1735,
@@ -214,16 +214,16 @@
         "sha256": "d1361d707ef5d29258208b8d585a92fc76bd92cc18311912fdd7e61416ae0433"
       },
       "src/modules/pricing/domain/schemas/mod.rs": {
-        "bytes": 444,
-        "sha256": "8275c7dd31799b364c5192e3154cadcd19c5ebe59ad5f10bc0634e4f80ac3388"
+        "bytes": 653,
+        "sha256": "d86b82d010ca9f89d4238c08a014d6a1fd65a8790801bedcc54a0464f6b33589"
       },
       "src/modules/pricing/domain/services/estimate.rs": {
         "bytes": 2163,
         "sha256": "42f03ffa9a5e25b00566ca387f54158aca37dfe20987ab228e7711948de5d1ce"
       },
       "src/modules/pricing/domain/services/health.rs": {
-        "bytes": 777,
-        "sha256": "da2ba6ab09b8f8c23a8c78fff6a59069667a493cdbf4f8da7970626cfe0df457"
+        "bytes": 1609,
+        "sha256": "1aebc2faed41017874e5ca813e43dbfb89a2f751a2b87522e432f8517ccabf1c"
       },
       "src/modules/pricing/domain/services/mod.rs": {
         "bytes": 212,
@@ -297,41 +297,41 @@
       "sha256": "780873c2f890fb57cc7582c99ffd04ac7e34badace59b5aaddd4dc0dc592e54f"
     },
     "src/modules/pricing/sdk/rust/generated/client.rs": {
-      "bytes": 22836,
-      "sha256": "21cf2b4d6d7ece3c8f63896b9a26d2a4e537d54133319e16a830144cd958749a"
+      "bytes": 35328,
+      "sha256": "265c4382ef6a3b6a2a17da1a88435247de59d208c6158bb160780ce379d038b8"
     },
     "src/modules/pricing/sdk/rust/generated/models.rs": {
-      "bytes": 8570,
-      "sha256": "dfbb0d7707d9463a16a53c4a0b22fb85f368e9b780fb59eebe2469548febf786"
+      "bytes": 11436,
+      "sha256": "e9dcf5f52a281cb7182f422df39fd9e02bdee7e07ea0507068979af7bd34b78b"
     },
     "src/modules/pricing/sdk/rust/generated/schemas.rs": {
-      "bytes": 3237,
-      "sha256": "9e6ddada23d3a92d8534007348512e2642004aeee7479dad1dfbd396209f9395"
+      "bytes": 3720,
+      "sha256": "0e015be4afaa58da8eb49f4d53d4524c49e3bc5bce3865689de6979d97d34715"
     },
     "src/modules/pricing/sdk/typescript/bindings.json": {
-      "bytes": 45712,
-      "sha256": "4b610ef8c280c509437c1e0cceb42f7b4c2b5fbc91dee30ff218aa763d313201"
+      "bytes": 73603,
+      "sha256": "ef6bf1d53831dc197f981c231b66570b41db61ed9b69020bdb44e64db5c50bad"
     },
     "src/modules/pricing/sdk/typescript/contract.json": {
-      "bytes": 20353,
-      "sha256": "fe72411ba03a543612bb78ddceb1adca4bdd79d9903e62f0934589b2308f99c4"
+      "bytes": 32710,
+      "sha256": "8bf75f3f9223ab6fa98566d15aaf1a324b4b6874ce57dc01b8e507b9fc1981cf"
     },
     "src/modules/pricing/sdk/typescript/index.ts": {
       "bytes": 31,
       "sha256": "24534d0c1d94e30ffc78a0fe1f2b241a15b05c63382c2c29a27b9294aae561e9"
     },
     "src/modules/pricing/sdk/typescript/openapi.json": {
-      "bytes": 25366,
-      "sha256": "2f1ff2ed3869f6b955f90cdbad695527ed59ab52182c89cef00a914e8b2c89a9"
+      "bytes": 39402,
+      "sha256": "55fe169bb42906736706701e37da8634147a79cd5ee78c090703fe375d1708bb"
     },
     "src/modules/pricing/sdk/typescript/sdk.ts": {
-      "bytes": 3153,
-      "sha256": "aa27ceb391a709cccdc78b99d160e43e971bd50595c6227034d0a27c0458f65a"
+      "bytes": 4580,
+      "sha256": "f10eda130b17f0a1ae706d119944cdb3ecb5be6bef3f850b1531a1fe72018758"
     }
   },
   "graph": {
-    "canonicalSha256": "5fbc8a177d062f0406e06d858e0bf390560b33a4e2f5e01a0bdf376bdd30d86b",
-    "operations": 3,
+    "canonicalSha256": "1465f15fed3f05b235e8606babb7d0da20cdf8bf23f93618aa847780e03e385f",
+    "operations": 5,
     "sdkTargets": [
       "rust",
       "typescript"
