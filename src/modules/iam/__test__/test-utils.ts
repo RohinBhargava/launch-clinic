@@ -138,7 +138,12 @@ export const setupTestData = async (em: EntityManager) => {
     activeOrganizationId: '123e4567-e89b-12d3-a456-426614174001'
   });
 
-  await em.flush();
+  // IAM rows are written under the identity-service encryption context, as
+  // Better Auth's adapter writes them.
+  const { withAuthEncryptionPolicy } = await import(
+    '../domain/utils/authEncryptionPolicy.util'
+  );
+  await withAuthEncryptionPolicy(() => em.flush());
 };
 
 // Expected response templates

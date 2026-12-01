@@ -30,7 +30,16 @@ export const complianceContract = {
           entitiesAffected: schemaValidator.array(string),
           recordsDeleted: schemaValidator.number
         },
-        404: string
+        404: string,
+        // some entities could not be read: the request is incomplete
+        500: {
+          message: string,
+          failures: schemaValidator.array({
+            entityName: string,
+            tenantId: schemaValidator.optional(string),
+            reason: string
+          })
+        }
       }
     }
   },
@@ -55,7 +64,16 @@ export const complianceContract = {
           userId: string,
           entities: schemaValidator.record(string, schemaValidator.unknown)
         },
-        404: string
+        404: string,
+        // some entities could not be read: the request is incomplete
+        500: {
+          message: string,
+          failures: schemaValidator.array({
+            entityName: string,
+            tenantId: schemaValidator.optional(string),
+            reason: string
+          })
+        }
       }
     }
   }

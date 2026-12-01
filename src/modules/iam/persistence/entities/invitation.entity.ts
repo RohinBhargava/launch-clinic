@@ -13,7 +13,9 @@ export const Invitation = defineComplianceEntity({
   properties: {
     ...sqlBaseProperties,
     organizationId: fp.string().compliance('none'),
-    email: fp.string().compliance('none'),
+    email: fp
+      .string()
+      .compliance('pii', { queryable: true, normalize: 'lowercase' }),
     role: fp.string().nullable().compliance('none'),
     status: fp.string().default('pending').compliance('none'),
     inviterId: fp.string().compliance('none'),

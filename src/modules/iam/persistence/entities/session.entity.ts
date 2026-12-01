@@ -16,8 +16,8 @@ export const Session = defineComplianceEntity({
     user: () => fp.manyToOne(User),
     token: fp.string().unique().compliance('none'),
     expiresAt: fp.datetime().compliance('none'),
-    ipAddress: fp.string().nullable().compliance('none'),
-    userAgent: fp.string().nullable().compliance('none'),
+    ipAddress: fp.string().nullable().compliance('pii'),
+    userAgent: fp.string().nullable().compliance('pii'),
     activeOrganizationId: fp.string().nullable().compliance('none'),
     activeTeamId: fp.string().nullable().compliance('none')
   }

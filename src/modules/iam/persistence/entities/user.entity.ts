@@ -12,13 +12,16 @@ export const User = defineComplianceEntity({
   name: 'User',
   properties: {
     ...sqlBaseProperties,
-    email: fp.string().unique().compliance('none'),
+    email: fp
+      .string()
+      .unique()
+      .compliance('pii', { queryable: true, normalize: 'lowercase' }),
     emailVerified: fp.boolean().compliance('none'),
-    name: fp.string().compliance('none'),
-    firstName: fp.string().compliance('none'),
-    lastName: fp.string().compliance('none'),
-    image: fp.string().nullable().compliance('none'),
-    phoneNumber: fp.string().nullable().compliance('none'),
+    name: fp.string().compliance('pii'),
+    firstName: fp.string().compliance('pii'),
+    lastName: fp.string().compliance('pii'),
+    image: fp.string().nullable().compliance('pii'),
+    phoneNumber: fp.string().nullable().compliance('pii'),
     twoFactorEnabled: fp.boolean().nullable().default(false).compliance('none'),
     subscription: fp.string().unique().nullable().compliance('none'),
     providerFields: fp.json<unknown>().nullable().compliance('none')
