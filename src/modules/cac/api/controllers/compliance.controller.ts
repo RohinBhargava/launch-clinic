@@ -11,9 +11,12 @@ import {
   string,
   uuid
 } from '@launch-clinic/core';
+import { redactSensitiveText } from '@launch-clinic/monitoring';
+import { randomUUID } from 'node:crypto';
 import { ci, tokens } from '../../bootstrapper';
 
 const complianceDataService = ci.resolve(tokens.ComplianceDataService);
+const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
 const entityManagerFactory = ci.scopedResolver(tokens.EntityManager);
 const JWKS_PUBLIC_KEY_URL = ci.resolve(tokens.JWKS_PUBLIC_KEY_URL);
 
@@ -36,11 +39,34 @@ async function patientOrganization(
   return rows[0]?.organization_id;
 }
 
-const FailureSchema = {
-  entityName: string,
-  tenantId: schemaValidator.optional(string),
-  reason: string
+// An incomplete erase or export answers with a reference to the server log
+// entry that holds the details, and the entity types that were affected.
+const IncompleteSchema = {
+  message: string,
+  referenceId: string,
+  incompleteEntities: schemaValidator.array(string)
 };
+
+function reportIncomplete(
+  operation: 'erase' | 'export',
+  failures: ReadonlyArray<{ entityName: string; tenantId?: string; reason: string }>
+) {
+  const referenceId = randomUUID();
+  openTelemetryCollector.error(`Compliance ${operation} incomplete`, {
+    referenceId,
+    operation,
+    failures: failures.map((failure) => ({
+      entityName: failure.entityName,
+      tenantId: failure.tenantId,
+      reason: redactSensitiveText(failure.reason)
+    }))
+  });
+  return {
+    message: `The ${operation} is incomplete: some records could not be read. Quote the reference when reporting it.`,
+    referenceId,
+    incompleteEntities: [...new Set(failures.map((failure) => failure.entityName))]
+  };
+}
 
 /**
  * GDPR Right to Erasure — deletes all PII/PHI/PCI data for a user
@@ -72,10 +98,7 @@ export const eraseUserData = handlers.delete(
       },
       404: string,
       // some entities could not be read: the erase is incomplete
-      500: {
-        message: string,
-        failures: schemaValidator.array(FailureSchema)
-      }
+      500: IncompleteSchema
     }
   },
   async (req, res) => {
@@ -93,10 +116,7 @@ export const eraseUserData = handlers.delete(
     });
 
     if (result.failures.length > 0) {
-      res.status(500).json({
-        message: 'Erasure incomplete: some records could not be read',
-        failures: result.failures
-      });
+      res.status(500).json(reportIncomplete('erase', result.failures));
       return;
     }
     if (result.recordsDeleted === 0) {
@@ -141,10 +161,7 @@ export const exportUserData = handlers.get(
       },
       404: string,
       // some entities could not be read: the export is incomplete
-      500: {
-        message: string,
-        failures: schemaValidator.array(FailureSchema)
-      }
+      500: IncompleteSchema
     }
   },
   async (req, res) => {
@@ -162,10 +179,7 @@ export const exportUserData = handlers.get(
     });
 
     if (result.failures.length > 0) {
-      res.status(500).json({
-        message: 'Export incomplete: some records could not be read',
-        failures: result.failures
-      });
+      res.status(500).json(reportIncomplete('export', result.failures));
       return;
     }
     if (Object.keys(result.entities).length === 0) {

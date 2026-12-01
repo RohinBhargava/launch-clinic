@@ -104,7 +104,7 @@ export const getProductByHandle = handlers.get(
         nonceStore: HMAC_NONCE_STORE
       }
     },
-    params: { handle: string },
+    params: { handle: string.max(255) },
     responses: { 200: ProductMapper.schema }
   },
   async (req, res) => {

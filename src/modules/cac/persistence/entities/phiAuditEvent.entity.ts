@@ -7,32 +7,36 @@ import type { InferEntity } from '@mikro-orm/core';
 import { sqlBaseProperties } from '@launch-clinic/core';
 
 // One read or change of a patient's coding record (patient, encounter, its
-// diagnoses and charges, the claim's denials): who, what,
-// which record, when, and for a change the values it replaced. Rows are only
-// ever inserted: the database refuses any update, any truncate, and any
-// delete of a row younger than six years (HIPAA documentation retention), so
-// only the retention run can remove a row, and only once it has expired.
+// diagnoses and charges, the claim and its denials): who, what, which record,
+// when, and for a change the values it replaced. The database refuses to
+// delete or truncate the table or change what a row records. After six years
+// (HIPAA documentation retention) only the copy of the replaced health values
+// is cleared; who did what to which record, and when, is kept.
 export const PhiAuditEvent = defineComplianceEntity({
   name: 'PhiAuditEvent',
   retention: {
     duration: RetentionDuration.years(6),
-    action: 'delete'
+    action: 'anonymize'
   },
   indexes: [{ properties: ['organizationId', 'recordId', 'occurredAt'] }],
   triggers: [
     {
-      name: 'phi_audit_event_no_update',
+      name: 'append_only',
       timing: 'before',
-      events: ['update'],
+      events: ['update', 'delete'],
       forEach: 'row',
-      body: "raise exception 'phi_audit_event rows cannot be changed';"
-    },
-    {
-      name: 'phi_audit_event_no_early_delete',
-      timing: 'before',
-      events: ['delete'],
-      forEach: 'row',
-      body: "if old.occurred_at > now() - interval '6 years' then raise exception 'phi_audit_event rows are kept for six years'; end if; return old;"
+      body: `if tg_op = 'DELETE' then
+    raise exception 'phi_audit_event rows cannot be deleted';
+  end if;
+  if new.previous_values is null
+    and new.retention_anonymized_at is not null
+    and (new.id, new.created_at, new.organization_id, new.actor_id, new.action, new.entity_type, new.record_id, new.occurred_at, new.changed_fields::text)
+      is not distinct from
+      (old.id, old.created_at, old.organization_id, old.actor_id, old.action, old.entity_type, old.record_id, old.occurred_at, old.changed_fields::text)
+  then
+    return new;
+  end if;
+  raise exception 'phi_audit_event rows cannot be changed';`
     }
     // A statement-level trigger also refuses TRUNCATE; it lives only in
     // Migration20261201201136 because MikroORM cannot read statement

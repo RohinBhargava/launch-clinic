@@ -1506,6 +1506,17 @@
       "indexes": [
         {
           "columnNames": [
+            "created_at",
+            "id"
+          ],
+          "composite": true,
+          "constraint": false,
+          "keyName": "product_created_at_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
             "external_id"
           ],
           "composite": false,

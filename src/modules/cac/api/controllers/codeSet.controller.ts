@@ -75,7 +75,7 @@ export const lookupProcedureCode = handlers.get(
       allowedPermissions: MANAGE_CODESETS_PERMISSIONS
     },
     params: {
-      code: string
+      code: string.max(32)
     },
     responses: {
       200: {

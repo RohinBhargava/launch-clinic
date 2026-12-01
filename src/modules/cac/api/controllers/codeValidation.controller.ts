@@ -37,7 +37,7 @@ export const validateIcd10Code = handlers.get(
       }
     },
     params: {
-      code: string
+      code: string.max(32)
     },
     responses: {
       200: {
@@ -71,7 +71,7 @@ export const validateHcpcsCode = handlers.get(
       }
     },
     params: {
-      code: string
+      code: string.max(32)
     },
     responses: {
       200: {

@@ -11,7 +11,7 @@ import {
   string,
   type
 } from '@launch-clinic/core';
-import { Metrics, metrics } from '@launch-clinic/monitoring';
+import { Metrics, metrics, effectiveLogLevel } from '@launch-clinic/monitoring';
 import {
   type HmacNonceStore,
   ttlCacheHmacNonceStore
@@ -39,6 +39,7 @@ import { CodeSetProviderResolver } from './services/codeSetProviderResolver.serv
 import { CodeValidationService } from './services/codeValidation.service';
 import { DenialWorklistService } from './services/denialWorklist.service';
 import { EncounterIntakeService } from './services/encounterIntake.service';
+
 
 //! defines the configuration schema for the application
 const configInjector = createConfigInjector(schemaValidator, {
@@ -132,7 +133,7 @@ const runtimeDependencies = environmentConfig.chain({
     factory: ({ OTEL_SERVICE_NAME, OTEL_LEVEL }) =>
       new OpenTelemetryCollector(
         OTEL_SERVICE_NAME,
-        OTEL_LEVEL || 'info',
+        effectiveLogLevel(OTEL_LEVEL),
         metrics
       )
   },
@@ -152,7 +153,7 @@ const runtimeDependencies = environmentConfig.chain({
         },
         {
           enabled: true,
-          level: OTEL_LEVEL || 'info'
+          level: effectiveLogLevel(OTEL_LEVEL)
         },
         {
           encryptor: new FieldEncryptor(ENCRYPTION_KEY)

@@ -5,7 +5,7 @@
  */
 
 import { sqlBaseProperties } from '@launch-clinic/core';
-import { defineComplianceEntity, fp } from '@forklaunch/core/persistence';
+import { defineComplianceEntity, fp, RetentionDuration } from '@forklaunch/core/persistence';
 import { Charge } from './charge.entity';
 import { Diagnosis } from './diagnosis.entity';
 import { Patient } from './patient.entity';
@@ -29,5 +29,12 @@ export const Encounter = defineComplianceEntity({
     diagnoses: () => fp.oneToMany(Diagnosis).mappedBy('encounter'),
     charges: () => fp.oneToMany(Charge).mappedBy('encounter')
   },
-  userIdField: 'patient'
+  userIdField: 'patient',
+  // An encounter and everything billed from it (its diagnoses, charges,
+  // claim and denials, by cascade) are kept seven years (CMS record
+  // retention), then deleted.
+  retention: {
+    duration: RetentionDuration.years(7),
+    action: 'delete'
+  }
 });

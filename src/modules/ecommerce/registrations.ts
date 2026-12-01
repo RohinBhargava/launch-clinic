@@ -11,7 +11,7 @@ import {
   SchemaValidator,
   string
 } from './schema';
-import { Metrics, metrics } from '@launch-clinic/monitoring';
+import { Metrics, metrics, effectiveLogLevel } from '@launch-clinic/monitoring';
 import {
   OpenTelemetryCollector,
   type HmacNonceStore,
@@ -115,6 +115,7 @@ import {
   VariantMapperTypes
 } from './domain/types/ecommerceMappers.types';
 import mikroOrmOptionsConfig from './mikro-orm.config';
+
 
 const RedisWorkerOptionsSchema = RedisWorkerSchemas({
   validator: schemaValidator
@@ -324,12 +325,16 @@ const runtimeDependencies = environmentConfig.chain({
   PaymentsClient: {
     lifetime: Lifetime.Singleton,
     type: type<PaymentsClient | null>(),
-    factory: () => {
+    factory: ({ OtelCollector }) => {
       try {
         return approvedRecipient('forklaunch-payments-gateway', 'pii', () =>
           createPaymentsClient()
         );
-      } catch {
+      } catch (error) {
+        // Without gateway settings the shop reports payments as not set up.
+        OtelCollector.warn('Payments gateway client not created', {
+          'error.message': error instanceof Error ? error.message : String(error)
+        });
         return null;
       }
     }
@@ -386,7 +391,7 @@ const runtimeDependencies = environmentConfig.chain({
         30 * 60 * 1000,
         OtelCollector,
         { url: REDIS_URL },
-        { enabled: true, level: OTEL_LEVEL || 'info' },
+        { enabled: true, level: effectiveLogLevel(OTEL_LEVEL) },
         { encryptor: new FieldEncryptor(ENCRYPTION_KEY) }
       )
   },
@@ -424,7 +429,7 @@ const runtimeDependencies = environmentConfig.chain({
     factory: ({ OTEL_SERVICE_NAME, OTEL_LEVEL }) =>
       new OpenTelemetryCollector(
         OTEL_SERVICE_NAME,
-        OTEL_LEVEL || 'info',
+        effectiveLogLevel(OTEL_LEVEL),
         metrics
       )
   },

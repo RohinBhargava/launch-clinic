@@ -92,7 +92,19 @@ const serviceMetadata = ci.resolve(tokens.SERVICE_METADATA);
 //! readiness (database within 2 s); liveness is the framework's /health
 app.internal.get(
   '/health/ready',
-  readinessHandler({ service: 'ecommerce', orm })
+  readinessHandler({
+    service: 'ecommerce',
+    orm,
+    checks: {
+      // A round trip through Redis: write a short-lived probe and read it back.
+      cache: async () => {
+        const cache = ci.resolve(tokens.TtlCache);
+        const key = `readiness:probe:${process.pid}`;
+        await cache.putRecord({ key, value: 'ok', ttlMilliseconds: 10_000 });
+        await cache.readRecord(key);
+      }
+    }
+  })
 );
 
 const listening = app.listen(port, host, () => {

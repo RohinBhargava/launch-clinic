@@ -19,7 +19,7 @@ export const receivePlatformEvent = handlers.post(
     name: 'ReceivePlatformEvent',
     access: 'public',
     summary: 'Receives a signed event from the ForkLaunch platform',
-    params: { feature: string },
+    params: { feature: string.max(64) },
     body: schemaValidator.unknown,
     responses: { 200: string, 401: string, 404: string, 409: string }
   },

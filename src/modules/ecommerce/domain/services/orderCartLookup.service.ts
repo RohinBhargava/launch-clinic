@@ -47,7 +47,11 @@ export class OrderCartLookupService {
    * there from the order it was handed.
    */
   async findCartIdByOrderId(orderId: string): Promise<string | null> {
-    const order = await this.em.findOne(Order, { id: orderId });
+    const order = await this.em.findOne(
+      Order,
+      { id: orderId },
+      { fields: ['id', 'cartId'] }
+    );
     return order?.cartId ?? null;
   }
 

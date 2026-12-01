@@ -5,7 +5,7 @@
  */
 
 import { sqlBaseProperties } from '@launch-clinic/core';
-import { defineComplianceEntity, fp } from '@forklaunch/core/persistence';
+import { defineComplianceEntity, fp, RetentionDuration } from '@forklaunch/core/persistence';
 import { Encounter } from './encounter.entity';
 
 export const Charge = defineComplianceEntity({
@@ -33,5 +33,10 @@ export const Charge = defineComplianceEntity({
     // Optional: rows without one fall back to createdAt, then id, which is
     // stable but cannot tell apart rows saved in the same millisecond.
     lineNumber: fp.integer().nullable().compliance('none')
+  },
+  // Kept seven years with the encounter it belongs to, then deleted.
+  retention: {
+    duration: RetentionDuration.years(7),
+    action: 'delete'
   }
 });

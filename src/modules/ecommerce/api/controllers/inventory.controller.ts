@@ -56,7 +56,7 @@ export const getInventory = handlers.get(
         nonceStore: HMAC_NONCE_STORE
       }
     },
-    params: { variantId: string },
+    params: { variantId: string.max(64) },
     responses: { 200: InventoryMapper.schema }
   },
   async (req, res) => {

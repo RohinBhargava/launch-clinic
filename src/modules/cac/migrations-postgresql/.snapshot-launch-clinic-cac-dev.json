@@ -2671,22 +2671,14 @@
       "checks": [],
       "triggers": [
         {
-          "name": "phi_audit_event_no_early_delete",
+          "name": "append_only",
           "timing": "before",
           "events": [
-            "delete"
-          ],
-          "forEach": "row",
-          "body": "if old.occurred_at > now() - interval '6 years' then raise exception 'phi_audit_event rows are kept for six years'; end if; return old"
-        },
-        {
-          "name": "phi_audit_event_no_update",
-          "timing": "before",
-          "events": [
+            "delete",
             "update"
           ],
           "forEach": "row",
-          "body": "raise exception 'phi_audit_event rows cannot be changed'"
+          "body": "if tg_op = 'DELETE' then\n    raise exception 'phi_audit_event rows cannot be deleted';   end if;   if new.previous_values is null\n    and new.retention_anonymized_at is not null\n    and (new.id, new.created_at, new.organization_id, new.actor_id, new.action, new.entity_type, new.record_id, new.occurred_at, new.changed_fields::text)\n      is not distinct from\n      (old.id, old.created_at, old.organization_id, old.actor_id, old.action, old.entity_type, old.record_id, old.occurred_at, old.changed_fields::text)\n  then\n    return new;   end if;   raise exception 'phi_audit_event rows cannot be changed'"
         }
       ],
       "foreignKeys": {},

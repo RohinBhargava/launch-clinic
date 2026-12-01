@@ -265,7 +265,29 @@ export class ClaimService {
       })
     );
 
+    const previousStatus = claim.status;
     claim.status = findings.length === 0 ? ClaimStatus.READY : ClaimStatus.DENIED;
+    // The claim's previous status and the open denials this scrub replaces,
+    // written by the same flush as the change.
+    recordPhiAudit(this.em, {
+      organizationId,
+      actorId: actorId ?? 'service:cac',
+      action: 'update',
+      entityType: 'Claim',
+      recordId: claim.id,
+      changedFields: ['status', 'denials'],
+      previousValues: {
+        status: previousStatus,
+        openDenials: staleOpenDenials.map((denial) => ({
+          id: denial.id,
+          carcCode: denial.carcCode,
+          category: denial.category,
+          message: denial.message.deanon,
+          code: denial.code?.deanon ?? null,
+          chargeLine: denial.chargeLine ?? null
+        }))
+      }
+    });
 
     if (denials.length > 0) {
       this.em.persist(denials);

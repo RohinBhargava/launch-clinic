@@ -9,13 +9,13 @@ export class Migration20261201185104 extends Migration {
     this.addSql(`alter table "processed_job" add constraint "processed_job_queue_job_id_unique" unique ("queue", "job_id");`);
 
     this.addSql(`alter table "order" add "idempotency_key" text null;`);
-    this.addSql(`alter table "order" add constraint "order_idempotency_key_unique" unique ("idempotency_key");`);
+    // Its unique constraint is built concurrently in Migration20261201210000.
   }
 
   override down(): void | Promise<void> {
     this.addSql(`drop table if exists "processed_job" cascade;`);
 
-    this.addSql(`alter table "order" drop constraint "order_idempotency_key_unique";`);
+    this.addSql(`alter table "order" drop constraint if exists "order_idempotency_key_unique";`);
     this.addSql(`alter table "order" drop column "idempotency_key";`);
   }
 

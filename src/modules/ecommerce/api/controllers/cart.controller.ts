@@ -151,7 +151,7 @@ export const removeCartItem = handlers.delete(
         nonceStore: HMAC_NONCE_STORE
       }
     },
-    params: { cartId: string, variantId: string },
+    params: { cartId: string.max(64), variantId: string.max(64) },
     responses: { 200: CartMapper.schema }
   },
   async (req, res) => {

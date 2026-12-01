@@ -191,7 +191,7 @@ export const shopRemoveCartItem = handlers.delete(
     access: 'protected',
     summary: "Removes an item from the signed-in user's cart",
     auth,
-    params: { variantId: string },
+    params: { variantId: string.max(64) },
     responses: { 200: CartMapper.schema, 401: string }
   },
   async (req, res) => {
@@ -266,24 +266,17 @@ function returnPage(req: {
   headers: Record<string, string | string[] | undefined>;
   body: { returnUrl: string };
 }): string | undefined {
-  let wanted: URL;
-  try {
-    wanted = new URL(req.body.returnUrl);
-  } catch {
-    return undefined;
-  }
+  if (!URL.canParse(req.body.returnUrl)) return undefined;
+  const wanted = new URL(req.body.returnUrl);
   if (wanted.protocol !== 'https:' && wanted.protocol !== 'http:') {
     return undefined;
   }
   const allowed = new Set(CORS_ORIGINS);
   for (const name of ['origin', 'referer']) {
     const value = req.headers[name];
-    if (typeof value !== 'string') continue;
-    try {
-      allowed.add(new URL(value).origin);
-    } catch {
-      // not a URL: ignore it
-    }
+    // A header that is not a URL names no site to allow.
+    if (typeof value !== 'string' || !URL.canParse(value)) continue;
+    allowed.add(new URL(value).origin);
   }
   if (!allowed.has(wanted.origin)) return undefined;
   // Keep the path, drop any query or fragment the caller sent.

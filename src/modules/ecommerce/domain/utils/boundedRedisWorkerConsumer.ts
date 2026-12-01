@@ -89,11 +89,31 @@ export function shouldRequeue(
   );
 }
 
+/** First retry after about this long; each later one waits twice as long. */
+export const RETRY_BASE_DELAY_MS = 5_000;
+/** No retry waits longer than this. */
+export const RETRY_MAX_DELAY_MS = 5 * 60_000;
+
+/** When a job that failed for the `retryCount`-th time may run again. */
+export function nextAttemptAt(retryCount: number, now = Date.now()): number {
+  const ceiling = Math.min(
+    RETRY_MAX_DELAY_MS,
+    RETRY_BASE_DELAY_MS * 2 ** Math.max(0, retryCount)
+  );
+  // Half fixed, half random: never sooner than half the step, spread out so
+  // jobs that failed together do not all come back at once.
+  return now + Math.floor(ceiling / 2 + Math.random() * (ceiling / 2));
+}
+
+type Scheduled = { notBefore?: number };
+
 /**
  * Same queue protocol as the framework's RedisWorkerConsumer, but the poll
  * loop waits for each batch to finish before the next one (no overlapping
- * polls), adds jitter to the interval, and backs off up to a minute while
- * polls keep failing instead of leaving the error unhandled.
+ * polls), adds jitter to the interval, backs off up to a minute while polls
+ * keep failing instead of leaving the error unhandled, and schedules each
+ * retry of a job with exponential backoff and jitter (`notBefore`): a job
+ * dequeued before its time goes back on the queue untouched.
  */
 export class BoundedRedisWorkerConsumer<
   EventEntity extends WorkerEventEntity,
@@ -126,7 +146,16 @@ export class BoundedRedisWorkerConsumer<
       )
     ).filter((event) => event != null);
     if (events.length === 0) return;
-    const failed = await this.processEvents(events);
+    const now = Date.now();
+    const notYet = events.filter(
+      (event) => ((event as EventEntity & Scheduled).notBefore ?? 0) > now
+    );
+    const due = events.filter((event) => !notYet.includes(event));
+    if (notYet.length > 0) {
+      await this.cache.enqueueBatchRecords(this.queueName, notYet);
+    }
+    if (due.length === 0) return;
+    const failed = await this.processEvents(due);
     await this.failureHandler(failed);
     const retry = failed
       .filter(
@@ -135,7 +164,8 @@ export class BoundedRedisWorkerConsumer<
       )
       .map((failure) => ({
         ...failure.value,
-        retryCount: failure.value.retryCount + 1
+        retryCount: failure.value.retryCount + 1,
+        notBefore: nextAttemptAt(failure.value.retryCount + 1)
       }));
     if (retry.length > 0) {
       await this.cache.enqueueBatchRecords(this.queueName, retry);
