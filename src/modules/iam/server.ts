@@ -3,7 +3,8 @@
  * File: server.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
-import { installGracefulShutdown, readinessHandler } from '@launch-clinic/core';
+import { installGracefulShutdown } from '@launch-clinic/core';
+import { healthRouter } from './api/routes/health.routes';
 
 import { getEnvVar } from '@forklaunch/common';
 import { securityHeaders } from '@launch-clinic/core';
@@ -126,6 +127,7 @@ const version = ci.resolve(tokens.VERSION);
 const docsPath = ci.resolve(tokens.DOCS_PATH);
 
 //! mounts the routes to the app
+app.use(healthRouter);
 app.use(discoveryRouter);
 app.use(userRouter);
 app.use(complianceRouter);
@@ -139,11 +141,6 @@ app.registerSdks(iamSdkClient);
 const serviceMetadata = ci.resolve(tokens.SERVICE_METADATA);
 const commit =
   getEnvVar('GIT_SHA') ?? getEnvVar('COMMIT_SHA') ?? getEnvVar('SOURCE_COMMIT');
-//! readiness (database within 2 s); liveness is the framework's /health
-app.internal.get(
-  '/health/ready',
-  readinessHandler({ service: 'iam', orm })
-);
 
 const listening = app.listen(port, host, () => {
   openTelemetryCollector.info(

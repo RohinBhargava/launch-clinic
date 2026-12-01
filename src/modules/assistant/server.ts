@@ -3,7 +3,8 @@
  * File: server.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
-import { installGracefulShutdown, readinessHandler } from '@launch-clinic/core';
+import { installGracefulShutdown } from '@launch-clinic/core';
+import { healthRouter } from './api/routes/health.routes';
 
 import {
   forklaunchExpress,
@@ -77,6 +78,7 @@ async function startServer() {
   app.internal.use(securityHeaders({ htmlPaths: [`/api/${version}${docsPath}`] }));
 
   //! mounts the routes to the app
+  app.use(healthRouter);
   app.use(assistantRouter);
   app.use(agentRouter);
   app.use(complianceRouter);
@@ -88,11 +90,6 @@ async function startServer() {
 
 //! starts the server
   // hyper-express returns a Promise from listen; nothing awaits startup here.
-  //! readiness (database within 2 s); liveness is the framework's /health
-  app.internal.get(
-    '/health/ready',
-    readinessHandler({ service: 'assistant', orm })
-  );
 
   const listening = app.listen(port, host, () => {
     openTelemetryCollector.info(
