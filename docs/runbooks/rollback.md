@@ -1,9 +1,10 @@
 # Rolling back
 
-1. Find the last good release: `forklaunch release list`.
-2. Roll back the environment: `forklaunch deploy rollback` (see
-   `forklaunch deploy rollback --help` for selecting the environment and
-   release), or deploy the previous version again with
+1. Run `scripts/rollback.sh -e <environment> -r <region>`. It finds the
+   deployment and the release before the current one (or `--to <version>`),
+   shows the plan, and calls `forklaunch deploy rollback`. Follow it with
+   `forklaunch deploy logs -e <environment> -r <region>`.
+2. If the rollback cannot run, deploy the previous version again:
    `forklaunch deploy create --release <previous> --environment <env> --region <region>`.
 3. Database: a release's migrations stay applied when the code rolls back.
    Every migration since 2026-12 has a `down()`; most changes are additive

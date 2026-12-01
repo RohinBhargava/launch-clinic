@@ -37,6 +37,7 @@
     "build:pricing": "cargo build -p pricing",
     "test:pricing": "cargo test -p pricing",
     "dev:pricing": "cargo run -p pricing",
-    "load:test": "k6 run scripts/load/clinic-day.k6.js"
+    "load:test": "k6 run scripts/load/clinic-day.k6.js",
+    "rollback": "scripts/rollback.sh"
   }
 }

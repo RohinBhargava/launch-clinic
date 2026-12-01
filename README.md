@@ -240,7 +240,23 @@ What to know:
 - Nothing above uses a database connection. Changing a demo password later is
   `config set`, a deploy, and the seed again.
 
+## Releasing and rolling back
+
+Releases are semantic versions cut from `main` and deployed to `staging`
+before production (`docs/runbooks/release.md`). To undo a deploy:
+
+```bash
+scripts/rollback.sh -e <environment> -r <region>            # back to the previous release
+scripts/rollback.sh -e <environment> -r <region> --to 0.1.0 # or to a named one
+```
+
+It calls `forklaunch deploy rollback` for the environment's deployment after
+showing the plan. Every migration has a `down()` for the cases where the
+schema must go back too (`docs/runbooks/rollback.md`).
+
 ## More
 
 - `src/modules/README.md`: the package workspace (`pnpm` commands run there; `forklaunch` commands run here).
 - `apps/web/README.md`: the website.
+- `docs/runbooks/`: release, rollback, migrations, alerts and incident response; `docs/adr/`: design decisions; `docs/slos.md`: service level objectives.
+- `USER-ACTIONS.md`: what the owner still has to do outside the code.
