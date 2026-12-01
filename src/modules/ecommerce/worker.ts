@@ -22,6 +22,7 @@ import {
 } from '@launch-clinic/monitoring';
 import { UniqueConstraintViolationException } from '@mikro-orm/core';
 import { errorFields } from './domain/utils/errorFields.util';
+import { MAX_REQUEUED_RETRY_COUNT } from './domain/utils/boundedRedisWorkerConsumer';
 
 const ORDER_EVENTS_QUEUE = 'order-events';
 
@@ -162,13 +163,6 @@ async function processOrderEvent(event: OrderEventRecord): Promise<void> {
   }
 }
 
-/**
- * The Redis consumer re-queues a failed event while its retryCount is at
- * most this, then drops it. An event that fails at the limit is kept in the
- * order_event_record table instead, as the queue's failed set, so it can be
- * inspected and replayed.
- */
-const MAX_REQUEUED_RETRY_COUNT = 3;
 
 const processFailures: WorkerFailureHandler<OrderEventRecord> = async (
   events

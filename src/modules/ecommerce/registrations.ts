@@ -49,7 +49,7 @@ import {
   PaypalPaymentService
 } from '@forklaunch/implementation-ecommerce-paypal/services';
 import { StripePaymentService } from '@forklaunch/implementation-ecommerce-stripe/services';
-import { RedisWorkerConsumer } from '@forklaunch/implementation-worker-redis/consumers';
+import { BoundedRedisWorkerConsumer } from './domain/utils/boundedRedisWorkerConsumer';
 import { RedisWorkerProducer } from '@forklaunch/implementation-worker-redis/producers';
 import { RedisWorkerSchemas } from '@forklaunch/implementation-worker-redis/schemas';
 import { RedisWorkerOptions } from '@forklaunch/implementation-worker-redis/types';
@@ -699,19 +699,20 @@ const serviceDependencies = runtimeDependencies.chain({
     type: null as unknown as (
       processEventsFunction: WorkerProcessFunction<OrderEventRecord>,
       failureHandler: WorkerFailureHandler<OrderEventRecord>
-    ) => RedisWorkerConsumer<OrderEventRecord, RedisWorkerOptions>,
+    ) => BoundedRedisWorkerConsumer<OrderEventRecord, RedisWorkerOptions>,
     factory:
-      ({ TtlCache, ORDER_EVENT_QUEUE, RedisWorkerOptions }) =>
+      ({ TtlCache, ORDER_EVENT_QUEUE, RedisWorkerOptions, OtelCollector }) =>
       (
         processEventsFunction: WorkerProcessFunction<OrderEventRecord>,
         failureHandler: WorkerFailureHandler<OrderEventRecord>
       ) =>
-        new RedisWorkerConsumer(
+        new BoundedRedisWorkerConsumer(
           ORDER_EVENT_QUEUE,
           TtlCache,
           RedisWorkerOptions,
           processEventsFunction,
-          failureHandler
+          failureHandler,
+          OtelCollector
         )
   }
 });
