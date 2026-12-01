@@ -16,7 +16,7 @@ import { BaseClinicProfileService } from './domain/services/clinicProfile.servic
 import { DemoService } from './domain/services/demo.service';
 import { BaseInternalService } from './domain/services/internal.service';
 import { BasePatientsService } from './domain/services/patients.service';
-import { effectiveLogLevel, metrics } from '@launch-clinic/monitoring';
+import { effectiveLogLevel, metrics, withRequestContext } from '@launch-clinic/monitoring';
 import { RedisTtlCache } from '@forklaunch/infrastructure-redis';
 import {
   type EmailClient,
@@ -225,10 +225,12 @@ const runtimeDependencies = environmentConfig.chain({
     lifetime: Lifetime.Singleton,
     type: OpenTelemetryCollector,
     factory: ({ OTEL_SERVICE_NAME, OTEL_LEVEL }) =>
-      new OpenTelemetryCollector(
-        OTEL_SERVICE_NAME,
-        effectiveLogLevel(OTEL_LEVEL),
-        metrics
+      withRequestContext(
+        new OpenTelemetryCollector(
+          OTEL_SERVICE_NAME,
+          effectiveLogLevel(OTEL_LEVEL),
+          metrics
+        )
       )
   },
   TtlCache: {
@@ -398,8 +400,12 @@ const serviceDependencies = runtimeDependencies.chain({
   ComplianceDataService: {
     lifetime: Lifetime.Singleton,
     type: ComplianceDataService,
+    // The subject of an erase/export is a patient: their row, and their visits.
     factory: ({ Orm, OtelCollector }) =>
-      new ComplianceDataService(Orm, OtelCollector)
+      new ComplianceDataService(Orm, OtelCollector, {
+        Patient: 'id',
+        Visit: 'patient'
+      })
   },
   PatientsService: {
     lifetime: Lifetime.Scoped,

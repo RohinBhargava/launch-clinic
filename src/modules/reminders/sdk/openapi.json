@@ -955,7 +955,7 @@
           "tags": [
             "compliance"
           ],
-          "summary": "EraseUserData: Erases all PII/PHI/PCI data for a user (GDPR Art. 17)",
+          "summary": "EraseUserData: Erases a user's PII/PHI/PCI data in the caller's clinic, with cached copies (GDPR Art. 17)",
           "parameters": [
             {
               "name": "userId",
@@ -965,8 +965,7 @@
                 "type": [
                   "string"
                 ],
-                "title": "String",
-                "example": "a string"
+                "maxLength": 64
               }
             }
           ],
@@ -1067,13 +1066,44 @@
             "500": {
               "description": "Internal Server Error",
               "content": {
-                "text/plain": {
+                "application/json": {
                   "schema": {
                     "type": [
-                      "string"
+                      "object"
                     ],
-                    "title": "String",
-                    "example": "a string"
+                    "properties": {
+                      "message": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "referenceId": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "incompleteEntities": {
+                        "type": [
+                          "array"
+                        ],
+                        "items": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "message",
+                      "referenceId",
+                      "incompleteEntities"
+                    ]
                   }
                 }
               }
@@ -1089,7 +1119,26 @@
             "scheme": "jwt",
             "allowedRoles": [
               "system"
-            ]
+            ],
+            "sessionSchema": {
+              "type": [
+                "object"
+              ],
+              "properties": {
+                "activeOrganizationId": {
+                  "type": [
+                    "string"
+                  ],
+                  "format": "uuid",
+                  "title": "UUID",
+                  "pattern": "^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$",
+                  "example": "a8b2c3d4-e5f6-g7h8-i9j0-k1l2m3n4o5p6"
+                }
+              },
+              "required": [
+                "activeOrganizationId"
+              ]
+            }
           }
         }
       },
@@ -1098,7 +1147,7 @@
           "tags": [
             "compliance"
           ],
-          "summary": "ExportUserData: Exports all PII/PHI/PCI data for a user (GDPR Art. 20)",
+          "summary": "ExportUserData: Exports a user's PII/PHI/PCI data in the caller's clinic (GDPR Art. 20)",
           "parameters": [
             {
               "name": "userId",
@@ -1108,8 +1157,7 @@
                 "type": [
                   "string"
                 ],
-                "title": "String",
-                "example": "a string"
+                "maxLength": 64
               }
             }
           ],
@@ -1204,13 +1252,44 @@
             "500": {
               "description": "Internal Server Error",
               "content": {
-                "text/plain": {
+                "application/json": {
                   "schema": {
                     "type": [
-                      "string"
+                      "object"
                     ],
-                    "title": "String",
-                    "example": "a string"
+                    "properties": {
+                      "message": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "referenceId": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "incompleteEntities": {
+                        "type": [
+                          "array"
+                        ],
+                        "items": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "message",
+                      "referenceId",
+                      "incompleteEntities"
+                    ]
                   }
                 }
               }
@@ -1226,7 +1305,26 @@
             "scheme": "jwt",
             "allowedRoles": [
               "system"
-            ]
+            ],
+            "sessionSchema": {
+              "type": [
+                "object"
+              ],
+              "properties": {
+                "activeOrganizationId": {
+                  "type": [
+                    "string"
+                  ],
+                  "format": "uuid",
+                  "title": "UUID",
+                  "pattern": "^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$",
+                  "example": "a8b2c3d4-e5f6-g7h8-i9j0-k1l2m3n4o5p6"
+                }
+              },
+              "required": [
+                "activeOrganizationId"
+              ]
+            }
           }
         }
       }

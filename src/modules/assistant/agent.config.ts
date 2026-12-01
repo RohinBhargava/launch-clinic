@@ -14,6 +14,7 @@ import { askBeforeActing } from './tools/approvals';
 import { currentTime } from './tools/currentTime.tool';
 import { evidenceEngine } from './tools/evidence';
 import { minimumNecessary } from './tools/minimumNecessary';
+import { tracedFetch } from './tools/tracedFetch';
 
 export const instructions = `
 You are the front-desk assistant for Launch Clinic. You help signed-in clinic staff with patients and visits: finding them, booking, cancelling and completing visits, sending reminders, and estimating or summarizing a visit.
@@ -78,7 +79,10 @@ export const toolSources = (
   // Routes of the visits service, called as the signed-in user (VISITS_URL).
   // Results lose what the assistant does not need (tools/minimumNecessary.ts).
   minimumNecessary(
-    askBeforeActing(serviceTools('visits', { fetch: options.fetch }), VISITS_TOOLS)
+    askBeforeActing(
+      serviceTools('visits', { fetch: tracedFetch(options.fetch) }),
+      VISITS_TOOLS
+    )
   ),
   // Cited sources for clinical questions (EVIDENCE_MCP_URL, EVIDENCE_MCP_TOKEN).
   evidenceEngine()

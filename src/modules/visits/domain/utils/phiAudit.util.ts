@@ -1,7 +1,7 @@
 import type { EntityManager } from '@mikro-orm/core';
 import { PhiAuditEvent } from '../../persistence/entities';
 
-export type PhiAuditAction = 'read' | 'create' | 'update';
+export type PhiAuditAction = 'read' | 'create' | 'update' | 'delete';
 
 export type PhiAuditEntry = {
   organizationId: string;

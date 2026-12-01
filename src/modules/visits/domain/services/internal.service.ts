@@ -132,21 +132,42 @@ export class BaseInternalService implements InternalService {
   getReminderContact = async (
     visitId: string
   ): Promise<ReminderContactResponseDto | null> => {
+    // Only what a reminder needs: no reason, notes, codes or date of birth.
     const visit = await this.entityManager.findOne(
       Visit,
       { id: visitId },
-      { populate: ['patient'] }
+      {
+        populate: ['patient'],
+        fields: [
+          'id',
+          'organizationId',
+          'status',
+          'scheduledAt',
+          'reminderSentAt',
+          'patient.id',
+          'patient.name',
+          'patient.email',
+          'patient.phone',
+          'patient.emailReminders',
+          'patient.smsReminders'
+        ]
+      }
     );
     if (!visit) return null;
     const clinic = await loadClinic(this.entityManager);
-    // The worker reads the patient's name and contact details to send it.
-    recordPhiAudit(this.entityManager, {
-      organizationId: visit.organizationId,
-      actorId: REMINDERS_WORKER_ACTOR,
-      action: 'read',
-      entityType: 'Patient',
-      recordId: visit.patient.id
-    });
+    // The worker reads the visit and the patient's name and contact details.
+    for (const [entityType, recordId] of [
+      ['Visit', visit.id],
+      ['Patient', visit.patient.id]
+    ] as const) {
+      recordPhiAudit(this.entityManager, {
+        organizationId: visit.organizationId,
+        actorId: REMINDERS_WORKER_ACTOR,
+        action: 'read',
+        entityType,
+        recordId
+      });
+    }
     await this.entityManager.flush();
     return {
       visitId: visit.id,

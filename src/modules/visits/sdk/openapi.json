@@ -3360,7 +3360,7 @@
           "tags": [
             "compliance"
           ],
-          "summary": "EraseUserData: Erases all PII/PHI/PCI data for a user (GDPR Art. 17)",
+          "summary": "EraseUserData: Erases a patient's PII/PHI in the caller's clinic, with the copies derived from it (GDPR Art. 17)",
           "parameters": [
             {
               "name": "userId",
@@ -3370,8 +3370,10 @@
                 "type": [
                   "string"
                 ],
-                "title": "String",
-                "example": "a string"
+                "format": "uuid",
+                "title": "UUID",
+                "pattern": "^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$",
+                "example": "a8b2c3d4-e5f6-g7h8-i9j0-k1l2m3n4o5p6"
               }
             }
           ],
@@ -3472,13 +3474,44 @@
             "500": {
               "description": "Internal Server Error",
               "content": {
-                "text/plain": {
+                "application/json": {
                   "schema": {
                     "type": [
-                      "string"
+                      "object"
                     ],
-                    "title": "String",
-                    "example": "a string"
+                    "properties": {
+                      "message": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "referenceId": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "incompleteEntities": {
+                        "type": [
+                          "array"
+                        ],
+                        "items": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "message",
+                      "referenceId",
+                      "incompleteEntities"
+                    ]
                   }
                 }
               }
@@ -3494,7 +3527,26 @@
             "scheme": "jwt",
             "allowedRoles": [
               "system"
-            ]
+            ],
+            "sessionSchema": {
+              "type": [
+                "object"
+              ],
+              "properties": {
+                "activeOrganizationId": {
+                  "type": [
+                    "string"
+                  ],
+                  "format": "uuid",
+                  "title": "UUID",
+                  "pattern": "^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$",
+                  "example": "a8b2c3d4-e5f6-g7h8-i9j0-k1l2m3n4o5p6"
+                }
+              },
+              "required": [
+                "activeOrganizationId"
+              ]
+            }
           }
         }
       },
@@ -3503,7 +3555,7 @@
           "tags": [
             "compliance"
           ],
-          "summary": "ExportUserData: Exports all PII/PHI/PCI data for a user (GDPR Art. 20)",
+          "summary": "ExportUserData: Exports a patient's PII/PHI in the caller's clinic (GDPR Art. 20)",
           "parameters": [
             {
               "name": "userId",
@@ -3513,8 +3565,10 @@
                 "type": [
                   "string"
                 ],
-                "title": "String",
-                "example": "a string"
+                "format": "uuid",
+                "title": "UUID",
+                "pattern": "^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$",
+                "example": "a8b2c3d4-e5f6-g7h8-i9j0-k1l2m3n4o5p6"
               }
             }
           ],
@@ -3609,13 +3663,44 @@
             "500": {
               "description": "Internal Server Error",
               "content": {
-                "text/plain": {
+                "application/json": {
                   "schema": {
                     "type": [
-                      "string"
+                      "object"
                     ],
-                    "title": "String",
-                    "example": "a string"
+                    "properties": {
+                      "message": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "referenceId": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "incompleteEntities": {
+                        "type": [
+                          "array"
+                        ],
+                        "items": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "message",
+                      "referenceId",
+                      "incompleteEntities"
+                    ]
                   }
                 }
               }
@@ -3631,7 +3716,26 @@
             "scheme": "jwt",
             "allowedRoles": [
               "system"
-            ]
+            ],
+            "sessionSchema": {
+              "type": [
+                "object"
+              ],
+              "properties": {
+                "activeOrganizationId": {
+                  "type": [
+                    "string"
+                  ],
+                  "format": "uuid",
+                  "title": "UUID",
+                  "pattern": "^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$",
+                  "example": "a8b2c3d4-e5f6-g7h8-i9j0-k1l2m3n4o5p6"
+                }
+              },
+              "required": [
+                "activeOrganizationId"
+              ]
+            }
           }
         }
       },
@@ -4428,6 +4532,286 @@
             }
           },
           "operationId": "patients.getPatient",
+          "security": [
+            {
+              "Authorization": []
+            }
+          ],
+          "x-forklaunch-auth": {
+            "scheme": "jwt",
+            "allowedRoles": [
+              "viewer",
+              "editor",
+              "admin",
+              "owner",
+              "system"
+            ],
+            "sessionSchema": {
+              "type": [
+                "object"
+              ],
+              "properties": {
+                "sub": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                },
+                "sessionId": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                },
+                "activeOrganizationId": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                }
+              },
+              "required": [
+                "sub",
+                "sessionId",
+                "activeOrganizationId"
+              ]
+            }
+          }
+        }
+      },
+      "/patients/record": {
+        "post": {
+          "tags": [
+            "patients"
+          ],
+          "summary": "Read Patient Record: Reads one patient’s record by an id sent in the body: the full record for staff who edit records, the name only for viewers",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "name": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "email": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "phone": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "dateOfBirth": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "notes": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "emailReminders": {
+                        "type": [
+                          "boolean"
+                        ],
+                        "title": "Boolean",
+                        "example": true
+                      },
+                      "smsReminders": {
+                        "type": [
+                          "boolean"
+                        ],
+                        "title": "Boolean",
+                        "example": true
+                      },
+                      "remindersConsentAt": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "remindersConsentSource": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "createdAt": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "createdAt"
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "Conflict",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "502": {
+              "description": "Bad Gateway",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "patients.readPatientRecord",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": [
+                    "object"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": [
+                        "string"
+                      ],
+                      "format": "uuid",
+                      "title": "UUID",
+                      "pattern": "^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$",
+                      "example": "a8b2c3d4-e5f6-g7h8-i9j0-k1l2m3n4o5p6"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
           "security": [
             {
               "Authorization": []

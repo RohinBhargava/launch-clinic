@@ -4,30 +4,62 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
+import { randomUUID } from 'node:crypto';
 import { handlers, bindRuntimeAuth, schemaValidator } from '@launch-clinic/core';
+import { redactSensitiveText } from '@launch-clinic/monitoring';
 import { complianceContract } from '../contracts/compliance.contract';
 import { ci, tokens } from '../../bootstrapper';
 
 const complianceDataService = ci.resolve(tokens.ComplianceDataService);
 const authCacheService = ci.resolve(tokens.AuthCacheService);
+const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
 const JWKS_PUBLIC_KEY_URL = ci.resolve(tokens.JWKS_PUBLIC_KEY_URL);
 
+function reportIncomplete(
+  operation: 'erase' | 'export',
+  failures: ReadonlyArray<{ entityName: string; tenantId?: string; reason: string }>
+) {
+  const referenceId = randomUUID();
+  openTelemetryCollector.error(`Compliance ${operation} incomplete`, {
+    referenceId,
+    failures: failures.map((failure) => ({
+      entityName: failure.entityName,
+      tenantId: failure.tenantId,
+      reason: redactSensitiveText(failure.reason)
+    }))
+  });
+  return {
+    message: `The ${operation} is incomplete: some records could not be read. Quote the reference when reporting it.`,
+    referenceId,
+    incompleteEntities: [...new Set(failures.map((failure) => failure.entityName))]
+  };
+}
+
+// Every query is scoped to the clinic in the verified system token.
 export const eraseUserData = handlers.delete(
   schemaValidator,
   complianceContract.delete.path,
   bindRuntimeAuth(complianceContract.delete.details, { jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL }),
   async (req, res) => {
     const { userId } = req.params;
-    const result = await complianceDataService.erase(userId);
+    const organizationId = req.session.activeOrganizationId;
     // Cached roles and permissions for the erased user go with the data.
     await authCacheService.deleteAllCachedData(userId);
-
+    const result = await complianceDataService.erase(userId, {
+      tenantIds: [organizationId]
+    });
+    if (result.failures.length > 0) {
+      res.status(500).json(reportIncomplete('erase', result.failures));
+      return;
+    }
     if (result.recordsDeleted === 0) {
       res.status(404).send('User not found or no PII data to erase');
       return;
     }
-
-    res.status(200).json(result);
+    res.status(200).json({
+      entitiesAffected: result.entitiesAffected,
+      recordsDeleted: result.recordsDeleted
+    });
   }
 );
 
@@ -37,13 +69,18 @@ export const exportUserData = handlers.get(
   bindRuntimeAuth(complianceContract.get.details, { jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL }),
   async (req, res) => {
     const { userId } = req.params;
-    const result = await complianceDataService.export(userId);
-
+    const organizationId = req.session.activeOrganizationId;
+    const result = await complianceDataService.export(userId, {
+      tenantIds: [organizationId]
+    });
+    if (result.failures.length > 0) {
+      res.status(500).json(reportIncomplete('export', result.failures));
+      return;
+    }
     if (Object.keys(result.entities).length === 0) {
       res.status(404).send('User not found or no PII data to export');
       return;
     }
-
-    res.status(200).json(result);
+    res.status(200).json({ userId: result.userId, entities: result.entities });
   }
 );

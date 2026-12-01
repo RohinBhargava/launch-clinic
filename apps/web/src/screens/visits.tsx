@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { visitsApi, type ClaimCheck, type CompleteVisit, type NewVisit, type Visit, type VisitEstimate, type VisitReminder, type VisitSummary, type VisitType } from '../api';
 import { Empty, Failed, Loading, Note, Pill, dateTimeOf, dayKey, dayOf, money, timeOf, useAction, useLoad, visitTypes } from '../ui';
+import { noteFailure } from '../failures';
 
 function StatusPill({ visit }: { visit: VisitSummary }) {
   if (visit.status === 'completed') return <Pill tone="ok">Completed</Pill>;
@@ -143,7 +144,8 @@ function Detail({ id, timeZone, onChanged, onClose }: { id: string; timeZone?: s
           window.clearInterval(timer);
           updated(next);
         }
-      } catch {
+      } catch (error) {
+        noteFailure('summary status check', error);
         if (tries >= 30) window.clearInterval(timer);
       }
     }, 2000);
@@ -446,7 +448,14 @@ export function Visits() {
   const [range, setRange] = useState<'upcoming' | 'all'>('upcoming');
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
-  const clinic = useLoad(() => visitsApi.getClinic().catch(() => null), []);
+  const clinic = useLoad(
+    () =>
+      visitsApi.getClinic().catch(error => {
+        noteFailure('clinic settings; showing times in this browser\'s zone', error);
+        return null;
+      }),
+    []
+  );
   const timeZone = clinic.data?.timezone;
   const visits = useLoad(() => {
     if (range === 'all') return visitsApi.listVisits();

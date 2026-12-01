@@ -71,6 +71,32 @@ export const getPatient = handlers.get(
   }
 );
 
+export const readPatientRecord = handlers.post(
+  schemaValidator,
+  patientsContract.readPatientRecord.path,
+  bindRuntimeAuth(patientsContract.readPatientRecord.details, {
+    jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL
+  }),
+  async (req, res) => {
+    const patient = await serviceFactory({
+      context: {
+        tenantId: req.session.activeOrganizationId,
+        actorId: req.session.sub
+      }
+    }).readPatient(req.body.id);
+    if (!patient) {
+      res.status(404).send('Patient not found');
+      return;
+    }
+    // Minimum necessary: editors and above get the whole record; viewers get
+    // the patient's name without contact details, date of birth or notes.
+    const forRole = seesFullHealthRecord(req)
+      ? toPatientDto
+      : toLimitedPatientDto;
+    res.status(200).json(forRole(patient));
+  }
+);
+
 export const createPatient = handlers.post(
   schemaValidator,
   patientsContract.createPatient.path,

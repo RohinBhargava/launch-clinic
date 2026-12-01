@@ -4,17 +4,23 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import {
-  handlers,
-  bindRuntimeAuth,
-  schemaValidator
-} from '@launch-clinic/core';
+import { handlers, bindRuntimeAuth, schemaValidator } from '@launch-clinic/core';
 import { complianceContract } from '../contracts/compliance.contract';
 import { ci, tokens } from '../../bootstrapper';
+import {
+  clinicPatientExists,
+  eraseDerivedCopies,
+  reportIncomplete
+} from '../../domain/utils/subjectErasure.util';
 
 const complianceDataService = ci.resolve(tokens.ComplianceDataService);
+const authCacheService = ci.resolve(tokens.AuthCacheService);
+const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
+const entityManagerFactory = ci.scopedResolver(tokens.EntityMgr);
 const JWKS_PUBLIC_KEY_URL = ci.resolve(tokens.JWKS_PUBLIC_KEY_URL);
 
+// `userId` is the subject: a patient of the caller's clinic. Every query is
+// scoped to that clinic, which comes from the verified system token.
 export const eraseUserData = handlers.delete(
   schemaValidator,
   complianceContract.delete.path,
@@ -23,14 +29,29 @@ export const eraseUserData = handlers.delete(
   }),
   async (req, res) => {
     const { userId } = req.params;
-    const result = await complianceDataService.erase(userId);
-
-    if (result.recordsDeleted === 0) {
+    const organizationId = req.session.activeOrganizationId;
+    // Roles and permissions cached under this id go whether or not it is a
+    // patient here: the same id may be a staff member's.
+    await authCacheService.deleteAllCachedData(userId);
+    const em = entityManagerFactory({ context: { tenantId: organizationId } });
+    if (!(await clinicPatientExists(em, userId, organizationId))) {
       res.status(404).send('User not found or no PII data to erase');
       return;
     }
-
-    res.status(200).json(result);
+    await eraseDerivedCopies(em, userId, organizationId);
+    const result = await complianceDataService.erase(userId, {
+      tenantIds: [organizationId]
+    });
+    if (result.failures.length > 0) {
+      res
+        .status(500)
+        .json(reportIncomplete(openTelemetryCollector, 'erase', result.failures));
+      return;
+    }
+    res.status(200).json({
+      entitiesAffected: result.entitiesAffected,
+      recordsDeleted: result.recordsDeleted
+    });
   }
 );
 
@@ -42,13 +63,21 @@ export const exportUserData = handlers.get(
   }),
   async (req, res) => {
     const { userId } = req.params;
-    const result = await complianceDataService.export(userId);
-
-    if (Object.keys(result.entities).length === 0) {
+    const organizationId = req.session.activeOrganizationId;
+    const em = entityManagerFactory({ context: { tenantId: organizationId } });
+    if (!(await clinicPatientExists(em, userId, organizationId))) {
       res.status(404).send('User not found or no PII data to export');
       return;
     }
-
-    res.status(200).json(result);
+    const result = await complianceDataService.export(userId, {
+      tenantIds: [organizationId]
+    });
+    if (result.failures.length > 0) {
+      res
+        .status(500)
+        .json(reportIncomplete(openTelemetryCollector, 'export', result.failures));
+      return;
+    }
+    res.status(200).json({ userId: result.userId, entities: result.entities });
   }
 );

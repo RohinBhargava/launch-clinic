@@ -57,6 +57,27 @@ pub struct ComplianceEraseUserDataResponse {
     ::serde::Serialize,
     ::serde::Deserialize
 )]
+pub struct ComplianceEraseUserDataStatus500Response {
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "incompleteEntities")]
+    pub incomplete_entities: Vec<String>,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "message")]
+    pub message: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "referenceId")]
+    pub reference_id: String,
+    #[serde(flatten)]
+    pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
 #[serde(deny_unknown_fields)]
 pub struct ComplianceExportUserDataParams {
     #[serde(deserialize_with = "deserialize_required_field")]
@@ -78,6 +99,27 @@ pub struct ComplianceExportUserDataResponse {
     #[serde(deserialize_with = "deserialize_required_field")]
     #[serde(rename = "userId")]
     pub user_id: String,
+    #[serde(flatten)]
+    pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub struct ComplianceExportUserDataStatus500Response {
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "incompleteEntities")]
+    pub incomplete_entities: Vec<String>,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "message")]
+    pub message: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "referenceId")]
+    pub reference_id: String,
     #[serde(flatten)]
     pub additional_properties: BTreeMap<String, ::serde_json::Value>,
 }
@@ -510,7 +552,7 @@ pub enum ComplianceEraseUserDataResponses {
     Status401(String),
     Status403(String),
     Status404(String),
-    Status500(String),
+    Status500(Box<ComplianceEraseUserDataStatus500Response>),
 }
 #[derive(Default, Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize)]
 pub struct ComplianceExportUserDataRequest {
@@ -535,5 +577,5 @@ pub enum ComplianceExportUserDataResponses {
     Status401(String),
     Status403(String),
     Status404(String),
-    Status500(String),
+    Status500(Box<ComplianceExportUserDataStatus500Response>),
 }

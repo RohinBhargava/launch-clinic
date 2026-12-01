@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { messageOf, shopApi, type Cart, type Order, type Variant } from '../api';
 import { Empty, Failed, Loading, Note, Pill, dayOf, money, useLoad } from '../ui';
+import { noteFailure } from '../failures';
 
 /* Products, the signed-in person's cart, paying and their orders, from the
    ecommerce module. Paying happens on Stripe's own page: "Pay" asks the
@@ -41,8 +42,8 @@ export function Shop() {
         try {
           const latest = await shopApi.orders();
           if (latest[0] && latest[0].status !== 'pending') break;
-        } catch {
-          // keep looking
+        } catch (error) {
+          noteFailure('order status check; trying again', error);
         }
         await new Promise(resolve => setTimeout(resolve, 1500));
       }

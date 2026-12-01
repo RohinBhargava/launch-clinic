@@ -46,3 +46,13 @@ describe('which reminder failures are retried', () => {
     ).toBe(false);
   });
 });
+
+describe('every outbound send has a timeout', () => {
+  it('gives up on a send that does not answer within its deadline', async () => {
+    const { withDeadline } = await import('../domain/utils/deadline.util');
+    const never = new Promise<never>(() => undefined);
+    await expect(withDeadline(never, 20, 'SMS gateway')).rejects.toMatchObject({
+      name: 'TimeoutError'
+    });
+  });
+});

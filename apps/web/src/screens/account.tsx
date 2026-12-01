@@ -6,6 +6,7 @@ import { forgetToken, messageOf, visitsApi } from '../api';
 import { createClinic, signOut, switchClinic, type useClinics } from '../clinic';
 import { DemoFoot, Failed, Loading, Note, Pill, useAction, useLoad } from '../ui';
 import { productName as productLabel } from '../product';
+import { noteFailure } from '../failures';
 
 type Clinics = ReturnType<typeof useClinics>;
 
@@ -79,7 +80,8 @@ function SignIn() {
         lastName: form.lastName,
       });
       if (created.error || !(await signIn())) setError(signUpFailed);
-    } catch {
+    } catch (error) {
+      noteFailure('sign-up', error);
       setError('We can’t reach the sign-in service. Check that it is running, then try again.');
     } finally {
       setBusy(false);
@@ -242,7 +244,8 @@ function TwoFactorSettings({ enabled }: { enabled: boolean }) {
     setDone('');
     try {
       await action();
-    } catch {
+    } catch (error) {
+      noteFailure('account change', error);
       setError('We can’t reach the sign-in service. Try again in a moment.');
     } finally {
       setBusy(false);

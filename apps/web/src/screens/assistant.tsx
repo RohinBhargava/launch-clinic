@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { assistantApi, messageOf, visitsApi, type AgentTool, type Approval, type TaskResult } from '../api';
 import { Empty, Failed, Loading, dateTimeOf, useLoad, visitTypes } from '../ui';
+import { noteFailure } from '../failures';
 
 /* Chat with the front-desk assistant. It looks things up by itself; anything
    that changes data comes back as an approval card first. */
@@ -123,7 +124,14 @@ const starters = ['Who is coming in today?', 'Cancel the next visit and tell me 
 export function Assistant() {
   const tools = useLoad(() => assistantApi.tools(), []);
   // Times are shown in the clinic's time zone, as on the Visits screen.
-  const clinic = useLoad(() => visitsApi.getClinic().catch(() => null), []);
+  const clinic = useLoad(
+    () =>
+      visitsApi.getClinic().catch(error => {
+        noteFailure('clinic settings; showing times in this browser\'s zone', error);
+        return null;
+      }),
+    []
+  );
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
   const [thinking, setThinking] = useState(false);
@@ -143,7 +151,10 @@ export function Assistant() {
   const show = async (result: TaskResult) => {
     if (result.answer) add({ kind: 'answer', text: result.answer, tools: result.toolCalls });
     if (result.approval) {
-      const lines = await describe(result.approval, clinic.data?.timezone).catch(() => [toolLabel(result.approval!.name)]);
+      const lines = await describe(result.approval, clinic.data?.timezone).catch(error => {
+        noteFailure('approval details; showing the tool name only', error);
+        return [toolLabel(result.approval!.name)];
+      });
       add({ kind: 'approval', approval: result.approval, lines, state: 'waiting' });
     } else if (!result.answer) add({ kind: 'answer', text: 'Done. There was nothing more to say.', tools: result.toolCalls });
   };

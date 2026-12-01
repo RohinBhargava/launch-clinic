@@ -1,5 +1,6 @@
 import { auth } from './auth';
 import { services, type ServiceName } from './config';
+import { noteFailure } from './failures';
 
 /* The one place the app talks to its services. It attaches the sign-in token
    and turns every failure into a sentence a person can read. */
@@ -27,8 +28,8 @@ function expiryOf(token: string) {
     const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
     const exp = (JSON.parse(atob(part)) as { exp?: number }).exp;
     if (typeof exp === 'number') return exp * 1000;
-  } catch {
-    /* fall through to a short default */
+  } catch (error) {
+    noteFailure('session token expiry unreadable; refreshing in 10 minutes', error);
   }
   return Date.now() + 10 * 60 * 1000;
 }
@@ -45,7 +46,8 @@ export async function getToken(fresh = false): Promise<string> {
     let result;
     try {
       result = await auth.token();
-    } catch {
+    } catch (error) {
+      noteFailure('sign-in service', error);
       throw new ApiError(0, 'We can’t reach the sign-in service. Check that it is running, then try again.');
     }
     const token = result.data?.token;
@@ -75,15 +77,23 @@ type Options = {
 
 const DEFAULT_TIMEOUT_MS = 60_000;
 
+/** A JSON object body, or undefined for plain text and anything malformed. */
+function parseJsonObject(text: string): { message?: unknown; error?: unknown } | undefined {
+  if (!text.startsWith('{')) return undefined;
+  try {
+    return JSON.parse(text) as { message?: unknown; error?: unknown };
+  } catch (error) {
+    noteFailure('error body is not valid JSON; showing it as text', error);
+    return undefined;
+  }
+}
+
 function readable(status: number, text: string, service: string) {
   let detail = text.trim();
-  try {
-    const parsed = JSON.parse(detail) as { message?: unknown; error?: unknown };
+  const parsed = parseJsonObject(detail);
+  if (parsed) {
     const inner = parsed.message ?? parsed.error;
     if (typeof inner === 'string') detail = inner;
-    else if (typeof parsed === 'string') detail = parsed;
-  } catch {
-    /* plain text */
   }
   const plain = detail.length > 0 && detail.length <= 240 && !detail.startsWith('<') && !detail.startsWith('{');
   if (status === 401) return `The ${service} service did not accept your sign-in. Try signing in again.`;
@@ -126,11 +136,8 @@ export async function request<T>(service: ServiceName, path: string, options: Op
   const text = await response.text();
   if (!response.ok) throw new ApiError(response.status, readable(response.status, text, name));
   if (!text) return undefined as T;
-  try {
-    return JSON.parse(text) as T;
-  } catch {
-    return text as T;
-  }
+  const contentType = response.headers.get('content-type') ?? '';
+  return (contentType.includes('json') ? JSON.parse(text) : text) as T;
 }
 
 // ---- visits service (shapes copied from src/modules/visits/domain/schemas) ---
@@ -220,12 +227,12 @@ export type Clinic = { name: string; timezone: string; configured: boolean };
 
 export const visitsApi = {
   listPatients: () => request<PatientSummary[]>('visits', '/patients'),
-  /** The full record. The visits service records every call as a reveal. */
-  revealPatient: (id: string) => request<Patient>('visits', `/patients/${id}`),
+  /** The full record. The visits service records every call as a reveal. The id travels in the body, never in the URL. */
+  revealPatient: (id: string) => request<Patient>('visits', '/patients/record', { method: 'POST', body: { id } }),
   // The key makes a retried submit return the patient the first one registered.
   createPatient: (body: NewPatient, idempotencyKey: string) =>
     request<Patient>('visits', '/patients', { method: 'POST', body, headers: { 'idempotency-key': idempotencyKey } }),
-  listVisits: (query: { status?: VisitStatus; patientId?: string; from?: string; to?: string } = {}) =>
+  listVisits: (query: { status?: VisitStatus; from?: string; to?: string } = {}) =>
     request<VisitSummary[]>('visits', '/visits', { query }),
   getVisit: (id: string) => request<Visit>('visits', `/visits/${id}`),
   // The key makes a retried submit return the visit the first one booked.

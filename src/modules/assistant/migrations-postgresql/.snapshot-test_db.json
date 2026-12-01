@@ -65,7 +65,7 @@
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
-          "nullable": false,
+          "nullable": true,
           "unique": false,
           "length": null,
           "precision": null,
@@ -116,7 +116,7 @@
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
-          "nullable": false,
+          "nullable": true,
           "unique": false,
           "length": null,
           "precision": null,
@@ -131,16 +131,6 @@
       "indexes": [
         {
           "columnNames": [
-            "organization_id"
-          ],
-          "composite": false,
-          "constraint": false,
-          "keyName": "assistant_record_organization_id_index",
-          "primary": false,
-          "unique": false
-        },
-        {
-          "columnNames": [
             "id"
           ],
           "composite": false,
@@ -148,16 +138,6 @@
           "keyName": "assistant_record_pkey",
           "primary": true,
           "unique": true
-        },
-        {
-          "columnNames": [
-            "user_id"
-          ],
-          "composite": false,
-          "constraint": false,
-          "keyName": "assistant_record_user_id_index",
-          "primary": false,
-          "unique": false
         }
       ],
       "checks": [],

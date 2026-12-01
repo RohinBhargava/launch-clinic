@@ -140,7 +140,7 @@ describe('Internal Routes E2E Tests', () => {
       expect(swept.body).toEqual({ due: 1, queued: 0, skipped: false });
     });
 
-    it('skips a run while another sweep holds the lock', async () => {
+    it('runs a scheduled sweep once across instances: a run skips while another holds the lock', async () => {
       await seedVisit(CLINIC_A, 5);
       stubs.enqueue.mockResolvedValue(true);
       const { SWEEP_LOCK_KEY } =

@@ -5,7 +5,7 @@
  */
 
 import { createAuthCacheService, type AuthCacheService, function_, number, optional, SchemaValidator, string, type } from "@launch-clinic/core";
-import { effectiveLogLevel, metrics } from "@launch-clinic/monitoring";
+import { effectiveLogLevel, metrics, withRequestContext } from "@launch-clinic/monitoring";
 import { RedisTtlCache } from "@forklaunch/infrastructure-redis";
 import { type EmailClient, OpenTelemetryCollector, SmsClient, createEmailClient, createSmsClient } from "@forklaunch/core/http";
 import {
@@ -167,10 +167,12 @@ const runtimeDependencies = environmentConfig.chain({
     lifetime: Lifetime.Singleton,
     type: OpenTelemetryCollector,
     factory: ({ OTEL_SERVICE_NAME, OTEL_LEVEL }) =>
-      new OpenTelemetryCollector(
-        OTEL_SERVICE_NAME,
-        effectiveLogLevel(OTEL_LEVEL),
-        metrics
+      withRequestContext(
+        new OpenTelemetryCollector(
+          OTEL_SERVICE_NAME,
+          effectiveLogLevel(OTEL_LEVEL),
+          metrics
+        )
       ),
   },
   TtlCache: {

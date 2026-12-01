@@ -756,10 +756,10 @@ impl Client {
                     .await?;
                 Ok(ComplianceEraseUserDataResponses::Status404(body))
             }
-            500 if _content_type == "text/plain" => {
-                let body = runtime::decode_text_response(
+            500 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
                         response,
-                        schemas::HEALTH_READINESS_STATUS400_BODY,
+                        schemas::COMPLIANCE_ERASE_USER_DATA_STATUS500_BODY,
                         None,
                     )
                     .await?;
@@ -844,10 +844,10 @@ impl Client {
                     .await?;
                 Ok(ComplianceExportUserDataResponses::Status404(body))
             }
-            500 if _content_type == "text/plain" => {
-                let body = runtime::decode_text_response(
+            500 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
                         response,
-                        schemas::HEALTH_READINESS_STATUS400_BODY,
+                        schemas::COMPLIANCE_ERASE_USER_DATA_STATUS500_BODY,
                         None,
                     )
                     .await?;

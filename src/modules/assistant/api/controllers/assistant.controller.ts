@@ -4,7 +4,6 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { createHash } from 'node:crypto';
 import { handlers, bindRuntimeAuth, schemaValidator } from '@launch-clinic/core';
 import { redactSensitiveText } from '@launch-clinic/monitoring';
 import { assistantContract } from '../contracts/assistant.contract';
@@ -58,12 +57,14 @@ export const assistantPost = handlers.post(
 );
 
 /** Only the code locations of a stack ("at f (file:line:col)"), never its message text. */
-function stackFrames(stack: string | undefined): string | undefined {
+export function stackFrames(stack: string | undefined): string | undefined {
   if (!stack) return undefined;
   const frames = stack
     .split('\n')
     .map((line) => line.trim())
-    .filter((line) => /^at\s|@/.test(line))
+    .filter(
+      (line) => /^at\s/.test(line) || /^[\w$.<>]*@\S+:\d+:\d+$/.test(line)
+    )
     .map((line) => redactSensitiveText(line))
     .slice(0, 30);
   return frames.length ? frames.join('\n') : undefined;
@@ -87,10 +88,7 @@ export const reportClientError = handlers.post(
       'event.name': 'client_error',
       'client.error.kind': report.kind,
       'error.type': report.name,
-      'error.fingerprint': createHash('sha256')
-        .update(`${report.name}:${report.message}`)
-        .digest('hex')
-        .slice(0, 16),
+      'error.fingerprint': report.fingerprint,
       'error.stack': stackFrames(report.stack),
       'client.component_stack': stackFrames(report.componentStack),
       'client.route': redactSensitiveText(report.route),

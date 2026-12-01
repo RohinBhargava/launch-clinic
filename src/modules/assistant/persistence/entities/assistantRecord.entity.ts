@@ -19,8 +19,11 @@ export const AssistantRecord = defineComplianceEntity({
   name: 'AssistantRecord',
   properties: {
     ...sqlBaseProperties,
-    organizationId: fp.uuid().index().compliance('none'),
-    userId: fp.string().index().compliance('none'),
+    // Nullable in the database until the contract step of the expand/contract
+    // change (Migration20261201100000); every message this release writes has
+    // both.
+    organizationId: fp.uuid().nullable().index().compliance('none'),
+    userId: fp.string().nullable().index().compliance('none'),
     message: fp.string().compliance('phi')
   },
   retention: {

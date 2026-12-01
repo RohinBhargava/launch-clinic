@@ -1,7 +1,8 @@
 import { OpenTelemetryCollector } from '@forklaunch/core/http';
 import { EntityManager } from '@mikro-orm/core';
 
-import { Metrics } from '@launch-clinic/monitoring';
+import { randomUUID } from 'node:crypto';
+import { Metrics, safeErrorFields } from '@launch-clinic/monitoring';
 import { applyDemoData } from '../../persistence/demoData';
 import { buildSeedClinics } from '../../persistence/seed.data';
 import type { DemoPeerClient } from '../utils/demoPeerClient.util';
@@ -21,10 +22,6 @@ export interface DemoRunResult {
   codes: DemoPart;
 }
 
-const failed = (error: unknown): DemoPart => ({
-  status: 'failed',
-  detail: error instanceof Error ? error.message : String(error)
-});
 const count = (value: unknown) => (typeof value === 'number' ? value : 0);
 
 // Loads the whole demo, or puts it back, from inside the deployment: no
@@ -41,6 +38,18 @@ export class DemoService {
     private readonly openTelemetryCollector: OpenTelemetryCollector<Metrics>,
     private readonly peers: DemoPeerClient
   ) {}
+
+  // A failed part answers with a reference to the log entry that holds the
+  // error; the error itself (database or peer details) stays in the log.
+  private failed = (part: string, error: unknown): DemoPart => {
+    const referenceId = randomUUID();
+    this.openTelemetryCollector.error('Demo part failed', {
+      part,
+      referenceId,
+      ...safeErrorFields(error)
+    });
+    return { status: 'failed', detail: `failed; see the log entry ${referenceId}` };
+  };
 
   run = async (options: { restore: boolean }): Promise<DemoRunResult> => {
     const result: DemoRunResult = {
@@ -59,7 +68,7 @@ export class DemoService {
             status: 'ok',
             detail: `${count(answer.productsImported)} products, ${count(answer.cartsCleared)} carts cleared`
           }),
-          failed
+          (error: unknown) => this.failed('shop', error)
         )
       : undefined;
     const codes = this.peers.has('cac')
@@ -68,7 +77,7 @@ export class DemoService {
             status: 'ok',
             detail: `${count(answer.diagnosisCodes)} diagnosis codes`
           }),
-          failed
+          (error: unknown) => this.failed('codes', error)
         )
       : undefined;
 
@@ -97,10 +106,10 @@ export class DemoService {
           detail: `${data.patientsCreated} patients and ${data.visitsCreated} visits created, ${data.visitsRestored} visits restored, ${data.patientsRemoved} patients and ${data.visitsRemoved} visits removed`
         };
       } catch (error) {
-        result.visits = failed(error);
+        result.visits = this.failed('visits', error);
       }
     } catch (error) {
-      result.iam = failed(error);
+      result.iam = this.failed('iam', error);
     }
 
     if (shop) result.shop = await shop;

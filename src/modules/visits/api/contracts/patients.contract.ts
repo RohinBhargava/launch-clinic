@@ -46,6 +46,22 @@ export const patientsContract = {
       responses: { 200: PatientResponseSchema, ...failures }
     }
   },
+  // The same read with the patient id in the body, so it stays out of URLs,
+  // browser history and access logs. The web app reads records this way.
+  readPatientRecord: {
+    method: 'post',
+    path: '/record',
+    operationId: 'patients.readPatientRecord',
+    details: {
+      name: 'Read Patient Record',
+      summary:
+        'Reads one patient’s record by an id sent in the body: the full record for staff who edit records, the name only for viewers',
+      access: 'protected',
+      auth: staffRead,
+      body: { id: uuid },
+      responses: { 200: PatientResponseSchema, ...failures }
+    }
+  },
   createPatient: {
     method: 'post',
     path: '/',

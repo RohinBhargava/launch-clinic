@@ -22,6 +22,7 @@ type Orm = {
 
 type ClaimedJob = {
   id: string;
+  attempts: number;
   organization_id: string;
   requested_by: string;
   correlation_id: string | null;
@@ -59,7 +60,7 @@ export async function claimDueSummaryJobs(
        limit ?
        for update skip locked
      )
-     returning "id", "organization_id", "requested_by", "correlation_id", "trace_parent", "trace_state"`,
+     returning "id", "attempts", "organization_id", "requested_by", "correlation_id", "trace_parent", "trace_state"`,
     [limit]
   )) as ClaimedJob[];
 }
@@ -104,9 +105,23 @@ export async function runDueSummaryJobs(options: {
       options.logger.error('Summary job failed', {
         queue: QUEUE,
         jobId: job.id,
+        attempt: job.attempts,
         correlationId: job.correlation_id ?? undefined,
         ...safeErrorFields(error)
       });
+      // Settled by the same retry policy as a failed model call, so a job
+      // that keeps throwing stops after its last attempt.
+      try {
+        await options
+          .forClinic(job.organization_id, job.requested_by)
+          .settleSummaryFailure(job.id, Number(job.attempts), error);
+      } catch (settleError) {
+        options.logger.error('Summary job could not be settled', {
+          queue: QUEUE,
+          jobId: job.id,
+          ...safeErrorFields(settleError)
+        });
+      }
     }
   }
   return claimed.length;

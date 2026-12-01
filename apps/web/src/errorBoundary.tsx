@@ -43,46 +43,74 @@ export class ErrorBoundary extends React.Component<Props, State> {
   }
 }
 
-const REDACTIONS: Array<[RegExp, string]> = [
+const ID_PATTERNS: Array<[RegExp, string]> = [
   [/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[email]'],
-  [/\+?\d[\d\s().-]{7,}\d/g, '[number]'],
-  [/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, '[token]'],
   [/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, '[id]'],
+  [/\d{3,}/g, '[n]'],
 ];
 
-/** Removes personal identifiers and tokens before anything leaves the browser. */
-function scrub(text: string | undefined, max: number): string | undefined {
-  if (!text) return undefined;
-  return REDACTIONS.reduce((current, [pattern, replacement]) => current.replace(pattern, replacement), text).slice(0, max);
+/** The screen the error happened on, with record ids and numbers removed. */
+function screenName(): string {
+  const path = window.location.hash.split('?')[0] || '/';
+  return ID_PATTERNS.reduce((current, [pattern, replacement]) => current.replace(pattern, replacement), path).slice(0, 200);
+}
+
+/**
+ * Only the code locations of a stack ("at f (file:line:col)", or Firefox's
+ * "f@file:line:col"). The first line of a stack repeats the error message,
+ * which can quote what was on screen, so it is never included.
+ */
+export function stackFrames(stack: string | undefined): string | undefined {
+  if (!stack) return undefined;
+  const frames = stack
+    .split('\n')
+    .map(line => line.trim())
+    .filter(line => /^at\s/.test(line) || /^[\w$.<>]*@\S+:\d+:\d+$/.test(line))
+    .slice(0, 30);
+  return frames.length ? frames.join('\n').slice(0, 4000) : undefined;
+}
+
+/** A stable short hash of the error, so repeats group without sending its text. */
+async function fingerprint(err: Error): Promise<string> {
+  const data = new TextEncoder().encode(`${err.name}:${err.message}`);
+  const digest = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(digest).slice(0, 8), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
 let reportsSent = 0;
 const MAX_REPORTS_PER_PAGE = 20;
 
-/** Reports a browser error: a structured console line, and the server when signed in. */
+/**
+ * Reports a browser error to the server: its type, a fingerprint, the code
+ * locations and the screen. The message never leaves the browser; it is only
+ * shown in this browser's own console.
+ */
 export function reportClientError(
   error: unknown,
   componentStack?: string,
   kind: 'render' | 'uncaught' | 'rejection' = 'render'
 ) {
   const err = error instanceof Error ? error : new Error(String(error));
-  const report = {
-    kind,
-    name: (err.name || 'Error').slice(0, 120),
-    message: scrub(err.message, 1000) ?? '',
-    stack: scrub(err.stack, 4000),
-    componentStack: scrub(componentStack, 4000),
-    route: (scrub(window.location.hash.split('?')[0] || '/', 200) ?? '/'),
-  };
-  console.error('[client-error]', report);
+  console.error('[client-error]', err);
   if (reportsSent >= MAX_REPORTS_PER_PAGE) return;
   reportsSent += 1;
-  void request('assistant', '/assistant/client-errors', {
-    method: 'POST',
-    body: report,
-    once: true,
-    timeoutMs: 10_000,
-  }).catch(failure => console.warn('[client-error] report not sent', failure instanceof Error ? failure.message : failure));
+  void fingerprint(err)
+    .then(hash =>
+      request('assistant', '/assistant/client-errors', {
+        method: 'POST',
+        body: {
+          kind,
+          name: (err.name || 'Error').slice(0, 120),
+          fingerprint: hash,
+          stack: stackFrames(err.stack),
+          componentStack: stackFrames(componentStack),
+          route: screenName(),
+        },
+        once: true,
+        timeoutMs: 10_000,
+      })
+    )
+    .catch(failure => console.warn('[client-error] report not sent', failure instanceof Error ? failure.message : failure));
 }
 
 /** Errors outside React rendering (event handlers, promises) are reported the same way. */

@@ -106,6 +106,56 @@ describe('Patients Routes E2E Tests', () => {
       expect(booking.status).toBe(404);
     });
 
+    it('reads a patient record with the id in the body, never the URL', async () => {
+      const created = await call('POST', '/patients', {
+        authorization: clinicA,
+        body: mockPatientData
+      });
+      const read = await call('POST', '/patients/record', {
+        authorization: clinicA,
+        body: { id: created.body.id }
+      });
+      expect(read.status).toBe(200);
+      expect(read.body.name).toBe(mockPatientData.name);
+      expect(
+        (
+          await call('POST', '/patients/record', {
+            authorization: clinicB,
+            body: { id: created.body.id }
+          })
+        ).status
+      ).toBe(404);
+    });
+
+    it("erase and export reach only the patients of the system token's clinic", async () => {
+      const created = await call('POST', '/patients', {
+        authorization: clinicA,
+        body: mockPatientData
+      });
+      const id = created.body.id;
+      const systemA = await signIn(setup, CLINIC_A, 'system');
+      const systemB = await signIn(setup, CLINIC_B, 'system');
+
+      expect(
+        (await call('GET', `/compliance/export/${id}`, { authorization: systemB })).status
+      ).toBe(404);
+      expect(
+        (await call('DELETE', `/compliance/erase/${id}`, { authorization: systemB })).status
+      ).toBe(404);
+
+      const exported = await call('GET', `/compliance/export/${id}`, {
+        authorization: systemA
+      });
+      expect(exported.status).toBe(200);
+      const erased = await call('DELETE', `/compliance/erase/${id}`, {
+        authorization: systemA
+      });
+      expect(erased.status).toBe(200);
+      expect(
+        (await call('GET', `/patients/${id}`, { authorization: clinicA })).status
+      ).toBe(404);
+    });
+
     it('returns the first patient when a registration is retried with the same Idempotency-Key', async () => {
       const headers = { 'idempotency-key': 'registration-attempt-0001' };
       const first = await call('POST', '/patients', {

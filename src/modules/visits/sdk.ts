@@ -10,6 +10,7 @@ import {
   exportUserData,
   listPatients,
   getPatient,
+  readPatientRecord,
   createPatient,
   setReminderPreferences,
   listVisits,
@@ -34,6 +35,7 @@ export type VisitsSdk = {
   patients: {
     listPatients: typeof listPatients;
     getPatient: typeof getPatient;
+    readPatientRecord: typeof readPatientRecord;
     createPatient: typeof createPatient;
     setReminderPreferences: typeof setReminderPreferences;
   };
@@ -69,6 +71,7 @@ export const visitsSdkClient = {
   patients: {
     listPatients,
     getPatient,
+    readPatientRecord,
     createPatient,
     setReminderPreferences
   },

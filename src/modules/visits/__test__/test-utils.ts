@@ -126,6 +126,7 @@ export const startTestApp = async (): Promise<string> => {
   const { clinicProfileRouter } =
     await import('../api/routes/clinicProfile.routes');
   const { healthRouter } = await import('../api/routes/health.routes');
+  const { complianceRouter } = await import('../api/routes/compliance.routes');
 
   const { rememberCallerRoles } =
     await import('../domain/utils/callerRoles.util');
@@ -141,6 +142,7 @@ export const startTestApp = async (): Promise<string> => {
   app.use(internalRouter);
   app.use(clinicProfileRouter);
   app.use(healthRouter);
+  app.use(complianceRouter);
 
   const port = await freePort();
   await new Promise<void>((resolve) => {
@@ -176,7 +178,7 @@ export const clearDatabase = async (options?: {
 export const signIn = async (
   setup: TestSetupResult,
   organizationId: string,
-  role: 'viewer' | 'editor' | 'admin' | 'owner' = 'owner'
+  role: 'viewer' | 'editor' | 'admin' | 'owner' | 'system' = 'owner'
 ): Promise<string> => {
   if (!setup.jwt) throw new Error('JWT issuer not started');
   return setup.jwt.bearer({

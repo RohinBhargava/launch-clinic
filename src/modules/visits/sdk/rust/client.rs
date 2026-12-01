@@ -1380,10 +1380,10 @@ impl Client {
                     .await?;
                 Ok(ComplianceEraseUserDataResponses::Status404(body))
             }
-            500 if _content_type == "text/plain" => {
-                let body = runtime::decode_text_response(
+            500 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
                         response,
-                        schemas::HEALTH_READINESS_STATUS400_BODY,
+                        schemas::COMPLIANCE_ERASE_USER_DATA_STATUS500_BODY,
                         None,
                     )
                     .await?;
@@ -1468,10 +1468,10 @@ impl Client {
                     .await?;
                 Ok(ComplianceExportUserDataResponses::Status404(body))
             }
-            500 if _content_type == "text/plain" => {
-                let body = runtime::decode_text_response(
+            500 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
                         response,
-                        schemas::HEALTH_READINESS_STATUS400_BODY,
+                        schemas::COMPLIANCE_ERASE_USER_DATA_STATUS500_BODY,
                         None,
                     )
                     .await?;
@@ -1817,6 +1817,145 @@ impl Client {
                     )
                     .await?;
                 Ok(PatientsGetPatientResponses::Status502(body))
+            }
+            _ => Err(SdkError::Contract("undeclared response status or content type")),
+        }
+    }
+    /// Serialize a schema-typed body before constructing the transport request.
+    pub fn patients_read_patient_record_request(
+        &self,
+        input: PatientsReadPatientRecordRequest,
+    ) -> Result<SdkRequest, serde_json::Error> {
+        Ok(
+            self
+                .patients_read_patient_record_raw_request(PatientsReadPatientRecordRequest::<
+                    String,
+                > {
+                    params: input.params,
+                    query: input.query,
+                    headers: input.headers,
+                    body: input
+                        .body
+                        .map(|body| serde_json::to_string(&body))
+                        .transpose()?,
+                }),
+        )
+    }
+    /// Execute a schema-typed request. Raw encoded bytes require the explicit `_raw` method.
+    pub async fn patients_read_patient_record(
+        &self,
+        input: PatientsReadPatientRecordRequest,
+    ) -> Result<PatientsReadPatientRecordResponses, SdkError> {
+        let input = PatientsReadPatientRecordRequest::<String> {
+            params: input.params,
+            query: input.query,
+            headers: input.headers,
+            body: input
+                .body
+                .map(|body| serde_json::to_string(&body))
+                .transpose()
+                .map_err(SdkError::Encode)?,
+        };
+        self.patients_read_patient_record_raw(input).await
+    }
+    /// Construct a transport request from explicitly encoded wire data.
+    #[must_use]
+    pub fn patients_read_patient_record_raw_request(
+        &self,
+        input: PatientsReadPatientRecordRequest<String>,
+    ) -> SdkRequest {
+        let path = runtime::path_with_params("/patients/record", &input.params);
+        SdkRequest {
+            method: "POST",
+            url: format!("{}{}", self.runtime.base_url(), path),
+            query: input.query,
+            headers: input.headers,
+            body: input.body,
+            body_bytes: None,
+            multipart: None,
+            content_type: "application/json",
+        }
+    }
+    pub async fn patients_read_patient_record_raw(
+        &self,
+        input: PatientsReadPatientRecordRequest<String>,
+    ) -> Result<PatientsReadPatientRecordResponses, SdkError> {
+        let request = self.patients_read_patient_record_raw_request(input);
+        let response = self.runtime.execute(request).await?;
+        let status = response.status().as_u16();
+        let _content_type = runtime::response_content_type(&response)?;
+        match status {
+            200 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
+                        response,
+                        schemas::PATIENTS_CREATE_PATIENT_STATUS201_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(PatientsReadPatientRecordResponses::Status200(body))
+            }
+            400 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(PatientsReadPatientRecordResponses::Status400(body))
+            }
+            401 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(PatientsReadPatientRecordResponses::Status401(body))
+            }
+            403 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(PatientsReadPatientRecordResponses::Status403(body))
+            }
+            404 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(PatientsReadPatientRecordResponses::Status404(body))
+            }
+            409 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(PatientsReadPatientRecordResponses::Status409(body))
+            }
+            500 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(PatientsReadPatientRecordResponses::Status500(body))
+            }
+            502 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(PatientsReadPatientRecordResponses::Status502(body))
             }
             _ => Err(SdkError::Contract("undeclared response status or content type")),
         }

@@ -18,7 +18,6 @@ import {
 import { assertRecipientApproved } from '@launch-clinic/core';
 import {
   captureJobTraceContext,
-  jitteredBackoffMs,
   Metrics,
   recordBusinessEvent,
   safeErrorFields
@@ -51,6 +50,7 @@ import {
 import { SummaryJobStatus } from '../enum/summaryJobStatus.enum';
 import { MAX_VISIT_PAGE_SIZE } from '../schemas/visits.schema';
 import { pageOf } from '../utils/page.util';
+import { decideRetry, MAX_JOB_ATTEMPTS } from '../utils/jobRetry.util';
 import { recordPhiAudit } from '../utils/phiAudit.util';
 
 // The clients this service reaches other systems through. Email and models
@@ -106,7 +106,7 @@ function toSummaryDto(visit: Visit): VisitSummaryDto {
 }
 
 /** Summary attempts before a job is given up. */
-export const MAX_SUMMARY_ATTEMPTS = 3;
+export const MAX_SUMMARY_ATTEMPTS = MAX_JOB_ATTEMPTS;
 
 // Minimum necessary: the schedule entry without the visit's health details.
 export function toLimitedVisitDto(visit: Visit): VisitResponseDto {
@@ -185,6 +185,8 @@ export class BaseVisitsService implements VisitsService {
     }
   }
 
+  // Every load of a visit record, for any purpose, is an audited read of the
+  // visit and of the patient it carries; the next flush writes the rows.
   private async requireVisit(id: string): Promise<Visit> {
     const visit = await this.entityManager.findOne(
       Visit,
@@ -192,7 +194,21 @@ export class BaseVisitsService implements VisitsService {
       { populate: ['patient'] }
     );
     if (!visit) throw new ClinicError(404, 'Visit not found');
+    this.audit(visit, 'read');
+    this.auditPatientRead(visit.patient.id, visit.organizationId);
+    // Written now, so a read that ends in a refusal is still recorded.
+    await this.entityManager.flush();
     return visit;
+  }
+
+  private auditPatientRead(patientId: string, organizationId: string): void {
+    recordPhiAudit(this.entityManager, {
+      organizationId,
+      actorId: this.actorId,
+      action: 'read',
+      entityType: 'Patient',
+      recordId: patientId
+    });
   }
 
   listVisits = async (query: ListVisitsQueryDto): Promise<VisitSummaryDto[]> => {
@@ -252,7 +268,6 @@ export class BaseVisitsService implements VisitsService {
   // its role (toVisitDto or toLimitedVisitDto).
   readVisit = async (id: string): Promise<Visit> => {
     const visit = await this.requireVisit(id);
-    this.audit(visit, 'read');
     await this.entityManager.flush();
     return visit;
   };
@@ -296,6 +311,7 @@ export class BaseVisitsService implements VisitsService {
       id: data.patientId
     });
     if (!patient) throw new ClinicError(404, 'Patient not found');
+    this.auditPatientRead(patient.id, organizationId);
     const sameSlot = await this.entityManager.findOne(
       Visit,
       {
@@ -617,28 +633,31 @@ export class BaseVisitsService implements VisitsService {
 
   // Run by the summary worker for one claimed job, with this service bound to
   // the job's clinic and to the person who asked. Returns true when written.
+  // Safe to run twice: a job this worker no longer holds (finished, or
+  // reclaimed after a stall) writes nothing.
   generateSummary = async (jobId: string): Promise<boolean> => {
     const job = await this.entityManager.findOne(VisitSummaryJob, {
       id: jobId
     });
     if (!job) return false;
-    // Delivered twice (or reclaimed after a stall)? A job this worker no
-    // longer holds, or one already done, is not run again.
     if (job.status !== SummaryJobStatus.RUNNING) return job.status === SummaryJobStatus.DONE;
     const lease = job.attempts;
+    // A job reclaimed after its last attempt stalled is not run again.
+    if (lease > MAX_SUMMARY_ATTEMPTS) {
+      await this.settleSummaryFailure(jobId, lease, new Error('attempts exhausted'), true);
+      return false;
+    }
     const visit = await this.entityManager.findOne(
       Visit,
       { id: job.visitId },
       { populate: ['patient'] }
     );
     if (!visit) {
-      this.entityManager.assign(job, {
-        status: SummaryJobStatus.FAILED,
-        lastError: 'visit not found'
-      });
-      await this.entityManager.flush();
+      await this.settleSummaryFailure(jobId, lease, new Error('visit not found'), true);
       return false;
     }
+    this.audit(visit, 'read');
+    await this.entityManager.flush();
     assertRecipientApproved('forklaunch-model-gateway', 'phi');
     const note = visit.clinicianNote?.deanon;
     let summary: string | null | undefined;
@@ -664,37 +683,13 @@ export class BaseVisitsService implements VisitsService {
         ]
       });
       summary = reply.choices[0]?.message.content?.trim();
+      // An empty answer is the gateway failing, like a 502.
+      if (!summary) failure = Object.assign(new Error('empty summary'), { status: 502 });
     } catch (error) {
       failure = error;
     }
     if (!summary) {
-      const fields = safeErrorFields(failure ?? new Error('empty summary'));
-      this.openTelemetryCollector.error('Summary failed', {
-        operation: 'generateSummary',
-        visitId: visit.id,
-        jobId: job.id,
-        attempt: job.attempts,
-        ...fields
-      });
-      const exhausted = job.attempts >= MAX_SUMMARY_ATTEMPTS;
-      this.entityManager.assign(job, {
-        status: exhausted ? SummaryJobStatus.FAILED : SummaryJobStatus.PENDING,
-        // Exponential backoff with jitter, capped at 10 minutes.
-        nextAttemptAt: exhausted
-          ? null
-          : new Date(
-              Date.now() + 5_000 + jitteredBackoffMs(job.attempts, 15_000, 600_000)
-            ),
-        lastError: String(fields['error.type'] ?? 'Error')
-      });
-      if (exhausted) {
-        this.entityManager.assign(visit, { summaryStatus: 'failed' });
-        this.audit(visit, 'update', {
-          changedFields: ['summaryStatus'],
-          previousValues: { summaryStatus: 'pending' }
-        });
-      }
-      await this.entityManager.flush();
+      await this.settleSummaryFailure(jobId, lease, failure);
       return false;
     }
     // Finish only if this worker still holds the job: the same attempt, still
@@ -721,21 +716,72 @@ export class BaseVisitsService implements VisitsService {
     try {
       await this.flushChange();
     } catch (error) {
-      // The summary was not saved: put the job back so it runs again.
+      // Not saved: the job is settled by the same retry policy as any failure.
       await this.entityManager.nativeUpdate(
         VisitSummaryJob,
-        { id: job.id, status: SummaryJobStatus.DONE },
-        {
-          status: SummaryJobStatus.PENDING,
-          nextAttemptAt: new Date(Date.now() + 5_000 + jitteredBackoffMs(job.attempts, 15_000, 600_000))
-        }
+        { id: job.id, status: SummaryJobStatus.DONE, attempts: lease },
+        { status: SummaryJobStatus.RUNNING }
       );
-      throw error;
+      await this.settleSummaryFailure(jobId, lease, error);
+      return false;
     }
     this.openTelemetryCollector.info('Visit summary written', {
       visitId: visit.id,
       jobId: job.id
     });
     return true;
+  };
+
+  /**
+   * A failed attempt of a summary job: retried after an exponential, jittered
+   * delay when the failure is transient and attempts remain; otherwise the
+   * job fails and the visit shows the summary failed. Only the worker that
+   * still holds the attempt (`lease`) settles it.
+   */
+  settleSummaryFailure = async (
+    jobId: string,
+    lease: number,
+    error: unknown,
+    permanent = false
+  ): Promise<void> => {
+    const decision = permanent
+      ? ({ retry: false, reason: 'permanent' } as const)
+      : decideRetry(lease, error);
+    const fields = safeErrorFields(error);
+    this.openTelemetryCollector.error('Summary attempt failed', {
+      operation: 'generateSummary',
+      jobId,
+      attempt: lease,
+      outcome: decision.retry ? 'retry' : decision.reason,
+      ...fields
+    });
+    this.entityManager.clear();
+    const settled = await this.entityManager.nativeUpdate(
+      VisitSummaryJob,
+      { id: jobId, status: SummaryJobStatus.RUNNING, attempts: lease },
+      decision.retry
+        ? {
+            status: SummaryJobStatus.PENDING,
+            nextAttemptAt: decision.nextAttemptAt,
+            lastError: String(fields['error.type'] ?? 'Error')
+          }
+        : {
+            status: SummaryJobStatus.FAILED,
+            nextAttemptAt: null,
+            lastError: String(fields['error.type'] ?? 'Error')
+          }
+    );
+    if (settled !== 1 || decision.retry) return;
+    const job = await this.entityManager.findOne(VisitSummaryJob, { id: jobId });
+    const visit = job
+      ? await this.entityManager.findOne(Visit, { id: job.visitId })
+      : null;
+    if (!visit || visit.summaryStatus !== 'pending') return;
+    this.entityManager.assign(visit, { summaryStatus: 'failed' });
+    this.audit(visit, 'update', {
+      changedFields: ['summaryStatus'],
+      previousValues: { summaryStatus: 'pending' }
+    });
+    await this.entityManager.flush();
   };
 }

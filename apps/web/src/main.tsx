@@ -13,6 +13,7 @@ import { Patients } from './screens/patients';
 import { Shop } from './screens/shop';
 import { Assistant } from './screens/assistant';
 import './styles.css';
+import { noteFailure } from './failures';
 
 type Clinics = ReturnType<typeof useClinics>;
 
@@ -86,7 +87,7 @@ function App() {
   // Someone who belongs to exactly one clinic never has to pick it.
   const onlyClinic = signedIn && !clinics.activeId && clinics.clinics.length === 1 ? clinics.clinics[0].id : null;
   useEffect(() => {
-    if (onlyClinic) switchClinic(onlyClinic).catch(() => undefined);
+    if (onlyClinic) switchClinic(onlyClinic).catch(error => noteFailure('switch clinic', error));
   }, [onlyClinic]);
   return (
     <HashRouter>

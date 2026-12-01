@@ -12,6 +12,10 @@ import {
   PermanentJobError,
   ReminderChannelsFailedError
 } from '../utils/boundedWorkerConsumer';
+import { withDeadline } from '../utils/deadline.util';
+
+/** How long an email or text send may take before it is given up. */
+export const GATEWAY_SEND_TIMEOUT_MS = 15_000;
 
 export type ReminderDeliveryOutcome = 'sent' | 'skipped';
 export type ReminderChannel = 'email' | 'sms';
@@ -83,23 +87,31 @@ export class ReminderDeliveryService {
       channels.push({
         channel: 'email',
         send: () =>
-          this.email().send({
-            to: contact.email,
-            subject: message.subject,
-            text: message.text,
-            tags: { kind: 'visit-reminder' }
-          })
+          withDeadline(
+            this.email().send({
+              to: contact.email,
+              subject: message.subject,
+              text: message.text,
+              tags: { kind: 'visit-reminder' }
+            }),
+            GATEWAY_SEND_TIMEOUT_MS,
+            'email gateway'
+          )
       });
     if (contact.smsConsent && !job.smsSentAt)
       channels.push({
         channel: 'sms',
         send: () =>
-          this.sms.send({
-            to: contact.phone,
-            // No name in a text: only when and where.
-            body: reminderText(when),
-            purpose: 'transactional'
-          })
+          withDeadline(
+            this.sms.send({
+              to: contact.phone,
+              // No name in a text: only when and where.
+              body: reminderText(when),
+              purpose: 'transactional'
+            }),
+            GATEWAY_SEND_TIMEOUT_MS,
+            'SMS gateway'
+          )
       });
     const alreadySent =
       (contact.emailConsent && job.emailSentAt != null) ||
@@ -122,7 +134,12 @@ export class ReminderDeliveryService {
         try {
           await send();
         } catch (error) {
-          await hooks.releaseChannel?.(channel);
+          // A send that timed out may still have gone out: the channel stays
+          // claimed so a retry cannot send it twice. Any other failure frees
+          // it for the next attempt.
+          if (!(error instanceof Error && error.name === 'TimeoutError')) {
+            await hooks.releaseChannel?.(channel);
+          }
           throw error;
         }
         await hooks.onChannelSent?.(channel);
