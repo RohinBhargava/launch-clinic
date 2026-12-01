@@ -70,6 +70,7 @@ type Options = {
   once?: boolean;
   /** How long to wait for the service before giving up (default 60 s). */
   timeoutMs?: number;
+  headers?: Record<string, string>;
 };
 
 const DEFAULT_TIMEOUT_MS = 60_000;
@@ -108,6 +109,7 @@ export async function request<T>(service: ServiceName, path: string, options: Op
         headers: {
           authorization: `Bearer ${token}`,
           ...(options.body !== undefined ? { 'content-type': 'application/json' } : {}),
+          ...options.headers,
         },
         body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
         signal: AbortSignal.timeout(options.timeoutMs ?? DEFAULT_TIMEOUT_MS),
@@ -151,6 +153,8 @@ export type Visit = VisitSummary & {
   clinicianNote?: string;
   codes: VisitCode[];
   summary?: string;
+  /** pending while the summary is being written; failed when it could not be. */
+  summaryStatus?: 'pending' | 'ready' | 'failed';
 };
 export type VisitCode = {
   code: string;
@@ -222,7 +226,9 @@ export const visitsApi = {
   listVisits: (query: { status?: VisitStatus; patientId?: string; from?: string; to?: string } = {}) =>
     request<VisitSummary[]>('visits', '/visits', { query }),
   getVisit: (id: string) => request<Visit>('visits', `/visits/${id}`),
-  createVisit: (body: NewVisit) => request<Visit>('visits', '/visits', { method: 'POST', body }),
+  // The key makes a retried submit return the visit the first one booked.
+  createVisit: (body: NewVisit, idempotencyKey: string) =>
+    request<Visit>('visits', '/visits', { method: 'POST', body, headers: { 'idempotency-key': idempotencyKey } }),
   cancelVisit: (id: string) => request<Visit>('visits', `/visits/${id}/cancel`, { method: 'POST' }),
   remindVisit: (id: string) => request<VisitReminder>('visits', `/visits/${id}/remind`, { method: 'POST' }),
   completeVisit: (id: string, body: CompleteVisit) =>

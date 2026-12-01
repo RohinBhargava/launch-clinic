@@ -22,6 +22,10 @@
     },
     "tags": [
       {
+        "name": "health",
+        "description": "Health Operations"
+      },
+      {
         "name": "reminders",
         "description": "Reminders Operations"
       },
@@ -36,6 +40,150 @@
     ],
     "servers": [],
     "paths": {
+      "/health/ready": {
+        "get": {
+          "tags": [
+            "health"
+          ],
+          "summary": "Readiness: Ready when the database answers within 2 seconds; 503 otherwise",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "service": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "status": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "checks": {
+                        "type": [
+                          "object"
+                        ],
+                        "additionalProperties": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "service",
+                      "status",
+                      "checks"
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "Service Unavailable",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "service": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "status": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "checks": {
+                        "type": [
+                          "object"
+                        ],
+                        "additionalProperties": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "service",
+                      "status",
+                      "checks"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "health.readiness"
+        }
+      },
       "/reminders": {
         "get": {
           "tags": [

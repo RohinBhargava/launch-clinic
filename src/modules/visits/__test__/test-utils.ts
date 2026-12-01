@@ -125,6 +125,7 @@ export const startTestApp = async (): Promise<string> => {
   const { internalRouter } = await import('../api/routes/internal.routes');
   const { clinicProfileRouter } =
     await import('../api/routes/clinicProfile.routes');
+  const { healthRouter } = await import('../api/routes/health.routes');
 
   const { rememberCallerRoles } =
     await import('../domain/utils/callerRoles.util');
@@ -139,6 +140,7 @@ export const startTestApp = async (): Promise<string> => {
   app.use(patientsRouter);
   app.use(internalRouter);
   app.use(clinicProfileRouter);
+  app.use(healthRouter);
 
   const port = await freePort();
   await new Promise<void>((resolve) => {
@@ -160,6 +162,12 @@ export const clearDatabase = async (options?: {
   orm?: AnyMikroORM;
   redis?: TestSetupResult['redis'];
 }): Promise<void> => {
+  // The audit table refuses row deletes; TRUNCATE (a test-only reset) is a
+  // table operation that its row trigger does not see.
+  await options?.orm?.em
+    .fork()
+    .getConnection()
+    .execute('truncate table "phi_audit_event"');
   await clearTestDatabase(options);
   await fetch(`${gatewayUrl}/__mock/reset`, { method: 'POST' });
 };

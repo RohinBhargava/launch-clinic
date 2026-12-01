@@ -86,7 +86,9 @@ export const VisitResponseSchema = {
   reason: optional(string),
   clinicianNote: optional(string),
   codes: array(VisitCodeSchema),
-  summary: optional(string)
+  summary: optional(string),
+  // pending while the summary worker writes it; failed when it gave up.
+  summaryStatus: optional(string)
 };
 
 export const CompleteVisitRequestSchema = {

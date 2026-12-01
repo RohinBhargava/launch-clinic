@@ -4,7 +4,7 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { uuid } from '@forklaunch/validator/zod';
+import { optional, string, uuid } from '@forklaunch/validator/zod';
 import {
   ClaimCheckResponseSchema,
   CompleteVisitRequestSchema,
@@ -62,6 +62,8 @@ export const visitsContract = {
       access: 'protected',
       auth: staffWrite,
       body: CreateVisitRequestSchema,
+      // A retried booking with the same key returns the first visit.
+      requestHeaders: { 'idempotency-key': optional(string.min(8).max(128)) },
       responses: { 201: VisitResponseSchema, ...failures }
     }
   },
@@ -143,11 +145,11 @@ export const visitsContract = {
     details: {
       name: 'Summarize Visit',
       summary:
-        'Writes a two-sentence plain-language summary of a visit and stores it',
+        'Queues a two-sentence plain-language summary of a visit; the visit shows summaryStatus until it is written',
       access: 'protected',
       auth: staffWrite,
       params: visitParams,
-      responses: { 200: VisitResponseSchema, ...failures }
+      responses: { 202: VisitResponseSchema, ...failures }
     }
   }
 } as const;

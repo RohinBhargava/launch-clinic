@@ -9,6 +9,10 @@ import { visitsContract } from '../contracts/visits.contract';
 import { ci, tokens } from '../../bootstrapper';
 import { ClinicError } from '../../domain/utils/clinicError.util';
 import { seesFullHealthRecord } from '../../domain/utils/callerRoles.util';
+import {
+  toLimitedVisitDto,
+  toVisitDto
+} from '../../domain/services/visits.service';
 
 //! resolve the dependencies
 // serviceFactory returns a new service instance on demand. The `tenantId` it is
@@ -51,13 +55,13 @@ export const getVisit = handlers.get(
   }),
   async (req, res) => {
     try {
-      res
-        .status(200)
-        .json(
-          await forClinic(req.session).getVisit(req.params.id, {
-            fullRecord: seesFullHealthRecord(req)
-          })
-        );
+      const visit = await forClinic(req.session).readVisit(req.params.id);
+      // Minimum necessary: viewers get the schedule entry without the
+      // reason, note, codes or summary.
+      const forRole = seesFullHealthRecord(req)
+        ? toVisitDto
+        : toLimitedVisitDto;
+      res.status(200).json(forRole(visit));
     } catch (error) {
       if (!(error instanceof ClinicError)) throw error;
       res.status(error.status).send(error.message);
@@ -77,7 +81,11 @@ export const createVisit = handlers.post(
       res
         .status(201)
         .json(
-          await forClinic(req.session).createVisit(organizationId, req.body)
+          await forClinic(req.session).createVisit(
+            organizationId,
+            req.body,
+            req.headers['idempotency-key']
+          )
         );
     } catch (error) {
       if (!(error instanceof ClinicError)) throw error;
@@ -211,10 +219,11 @@ export const summarizeVisit = handlers.post(
   async (req, res) => {
     try {
       res
-        .status(200)
+        .status(202)
         .json(
           await forClinic(req.session).summarizeVisit(
-            req.params.id
+            req.params.id,
+            req.context.correlationId
           )
         );
     } catch (error) {

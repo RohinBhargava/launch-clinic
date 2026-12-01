@@ -179,7 +179,10 @@ export class BoundedWorkerConsumer {
         const failed = await runJobInTraceContext(
           QUEUE,
           event.id,
-          event.traceContext,
+          {
+            ...event.traceContext,
+            ...(event.correlationId ? { correlationId: event.correlationId } : {})
+          },
           () => this.processEvents([event])
         );
         const outcome = this.settle(event, failed[0]?.error);

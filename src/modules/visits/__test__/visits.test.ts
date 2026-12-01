@@ -537,17 +537,76 @@ describe('Visits Routes E2E Tests', () => {
   });
 
   describe('summary', () => {
-    it('asks the model gateway for a summary and stores it', async () => {
+    const runSummaryWorker = async () => {
+      const { ci, tokens } = await import('../bootstrapper');
+      const { runDueSummaryJobs } = await import(
+        '../domain/services/summaryWorker'
+      );
+      const visitsFor = ci.scopedResolver(tokens.VisitsService);
+      const otel = ci.resolve(tokens.OtelCollector);
+      return runDueSummaryJobs({
+        orm: ci.resolve(tokens.Orm),
+        forClinic: (organizationId, actorId) =>
+          visitsFor({ context: { tenantId: organizationId, actorId } }),
+        logger: otel,
+        otel
+      });
+    };
+
+    it('queues the summary, writes it in the background and stores it', async () => {
       const visit = await createVisit();
-      const summarized = await call('POST', `/visits/${visit.id}/summary`, {
+      const queued = await call('POST', `/visits/${visit.id}/summary`, {
         authorization
       });
-      expect(summarized.status).toBe(200);
-      expect(typeof summarized.body.summary).toBe('string');
-      expect(summarized.body.summary.length).toBeGreaterThan(0);
+      expect(queued.status).toBe(202);
+      expect(queued.body.summaryStatus).toBe('pending');
+
+      // Asking again while it is pending does not queue a second job.
+      const again = await call('POST', `/visits/${visit.id}/summary`, {
+        authorization
+      });
+      expect(again.status).toBe(202);
+      expect(await runSummaryWorker()).toBe(1);
 
       const read = await call('GET', `/visits/${visit.id}`, { authorization });
-      expect(read.body.summary).toBe(summarized.body.summary);
+      expect(read.body.summaryStatus).toBe('ready');
+      expect(typeof read.body.summary).toBe('string');
+      expect(read.body.summary.length).toBeGreaterThan(0);
+      expect(await runSummaryWorker()).toBe(0);
+    });
+  });
+
+  describe('retries and concurrent changes', () => {
+    it('returns the first visit when a booking is retried with the same Idempotency-Key', async () => {
+      const body = mockVisitData(patientId, 30);
+      const headers = { 'idempotency-key': 'booking-attempt-0001' };
+      const first = await call('POST', '/visits', { authorization, body, headers });
+      const retry = await call('POST', '/visits', { authorization, body, headers });
+      expect(first.status).toBe(201);
+      expect(retry.body.id).toBe(first.body.id);
+      const list = await call('GET', '/visits', { authorization });
+      expect(
+        list.body.filter((v: { id: string }) => v.id === first.body.id)
+      ).toHaveLength(1);
+    });
+
+    it('refuses a change made from a stale copy of the visit', async () => {
+      stubs.checkCodes.mockResolvedValue([]);
+      const visit = await createVisit();
+      const { ci, tokens } = await import('../bootstrapper');
+      const stale = ci.scopedResolver(tokens.VisitsService)({
+        context: { tenantId: CLINIC_A, actorId: 'test-user' }
+      });
+      // Someone completes it while another copy is about to cancel it.
+      await stale.readVisit(visit.id);
+      const done = await call('POST', `/visits/${visit.id}/complete`, {
+        authorization,
+        body: { clinicianNote: 'Seen.' }
+      });
+      expect(done.status).toBe(200);
+      await expect(stale.cancelVisit(visit.id)).rejects.toMatchObject({
+        status: 409
+      });
     });
   });
 

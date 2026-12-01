@@ -89,6 +89,48 @@ pub struct ComplianceExportUserDataResponse {
     ::serde::Serialize,
     ::serde::Deserialize
 )]
+pub struct HealthReadinessResponse {
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "checks")]
+    pub checks: BTreeMap<String, String>,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "service")]
+    pub service: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "status")]
+    pub status: String,
+    #[serde(flatten)]
+    pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub struct HealthReadinessStatus503Response {
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "checks")]
+    pub checks: BTreeMap<String, String>,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "service")]
+    pub service: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "status")]
+    pub status: String,
+    #[serde(flatten)]
+    pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
 #[serde(deny_unknown_fields)]
 pub struct PlatformEventsReceivePlatformEventParams {
     #[serde(deserialize_with = "deserialize_required_field")]
@@ -277,6 +319,28 @@ pub type ComplianceExportUserDataParamsField0 = String;
 pub type PlatformEventsReceivePlatformEventParamsField0 = String;
 pub type PlatformEventsReceivePlatformEventRequestBody = ::serde_json::Value;
 pub type RemindersRequeueReminderJobParamsField0 = String;
+#[derive(Default, Clone, PartialEq, Eq, ::serde::Serialize, ::serde::Deserialize)]
+pub struct HealthReadinessRequest {
+    pub headers: BTreeMap<String, String>,
+}
+impl fmt::Debug for HealthReadinessRequest {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("HealthReadinessRequest")
+            .field("params", &"<redacted>")
+            .field("query", &"<redacted>")
+            .field("headers", &"<redacted>")
+            .finish_non_exhaustive()
+    }
+}
+#[derive(Debug, Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize)]
+pub enum HealthReadinessResponses {
+    Status200(Box<HealthReadinessResponse>),
+    Status400(String),
+    Status404(String),
+    Status500(String),
+    Status503(Box<HealthReadinessStatus503Response>),
+}
 #[derive(Default, Clone, PartialEq, Eq, ::serde::Serialize, ::serde::Deserialize)]
 pub struct RemindersListReminderJobsRequest {
     pub headers: BTreeMap<String, String>,

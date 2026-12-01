@@ -3,7 +3,7 @@
  * File: server.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
-import { installGracefulShutdown, readinessHandler } from '@launch-clinic/core';
+import { installGracefulShutdown } from '@launch-clinic/core';
 import {
   forklaunchExpress,
   SchemaValidator,
@@ -20,9 +20,11 @@ import { visitsRouter } from './api/routes/visits.routes';
 import { complianceRouter } from './api/routes/compliance.routes';
 import { setupRls, setupTenantFilter } from '@forklaunch/core/persistence';
 import { ci, tokens } from './bootstrapper';
+import { healthRouter } from './api/routes/health.routes';
 import { rememberCallerRoles } from './domain/utils/callerRoles.util';
 import { visitsSdkClient } from './sdk';
 import { platformEventsRouter } from './api/routes/platformEvents.routes';
+import { startSummaryWorker } from './domain/services/summaryWorker';
 /**
  * Creates an instance of OpenTelemetryCollector
  */
@@ -89,6 +91,7 @@ async function startServer() {
   //! security headers on every response (the API reference keeps its own policy)
   app.internal.use(securityHeaders({ htmlPaths: [`/api/${version}${docsPath}`] }));
   //! mounts the routes to the app
+  app.use(healthRouter);
   app.use(visitsRouter);
   app.use(platformEventsRouter);
   app.use(complianceRouter);
@@ -99,15 +102,20 @@ async function startServer() {
   app.registerSdks(visitsSdkClient);
   //! starts the server
   // hyper-express returns a Promise from listen; nothing awaits startup here.
-  //! readiness (database within 2 s); liveness is the framework's /health
-  app.internal.get(
-    '/health/ready',
-    readinessHandler({ service: 'visits', orm })
-  );
 
   const listening = app.listen(port, host, () => {
     openTelemetryCollector.info(`🎉 Visits Server is running at ${protocol}://${host}:${port} 🎉.
       // An API reference can be accessed at ${protocol}://${host}:${port}/api/${version}${docsPath}`);
+  });
+
+  //! writes queued visit summaries in the background
+  const visitsForJob = ci.scopedResolver(tokens.VisitsService);
+  startSummaryWorker({
+    orm,
+    forClinic: (organizationId, actorId) =>
+      visitsForJob({ context: { tenantId: organizationId, actorId } }),
+    logger: openTelemetryCollector,
+    otel: openTelemetryCollector
   });
 
   //! graceful shutdown: drain requests, close the pool, log it

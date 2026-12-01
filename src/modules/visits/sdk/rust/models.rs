@@ -149,6 +149,48 @@ pub struct ComplianceExportUserDataResponse {
     ::serde::Serialize,
     ::serde::Deserialize
 )]
+pub struct HealthReadinessResponse {
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "checks")]
+    pub checks: BTreeMap<String, String>,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "service")]
+    pub service: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "status")]
+    pub status: String,
+    #[serde(flatten)]
+    pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub struct HealthReadinessStatus503Response {
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "checks")]
+    pub checks: BTreeMap<String, String>,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "service")]
+    pub service: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "status")]
+    pub status: String,
+    #[serde(flatten)]
+    pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
 #[serde(deny_unknown_fields)]
 pub struct InternalGetReminderContactParams {
     #[serde(deserialize_with = "deserialize_required_field")]
@@ -1214,6 +1256,13 @@ pub struct VisitsCancelVisitResponse {
     )]
     #[serde(rename = "summary")]
     pub summary: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "summaryStatus")]
+    pub summary_status: Option<String>,
     #[serde(deserialize_with = "deserialize_required_field")]
     #[serde(rename = "visitType")]
     pub visit_type: VisitsCancelVisitResponseVisitType,
@@ -1623,6 +1672,13 @@ pub struct VisitsCompleteVisitResponse {
     )]
     #[serde(rename = "summary")]
     pub summary: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "summaryStatus")]
+    pub summary_status: Option<String>,
     #[serde(deserialize_with = "deserialize_required_field")]
     #[serde(rename = "visitType")]
     pub visit_type: VisitsCompleteVisitResponseVisitType,
@@ -1831,6 +1887,24 @@ impl ::std::fmt::Display for VisitsCompleteVisitResponseVisitType {
     ::serde::Serialize,
     ::serde::Deserialize
 )]
+#[serde(deny_unknown_fields)]
+pub struct VisitsCreateVisitHeaders {
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "idempotency-key")]
+    pub idempotency_key: Option<VisitsCreateVisitHeadersField0>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
 pub struct VisitsCreateVisitRequestBody {
     #[serde(deserialize_with = "deserialize_required_field")]
     #[serde(rename = "durationMinutes")]
@@ -1956,6 +2030,13 @@ pub struct VisitsCreateVisitResponse {
     )]
     #[serde(rename = "summary")]
     pub summary: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "summaryStatus")]
+    pub summary_status: Option<String>,
     #[serde(deserialize_with = "deserialize_required_field")]
     #[serde(rename = "visitType")]
     pub visit_type: VisitsCreateVisitResponseVisitType,
@@ -2303,6 +2384,13 @@ pub struct VisitsGetVisitResponse {
     )]
     #[serde(rename = "summary")]
     pub summary: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "summaryStatus")]
+    pub summary_status: Option<String>,
     #[serde(deserialize_with = "deserialize_required_field")]
     #[serde(rename = "visitType")]
     pub visit_type: VisitsGetVisitResponseVisitType,
@@ -2859,6 +2947,13 @@ pub struct VisitsSummarizeVisitResponse {
     )]
     #[serde(rename = "summary")]
     pub summary: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "summaryStatus")]
+    pub summary_status: Option<String>,
     #[serde(deserialize_with = "deserialize_required_field")]
     #[serde(rename = "visitType")]
     pub visit_type: VisitsSummarizeVisitResponseVisitType,
@@ -3074,6 +3169,7 @@ pub type PlatformEventsReceivePlatformEventRequestBody = ::serde_json::Value;
 pub type VisitsCancelVisitParamsField0 = String;
 pub type VisitsCheckClaimParamsField0 = String;
 pub type VisitsCompleteVisitParamsField0 = String;
+pub type VisitsCreateVisitHeadersField0 = String;
 pub type VisitsEstimateVisitParamsField0 = String;
 pub type VisitsGetVisitParamsField0 = String;
 pub type VisitsListVisitsQueryField0 = String;
@@ -3084,6 +3180,28 @@ pub type VisitsListVisitsQueryField4 = String;
 pub type VisitsListVisitsQueryField6 = String;
 pub type VisitsSendVisitReminderParamsField0 = String;
 pub type VisitsSummarizeVisitParamsField0 = String;
+#[derive(Default, Clone, PartialEq, Eq, ::serde::Serialize, ::serde::Deserialize)]
+pub struct HealthReadinessRequest {
+    pub headers: BTreeMap<String, String>,
+}
+impl fmt::Debug for HealthReadinessRequest {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("HealthReadinessRequest")
+            .field("params", &"<redacted>")
+            .field("query", &"<redacted>")
+            .field("headers", &"<redacted>")
+            .finish_non_exhaustive()
+    }
+}
+#[derive(Debug, Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize)]
+pub enum HealthReadinessResponses {
+    Status200(Box<HealthReadinessResponse>),
+    Status400(String),
+    Status404(String),
+    Status500(String),
+    Status503(Box<HealthReadinessStatus503Response>),
+}
 #[derive(Default, Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize)]
 pub struct VisitsListVisitsRequest {
     pub params: BTreeMap<String, String>,
@@ -3111,11 +3229,11 @@ pub enum VisitsListVisitsResponses {
     Status500(String),
     Status502(String),
 }
-#[derive(Clone, PartialEq, Eq, ::serde::Serialize, ::serde::Deserialize)]
+#[derive(Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize)]
 pub struct VisitsCreateVisitRequest<T = VisitsCreateVisitRequestBody> {
     pub params: BTreeMap<String, String>,
     pub query: BTreeMap<String, String>,
-    pub headers: BTreeMap<String, String>,
+    pub headers: VisitsCreateVisitHeaders,
     pub body: Option<T>,
 }
 impl<T> Default for VisitsCreateVisitRequest<T> {
@@ -3354,7 +3472,7 @@ impl fmt::Debug for VisitsSummarizeVisitRequest {
 }
 #[derive(Debug, Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize)]
 pub enum VisitsSummarizeVisitResponses {
-    Status200(Box<VisitsSummarizeVisitResponse>),
+    Status202(Box<VisitsSummarizeVisitResponse>),
     Status400(String),
     Status401(String),
     Status403(String),

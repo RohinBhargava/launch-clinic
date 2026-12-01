@@ -22,6 +22,10 @@
     },
     "tags": [
       {
+        "name": "health",
+        "description": "Health Operations"
+      },
+      {
         "name": "visits",
         "description": "Visits Operations"
       },
@@ -48,6 +52,150 @@
     ],
     "servers": [],
     "paths": {
+      "/health/ready": {
+        "get": {
+          "tags": [
+            "health"
+          ],
+          "summary": "Readiness: Ready when the database answers within 2 seconds; 503 otherwise",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "service": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "status": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "checks": {
+                        "type": [
+                          "object"
+                        ],
+                        "additionalProperties": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "service",
+                      "status",
+                      "checks"
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "Service Unavailable",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "service": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "status": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "checks": {
+                        "type": [
+                          "object"
+                        ],
+                        "additionalProperties": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "service",
+                      "status",
+                      "checks"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "health.readiness"
+        }
+      },
       "/visits": {
         "get": {
           "tags": [
@@ -389,7 +537,19 @@
             "visits"
           ],
           "summary": "Create Visit: Schedules a visit for one of the clinic’s patients",
-          "parameters": [],
+          "parameters": [
+            {
+              "name": "idempotency-key",
+              "in": "header",
+              "schema": {
+                "type": [
+                  "string"
+                ],
+                "minLength": 8,
+                "maxLength": 128
+              }
+            }
+          ],
           "responses": {
             "201": {
               "description": "Created",
@@ -556,6 +716,13 @@
                         }
                       },
                       "summary": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "summaryStatus": {
                         "type": [
                           "string"
                         ],
@@ -980,6 +1147,13 @@
                         ],
                         "title": "String",
                         "example": "a string"
+                      },
+                      "summaryStatus": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
                       }
                     },
                     "required": [
@@ -1334,6 +1508,13 @@
                         }
                       },
                       "summary": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "summaryStatus": {
                         "type": [
                           "string"
                         ],
@@ -1922,6 +2103,13 @@
                         }
                       },
                       "summary": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "summaryStatus": {
                         "type": [
                           "string"
                         ],
@@ -2701,7 +2889,7 @@
           "tags": [
             "visits"
           ],
-          "summary": "Summarize Visit: Writes a two-sentence plain-language summary of a visit and stores it",
+          "summary": "Summarize Visit: Queues a two-sentence plain-language summary of a visit; the visit shows summaryStatus until it is written",
           "parameters": [
             {
               "name": "id",
@@ -2719,8 +2907,8 @@
             }
           ],
           "responses": {
-            "200": {
-              "description": "OK",
+            "202": {
+              "description": "Accepted",
               "content": {
                 "application/json": {
                   "schema": {
@@ -2884,6 +3072,13 @@
                         }
                       },
                       "summary": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "summaryStatus": {
                         "type": [
                           "string"
                         ],

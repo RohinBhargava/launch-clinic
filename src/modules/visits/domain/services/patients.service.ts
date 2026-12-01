@@ -125,10 +125,9 @@ export class BasePatientsService implements PatientsService {
     }));
   };
 
-  getPatient = async (
-    id: string,
-    view: { fullRecord: boolean } = { fullRecord: true }
-  ): Promise<PatientResponseDto | null> => {
+  // Reads one patient's record and audits the read. The caller shapes the
+  // response for its role (toPatientDto or toLimitedPatientDto).
+  readPatient = async (id: string): Promise<Patient | null> => {
     const patient = await this.entityManager.findOne(Patient, { id });
     if (!patient) return null;
     recordPhiAudit(this.entityManager, {
@@ -139,7 +138,7 @@ export class BasePatientsService implements PatientsService {
       recordId: patient.id
     });
     await this.entityManager.flush();
-    return view.fullRecord ? toPatientDto(patient) : toLimitedPatientDto(patient);
+    return patient;
   };
 
   createPatient = async (
@@ -199,7 +198,9 @@ export class BasePatientsService implements PatientsService {
     if (!patient) return null;
     const previous = {
       emailReminders: patient.emailReminders,
-      smsReminders: patient.smsReminders
+      smsReminders: patient.smsReminders,
+      remindersConsentAt: patient.remindersConsentAt?.toISOString() ?? null,
+      remindersConsentSource: patient.remindersConsentSource ?? null
     };
     this.entityManager.assign(patient, {
       ...(data.emailReminders !== undefined
@@ -217,7 +218,12 @@ export class BasePatientsService implements PatientsService {
       action: 'update',
       entityType: 'Patient',
       recordId: patient.id,
-      changedFields: ['emailReminders', 'smsReminders'],
+      changedFields: [
+        'emailReminders',
+        'smsReminders',
+        'remindersConsentAt',
+        'remindersConsentSource'
+      ],
       previousValues: previous
     });
     await this.entityManager.flush();

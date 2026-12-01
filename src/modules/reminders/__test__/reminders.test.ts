@@ -92,6 +92,7 @@ describe('Reminders Routes E2E Tests', () => {
         .execute('select * from reminders_event_record');
       expect(rows).toHaveLength(1);
       expect(Object.keys(rows[0]).sort()).toEqual([
+        'correlation_id',
         'created_at',
         'dead_lettered_at',
         'email_sent_at',
@@ -222,6 +223,37 @@ describe('Reminders Routes E2E Tests', () => {
       expect(await sentTexts()).toHaveLength(1);
       expect(sent).toEqual(['sms']);
       expect(visits.markReminderSent).toHaveBeenCalledWith(job);
+    });
+
+    it('skips a channel another delivery of the same job already claimed', async () => {
+      const { service } = await delivery(mockReminderContact);
+      const claimed: string[] = [];
+      expect(
+        await service.deliver(job, {
+          claimChannel: async (channel) => {
+            claimed.push(channel);
+            return channel !== 'email';
+          }
+        })
+      ).toBe('sent');
+      expect(claimed.sort()).toEqual(['email', 'sms']);
+      expect(await sentEmails()).toHaveLength(0);
+      expect(await sentTexts()).toHaveLength(1);
+    });
+
+    it('gives a channel back when its message could not be sent', async () => {
+      const { service } = await delivery(
+        mockReminderContact,
+        'http://127.0.0.1:9'
+      );
+      const released: string[] = [];
+      await expect(
+        service.deliver(job, {
+          claimChannel: async () => true,
+          releaseChannel: async (channel) => void released.push(channel)
+        })
+      ).rejects.toThrow(/could not be sent/);
+      expect(released.sort()).toEqual(['email', 'sms']);
     });
 
     it('sends a reminder a person asked for again', async () => {

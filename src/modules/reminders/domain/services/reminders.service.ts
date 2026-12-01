@@ -47,6 +47,7 @@ export class BaseRemindersService implements RemindersService {
     });
     if (waiting > 0) return { visitId: data.visitId, queued: false };
 
+    const traceContext = captureJobTraceContext();
     const event: RemindersEventRecord = {
       id: v4(),
       visitId: data.visitId,
@@ -54,13 +55,16 @@ export class BaseRemindersService implements RemindersService {
       processed: false,
       retryCount: 0,
       resend: data.resend === true,
-      traceContext: captureJobTraceContext(),
+      traceContext,
+      correlationId: traceContext.correlationId ?? null,
       createdAt: new Date(),
       updatedAt: new Date()
     };
     await this.workerProducer.enqueueJob(event);
     this.openTelemetryCollector.info('Reminder queued', {
-      visitId: data.visitId
+      visitId: data.visitId,
+      jobId: event.id,
+      correlationId: event.correlationId ?? undefined
     });
     return { visitId: data.visitId, queued: true };
   };

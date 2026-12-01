@@ -305,7 +305,7 @@ describe('Patients Routes E2E Tests', () => {
       expect(changed.body.remindersConsentAt).toBeDefined();
     });
 
-    it('records who created and who read a patient, and the rows cannot be changed', async () => {
+    it('records who created and who read a patient, and the rows cannot be changed or deleted', async () => {
       const created = await call('POST', '/patients', {
         authorization: clinicA,
         body: mockPatientData
@@ -333,6 +333,9 @@ describe('Patients Routes E2E Tests', () => {
           .getConnection()
           .execute("update phi_audit_event set action = 'x'")
       ).rejects.toThrow(/cannot be changed/);
+      await expect(
+        setup.orm!.em.getConnection().execute('delete from phi_audit_event')
+      ).rejects.toThrow(/cannot be deleted/);
     });
   });
 });

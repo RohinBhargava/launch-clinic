@@ -7,16 +7,37 @@ import type { InferEntity } from '@mikro-orm/core';
 import { sqlBaseProperties } from '@launch-clinic/core';
 
 // One read or change of a patient's or visit's health record: who, what,
-// which record, when, and for a change the values it replaced. Rows are only
-// ever inserted; the app has no path that updates or deletes them. Kept six
-// years (HIPAA documentation retention), then deleted.
+// which record, when, and for a change the values it replaced. The database
+// refuses to delete a row or change what it records. After six years (HIPAA
+// documentation retention) only the copy of the replaced health values is
+// cleared; who did what to which record, and when, is kept.
 export const PhiAuditEvent = defineComplianceEntity({
   name: 'PhiAuditEvent',
   retention: {
     duration: RetentionDuration.years(6),
-    action: 'delete'
+    action: 'anonymize'
   },
   indexes: [{ properties: ['organizationId', 'recordId', 'occurredAt'] }],
+  triggers: [
+    {
+      name: 'append_only',
+      timing: 'before',
+      events: ['update', 'delete'],
+      forEach: 'row',
+      body: `if tg_op = 'DELETE' then
+    raise exception 'phi_audit_event rows cannot be deleted';
+  end if;
+  if new.previous_values is null
+    and new.retention_anonymized_at is not null
+    and (new.id, new.created_at, new.organization_id, new.actor_id, new.action, new.entity_type, new.record_id, new.occurred_at, new.changed_fields::text)
+      is not distinct from
+      (old.id, old.created_at, old.organization_id, old.actor_id, old.action, old.entity_type, old.record_id, old.occurred_at, old.changed_fields::text)
+  then
+    return new;
+  end if;
+  raise exception 'phi_audit_event rows cannot be changed';`
+    }
+  ],
   properties: {
     ...sqlBaseProperties,
     organizationId: fp.string().index().compliance('none'),

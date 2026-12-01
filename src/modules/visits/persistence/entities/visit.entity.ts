@@ -19,6 +19,8 @@ export const Visit = defineComplianceEntity({
   },
   // The visit list filters by clinic and status and sorts by time.
   indexes: [{ properties: ['organizationId', 'status', 'scheduledAt'] }],
+  // A retried booking with the same Idempotency-Key returns the first visit.
+  uniques: [{ properties: ['organizationId', 'idempotencyKey'] }],
   properties: {
     ...sqlBaseProperties,
     // The tenant wall, as on Patient.
@@ -35,7 +37,13 @@ export const Visit = defineComplianceEntity({
     // Suggested medical codes for the visit, from the coding service.
     codes: fp.json<VisitCode[]>().nullable().compliance('phi'),
     estimateCents: fp.integer().nullable().compliance('none'),
-    reminderSentAt: fp.datetime().nullable().compliance('none')
+    reminderSentAt: fp.datetime().nullable().compliance('none'),
+    // pending | ready | failed: the summary is written by a background job.
+    summaryStatus: fp.string().nullable().compliance('none'),
+    idempotencyKey: fp.string().nullable().compliance('none'),
+    // Optimistic locking: a change made from a stale copy of the visit (two
+    // people cancelling and completing at once) fails instead of overwriting.
+    version: fp.integer().version().compliance('none')
   }
 });
 

@@ -89,6 +89,86 @@ impl Client {
     }
     /// Construct a transport request.
     #[must_use]
+    pub fn health_readiness_request(&self, input: HealthReadinessRequest) -> SdkRequest {
+        let path = runtime::path_with_params(
+            "/health/ready",
+            &::std::collections::BTreeMap::new(),
+        );
+        SdkRequest {
+            method: "GET",
+            url: format!("{}{}", self.runtime.base_url(), path),
+            query: ::std::collections::BTreeMap::new(),
+            headers: input.headers,
+            body: None,
+            body_bytes: None,
+            multipart: None,
+            content_type: "application/json",
+        }
+    }
+    /// Invoke this operation without request parameters or a body.
+    pub async fn health_readiness(&self) -> Result<HealthReadinessResponses, SdkError> {
+        self.health_readiness_with_options(HealthReadinessRequest::default()).await
+    }
+    /// Invoke this operation with per-request transport headers.
+    pub async fn health_readiness_with_options(
+        &self,
+        input: HealthReadinessRequest,
+    ) -> Result<HealthReadinessResponses, SdkError> {
+        let request = self.health_readiness_request(input);
+        let response = self.runtime.execute(request).await?;
+        let status = response.status().as_u16();
+        let _content_type = runtime::response_content_type(&response)?;
+        match status {
+            200 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
+                        response,
+                        schemas::HEALTH_READINESS_STATUS200_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(HealthReadinessResponses::Status200(body))
+            }
+            400 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(HealthReadinessResponses::Status400(body))
+            }
+            404 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(HealthReadinessResponses::Status404(body))
+            }
+            500 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(HealthReadinessResponses::Status500(body))
+            }
+            503 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
+                        response,
+                        schemas::HEALTH_READINESS_STATUS200_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(HealthReadinessResponses::Status503(body))
+            }
+            _ => Err(SdkError::Contract("undeclared response status or content type")),
+        }
+    }
+    /// Construct a transport request.
+    #[must_use]
     pub fn reminders_list_reminder_jobs_request(
         &self,
         input: RemindersListReminderJobsRequest,
@@ -139,7 +219,7 @@ impl Client {
             400 if _content_type == "text/plain" => {
                 let body = runtime::decode_text_response(
                         response,
-                        schemas::REMINDERS_LIST_REMINDER_JOBS_STATUS400_BODY,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
                         None,
                     )
                     .await?;
@@ -148,7 +228,7 @@ impl Client {
             401 if _content_type == "text/plain" => {
                 let body = runtime::decode_text_response(
                         response,
-                        schemas::REMINDERS_LIST_REMINDER_JOBS_STATUS400_BODY,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
                         None,
                     )
                     .await?;
@@ -157,7 +237,7 @@ impl Client {
             403 if _content_type == "text/plain" => {
                 let body = runtime::decode_text_response(
                         response,
-                        schemas::REMINDERS_LIST_REMINDER_JOBS_STATUS400_BODY,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
                         None,
                     )
                     .await?;
@@ -166,7 +246,7 @@ impl Client {
             404 if _content_type == "text/plain" => {
                 let body = runtime::decode_text_response(
                         response,
-                        schemas::REMINDERS_LIST_REMINDER_JOBS_STATUS400_BODY,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
                         None,
                     )
                     .await?;
@@ -175,7 +255,7 @@ impl Client {
             500 if _content_type == "text/plain" => {
                 let body = runtime::decode_text_response(
                         response,
-                        schemas::REMINDERS_LIST_REMINDER_JOBS_STATUS400_BODY,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
                         None,
                     )
                     .await?;
@@ -260,7 +340,7 @@ impl Client {
             400 if _content_type == "text/plain" => {
                 let body = runtime::decode_text_response(
                         response,
-                        schemas::REMINDERS_LIST_REMINDER_JOBS_STATUS400_BODY,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
                         None,
                     )
                     .await?;
@@ -269,7 +349,7 @@ impl Client {
             401 if _content_type == "text/plain" => {
                 let body = runtime::decode_text_response(
                         response,
-                        schemas::REMINDERS_LIST_REMINDER_JOBS_STATUS400_BODY,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
                         None,
                     )
                     .await?;
@@ -278,7 +358,7 @@ impl Client {
             403 if _content_type == "text/plain" => {
                 let body = runtime::decode_text_response(
                         response,
-                        schemas::REMINDERS_LIST_REMINDER_JOBS_STATUS400_BODY,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
                         None,
                     )
                     .await?;
@@ -287,7 +367,7 @@ impl Client {
             404 if _content_type == "text/plain" => {
                 let body = runtime::decode_text_response(
                         response,
-                        schemas::REMINDERS_LIST_REMINDER_JOBS_STATUS400_BODY,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
                         None,
                     )
                     .await?;
@@ -296,7 +376,7 @@ impl Client {
             500 if _content_type == "text/plain" => {
                 let body = runtime::decode_text_response(
                         response,
-                        schemas::REMINDERS_LIST_REMINDER_JOBS_STATUS400_BODY,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
                         None,
                     )
                     .await?;
@@ -357,7 +437,7 @@ impl Client {
             400 if _content_type == "text/plain" => {
                 let body = runtime::decode_text_response(
                         response,
-                        schemas::REMINDERS_LIST_REMINDER_JOBS_STATUS400_BODY,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
                         None,
                     )
                     .await?;
@@ -366,7 +446,7 @@ impl Client {
             401 if _content_type == "text/plain" => {
                 let body = runtime::decode_text_response(
                         response,
-                        schemas::REMINDERS_LIST_REMINDER_JOBS_STATUS400_BODY,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
                         None,
                     )
                     .await?;
@@ -375,7 +455,7 @@ impl Client {
             403 if _content_type == "text/plain" => {
                 let body = runtime::decode_text_response(
                         response,
-                        schemas::REMINDERS_LIST_REMINDER_JOBS_STATUS400_BODY,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
                         None,
                     )
                     .await?;
@@ -384,7 +464,7 @@ impl Client {
             404 if _content_type == "text/plain" => {
                 let body = runtime::decode_text_response(
                         response,
-                        schemas::REMINDERS_LIST_REMINDER_JOBS_STATUS400_BODY,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
                         None,
                     )
                     .await?;
@@ -393,7 +473,7 @@ impl Client {
             500 if _content_type == "text/plain" => {
                 let body = runtime::decode_text_response(
                         response,
-                        schemas::REMINDERS_LIST_REMINDER_JOBS_STATUS400_BODY,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
                         None,
                     )
                     .await?;
@@ -445,7 +525,7 @@ impl Client {
             400 if _content_type == "text/plain" => {
                 let body = runtime::decode_text_response(
                         response,
-                        schemas::REMINDERS_LIST_REMINDER_JOBS_STATUS400_BODY,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
                         None,
                     )
                     .await?;
@@ -454,7 +534,7 @@ impl Client {
             401 if _content_type == "text/plain" => {
                 let body = runtime::decode_text_response(
                         response,
-                        schemas::REMINDERS_LIST_REMINDER_JOBS_STATUS400_BODY,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
                         None,
                     )
                     .await?;
@@ -463,7 +543,7 @@ impl Client {
             403 if _content_type == "text/plain" => {
                 let body = runtime::decode_text_response(
                         response,
-                        schemas::REMINDERS_LIST_REMINDER_JOBS_STATUS400_BODY,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
                         None,
                     )
                     .await?;
@@ -472,7 +552,7 @@ impl Client {
             404 if _content_type == "text/plain" => {
                 let body = runtime::decode_text_response(
                         response,
-                        schemas::REMINDERS_LIST_REMINDER_JOBS_STATUS400_BODY,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
                         None,
                     )
                     .await?;
@@ -481,7 +561,7 @@ impl Client {
             500 if _content_type == "text/plain" => {
                 let body = runtime::decode_text_response(
                         response,
-                        schemas::REMINDERS_LIST_REMINDER_JOBS_STATUS400_BODY,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
                         None,
                     )
                     .await?;
@@ -555,7 +635,7 @@ impl Client {
             200 if _content_type == "text/plain" => {
                 let body = runtime::decode_text_response(
                         response,
-                        schemas::REMINDERS_LIST_REMINDER_JOBS_STATUS400_BODY,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
                         None,
                     )
                     .await?;
@@ -564,7 +644,7 @@ impl Client {
             400 if _content_type == "text/plain" => {
                 let body = runtime::decode_text_response(
                         response,
-                        schemas::REMINDERS_LIST_REMINDER_JOBS_STATUS400_BODY,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
                         None,
                     )
                     .await?;
@@ -573,7 +653,7 @@ impl Client {
             401 if _content_type == "text/plain" => {
                 let body = runtime::decode_text_response(
                         response,
-                        schemas::REMINDERS_LIST_REMINDER_JOBS_STATUS400_BODY,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
                         None,
                     )
                     .await?;
@@ -582,7 +662,7 @@ impl Client {
             404 if _content_type == "text/plain" => {
                 let body = runtime::decode_text_response(
                         response,
-                        schemas::REMINDERS_LIST_REMINDER_JOBS_STATUS400_BODY,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
                         None,
                     )
                     .await?;
@@ -591,7 +671,7 @@ impl Client {
             500 if _content_type == "text/plain" => {
                 let body = runtime::decode_text_response(
                         response,
-                        schemas::REMINDERS_LIST_REMINDER_JOBS_STATUS400_BODY,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
                         None,
                     )
                     .await?;
@@ -643,7 +723,7 @@ impl Client {
             400 if _content_type == "text/plain" => {
                 let body = runtime::decode_text_response(
                         response,
-                        schemas::REMINDERS_LIST_REMINDER_JOBS_STATUS400_BODY,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
                         None,
                     )
                     .await?;
@@ -652,7 +732,7 @@ impl Client {
             401 if _content_type == "text/plain" => {
                 let body = runtime::decode_text_response(
                         response,
-                        schemas::REMINDERS_LIST_REMINDER_JOBS_STATUS400_BODY,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
                         None,
                     )
                     .await?;
@@ -661,7 +741,7 @@ impl Client {
             403 if _content_type == "text/plain" => {
                 let body = runtime::decode_text_response(
                         response,
-                        schemas::REMINDERS_LIST_REMINDER_JOBS_STATUS400_BODY,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
                         None,
                     )
                     .await?;
@@ -670,7 +750,7 @@ impl Client {
             404 if _content_type == "text/plain" => {
                 let body = runtime::decode_text_response(
                         response,
-                        schemas::REMINDERS_LIST_REMINDER_JOBS_STATUS400_BODY,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
                         None,
                     )
                     .await?;
@@ -679,7 +759,7 @@ impl Client {
             500 if _content_type == "text/plain" => {
                 let body = runtime::decode_text_response(
                         response,
-                        schemas::REMINDERS_LIST_REMINDER_JOBS_STATUS400_BODY,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
                         None,
                     )
                     .await?;
@@ -731,7 +811,7 @@ impl Client {
             400 if _content_type == "text/plain" => {
                 let body = runtime::decode_text_response(
                         response,
-                        schemas::REMINDERS_LIST_REMINDER_JOBS_STATUS400_BODY,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
                         None,
                     )
                     .await?;
@@ -740,7 +820,7 @@ impl Client {
             401 if _content_type == "text/plain" => {
                 let body = runtime::decode_text_response(
                         response,
-                        schemas::REMINDERS_LIST_REMINDER_JOBS_STATUS400_BODY,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
                         None,
                     )
                     .await?;
@@ -749,7 +829,7 @@ impl Client {
             403 if _content_type == "text/plain" => {
                 let body = runtime::decode_text_response(
                         response,
-                        schemas::REMINDERS_LIST_REMINDER_JOBS_STATUS400_BODY,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
                         None,
                     )
                     .await?;
@@ -758,7 +838,7 @@ impl Client {
             404 if _content_type == "text/plain" => {
                 let body = runtime::decode_text_response(
                         response,
-                        schemas::REMINDERS_LIST_REMINDER_JOBS_STATUS400_BODY,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
                         None,
                     )
                     .await?;
@@ -767,7 +847,7 @@ impl Client {
             500 if _content_type == "text/plain" => {
                 let body = runtime::decode_text_response(
                         response,
-                        schemas::REMINDERS_LIST_REMINDER_JOBS_STATUS400_BODY,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
                         None,
                     )
                     .await?;

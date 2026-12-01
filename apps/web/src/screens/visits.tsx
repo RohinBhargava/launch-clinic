@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { visitsApi, type ClaimCheck, type CompleteVisit, type NewVisit, type Visit, type VisitEstimate, type VisitReminder, type VisitSummary, type VisitType } from '../api';
 import { Empty, Failed, Loading, Note, Pill, dateTimeOf, dayKey, dayOf, money, timeOf, useAction, useLoad, visitTypes } from '../ui';
@@ -20,6 +20,8 @@ const findingLabels: Record<string, string> = {
 function NewVisitForm({ onDone, onClose }: { onDone: () => void; onClose: () => void }) {
   const patients = useLoad(() => visitsApi.listPatients(), []);
   const create = useAction<Visit>();
+  // One key per form: resubmitting after a lost answer books one visit.
+  const [bookingKey] = useState(() => crypto.randomUUID());
   const [form, setForm] = useState({ patientId: '', when: '', visitType: 'follow-up' as VisitType, durationMinutes: 30, reason: '' });
   return (
     <form
@@ -33,7 +35,7 @@ function NewVisitForm({ onDone, onClose }: { onDone: () => void; onClose: () => 
           durationMinutes: form.durationMinutes,
           reason: form.reason,
         };
-        if (await create.run(() => visitsApi.createVisit(body))) onDone();
+        if (await create.run(() => visitsApi.createVisit(body, bookingKey))) onDone();
       }}
     >
       <div className="panel-head">
@@ -128,6 +130,25 @@ function Detail({ id, timeZone, onChanged, onClose }: { id: string; timeZone?: s
     onChanged();
   };
   const anyBusy = estimate.busy || reminder.busy || complete.busy || summary.busy || cancel.busy || claim.busy;
+  // The summary is written in the background: check back until it is there.
+  const summaryPending = visit?.summaryStatus === 'pending';
+  useEffect(() => {
+    if (!summaryPending) return;
+    let tries = 0;
+    const timer = window.setInterval(async () => {
+      tries += 1;
+      try {
+        const next = await visitsApi.getVisit(id);
+        if (next.summaryStatus !== 'pending' || tries >= 30) {
+          window.clearInterval(timer);
+          updated(next);
+        }
+      } catch {
+        if (tries >= 30) window.clearInterval(timer);
+      }
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [summaryPending, id]);
 
   return (
     <aside className="mock wide-mock detail" aria-label="Visit details">
@@ -370,11 +391,12 @@ function Detail({ id, timeZone, onChanged, onClose }: { id: string; timeZone?: s
           )}
           <div className="row-actions">
             <span className="muted small">Two plain sentences, written by AI.</span>
-            <button type="button" className="ghost-btn" disabled={anyBusy} onClick={async () => updated(await summary.run(() => visitsApi.summarizeVisit(id)))}>
-              {summary.busy ? 'Writing…' : visit.summary ? 'Write again' : 'Write summary'}
+            <button type="button" className="ghost-btn" disabled={anyBusy || summaryPending} onClick={async () => updated(await summary.run(() => visitsApi.summarizeVisit(id)))}>
+              {summary.busy || summaryPending ? 'Writing…' : visit.summary ? 'Write again' : 'Write summary'}
             </button>
           </div>
           {summary.error && <Note tone="bad">Summary failed. {summary.error}</Note>}
+          {visit.summaryStatus === 'failed' && !summaryPending && <Note tone="bad">The summary could not be written. Try again.</Note>}
 
           {visit.status === 'scheduled' && (
             <>

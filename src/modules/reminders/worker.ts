@@ -40,18 +40,31 @@ const processEvents: WorkerProcessFunction<RemindersEventRecord> =
     for (const event of events) {
       try {
         await reminderDelivery.deliver(event, {
-          // Each marker is written to the job row the moment its message went
-          // out, before anything else can fail, so a redelivered job never
-          // sends the same channel twice.
-          onChannelSent: async (channel) => {
+          // A channel is claimed on the job row (set only if still empty)
+          // before its message goes out and released if the send fails, so
+          // a redelivered or concurrently delivered job never sends the same
+          // channel twice.
+          claimChannel: async (channel) => {
             const at = new Date();
             const field = channel === 'email' ? 'emailSentAt' : 'smsSentAt';
-            event[field] = at;
+            const claimed = await orm.em
+              .fork()
+              .nativeUpdate(
+                RemindersEventRecordEntity,
+                { id: event.id, [field]: null },
+                { [field]: at }
+              );
+            if (claimed === 1) event[field] = at;
+            return claimed === 1;
+          },
+          releaseChannel: async (channel) => {
+            const field = channel === 'email' ? 'emailSentAt' : 'smsSentAt';
             await orm.em
               .fork()
               .nativeUpdate(RemindersEventRecordEntity, { id: event.id }, {
-                [field]: at
+                [field]: null
               });
+            event[field] = null;
           },
           onSent: async () => {
             event.sentAt = new Date();
@@ -83,6 +96,7 @@ const processErrors: WorkerFailureHandler<RemindersEventRecord> = async (
       jobId: value.id,
       visitId: value.visitId,
       organizationId: value.organizationId,
+      correlationId: value.correlationId ?? undefined,
       attempt: value.retryCount + 1,
       retryable: isRetryable(error),
       error: describeJobError(error),

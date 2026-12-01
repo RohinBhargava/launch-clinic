@@ -85,4 +85,13 @@ describe('Clinic Profile Routes E2E Tests', () => {
       ).status
     ).toBe(400);
   });
+  it('reports ready when the database answers', async () => {
+    const ready = await call('GET', '/health/ready');
+    expect(ready.status).toBe(200);
+    expect(ready.body).toEqual({
+      service: 'visits',
+      status: 'ready',
+      checks: { database: 'ok' }
+    });
+  });
 });

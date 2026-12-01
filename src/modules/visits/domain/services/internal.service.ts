@@ -168,8 +168,20 @@ export class BaseInternalService implements InternalService {
   ): Promise<ReminderSentResponseDto | null> => {
     const visit = await this.entityManager.findOne(Visit, { id: visitId });
     if (!visit) return null;
+    const previous = visit.reminderSentAt?.toISOString() ?? null;
     const reminderSentAt = visit.reminderSentAt ?? new Date();
     this.entityManager.assign(visit, { reminderSentAt });
+    if (previous === null) {
+      recordPhiAudit(this.entityManager, {
+        organizationId: visit.organizationId,
+        actorId: REMINDERS_WORKER_ACTOR,
+        action: 'update',
+        entityType: 'Visit',
+        recordId: visit.id,
+        changedFields: ['reminderSentAt'],
+        previousValues: { reminderSentAt: previous }
+      });
+    }
     await this.entityManager.flush();
     return { visitId: visit.id, reminderSentAt: reminderSentAt.toISOString() };
   };

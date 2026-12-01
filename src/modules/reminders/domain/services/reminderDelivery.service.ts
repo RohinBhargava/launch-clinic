@@ -33,6 +33,13 @@ export class ReminderDeliveryService {
     hooks: {
       onSent?: () => void | Promise<void>;
       onChannelSent?: (channel: ReminderChannel) => void | Promise<void>;
+      // Marks a channel as taken before its message goes out; false when
+      // another delivery of this job already took it. Each channel is sent at
+      // most once.
+      claimChannel?: (channel: ReminderChannel) => Promise<boolean>;
+      // Gives the channel back when its message could not be sent, so a retry
+      // can send it.
+      releaseChannel?: (channel: ReminderChannel) => Promise<void>;
     } = {}
   ): Promise<ReminderDeliveryOutcome> => {
     const target = { visitId: job.visitId, organizationId: job.organizationId };
@@ -101,22 +108,36 @@ export class ReminderDeliveryService {
       return 'skipped';
     }
 
+    let claimedElsewhere = false;
     const results = await Promise.allSettled(
       channels.map(async ({ channel, send }) => {
-        await send();
+        if (hooks.claimChannel && !(await hooks.claimChannel(channel))) {
+          claimedElsewhere = true;
+          return undefined;
+        }
+        try {
+          await send();
+        } catch (error) {
+          await hooks.releaseChannel?.(channel);
+          throw error;
+        }
         await hooks.onChannelSent?.(channel);
         return channel;
       })
     );
     const sent = results
       .filter((result) => result.status === 'fulfilled')
-      .map((result) => (result as PromiseFulfilledResult<ReminderChannel>).value);
+      .map(
+        (result) =>
+          (result as PromiseFulfilledResult<ReminderChannel | undefined>).value
+      )
+      .filter((channel): channel is ReminderChannel => channel !== undefined);
     const failures = results
       .filter((result) => result.status === 'rejected')
       .map((result) => (result as PromiseRejectedResult).reason);
     // One channel reaching the patient is a sent reminder; none is a failed
     // job, which the worker retries when the failure is transient.
-    if (sent.length === 0 && !alreadySent)
+    if (sent.length === 0 && !alreadySent && !claimedElsewhere)
       throw new ReminderChannelsFailedError(
         `Reminder for visit ${job.visitId} could not be sent: ${failures
           .map((failure) =>

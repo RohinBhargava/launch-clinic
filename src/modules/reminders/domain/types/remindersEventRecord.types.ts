@@ -18,6 +18,7 @@ export interface RemindersEventRecord extends WorkerEventEntity {
   sentAt?: Date | null;
   emailSentAt?: Date | null;
   smsSentAt?: Date | null;
+  correlationId?: string | null;
   traceContext?: {
     traceparent?: string;
     tracestate?: string;

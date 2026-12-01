@@ -33,6 +33,9 @@ export const RemindersEventRecord = defineComplianceEntity({
     // send repeats only the channel that did not go out.
     emailSentAt: fp.datetime().nullable().compliance('none'),
     smsSentAt: fp.datetime().nullable().compliance('none'),
+    // The request id of the request that queued the job; the worker writes it
+    // on every log line of the job.
+    correlationId: fp.string().nullable().compliance('none'),
     // Trace context and request id of the request that queued the job.
     traceContext: fp
       .json<{

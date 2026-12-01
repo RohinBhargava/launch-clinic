@@ -3,7 +3,7 @@
  * File: server.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
-import { installGracefulShutdown, readinessHandler } from '@launch-clinic/core';
+import { installGracefulShutdown } from '@launch-clinic/core';
 
 import {
   forklaunchExpress,
@@ -15,6 +15,7 @@ import { remindersRouter } from './api/routes/reminders.routes';
 import { complianceRouter } from './api/routes/compliance.routes';
 import { setupRls, setupTenantFilter } from '@forklaunch/core/persistence';
 import { ci, tokens } from './bootstrapper';
+import { healthRouter } from './api/routes/health.routes';
 import { remindersSdkClient } from './sdk';
 import { platformEventsRouter } from './api/routes/platformEvents.routes';
 
@@ -87,6 +88,7 @@ async function startServer() {
   app.internal.use(securityHeaders({ htmlPaths: [`/api/${version}${docsPath}`] }));
 
   //! mounts the routes to the app
+  app.use(healthRouter);
   app.use(remindersRouter);
   app.use(platformEventsRouter);
   app.use(complianceRouter);
@@ -96,11 +98,6 @@ async function startServer() {
 
   //! starts the server
   // hyper-express returns a Promise from listen; nothing awaits startup here.
-  //! readiness (database within 2 s); liveness is the framework's /health
-  app.internal.get(
-    '/health/ready',
-    readinessHandler({ service: 'reminders', orm })
-  );
 
   const listening = app.listen(port, host, () => {
     openTelemetryCollector.info(

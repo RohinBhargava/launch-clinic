@@ -3,6 +3,10 @@
  * File: patients.controller.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
+import {
+  toLimitedPatientDto,
+  toPatientDto
+} from '../../domain/services/patients.service';
 
 import { bindRuntimeAuth, handlers, schemaValidator } from '@launch-clinic/core';
 import { patientsContract } from '../contracts/patients.contract';
@@ -53,12 +57,17 @@ export const getPatient = handlers.get(
         tenantId: req.session.activeOrganizationId,
         actorId: req.session.sub
       }
-    }).getPatient(req.params.id, { fullRecord: seesFullHealthRecord(req) });
+    }).readPatient(req.params.id);
     if (!patient) {
       res.status(404).send('Patient not found');
       return;
     }
-    res.status(200).json(patient);
+    // Minimum necessary: editors and above get the whole record; viewers get
+    // the patient's name without contact details, date of birth or notes.
+    const forRole = seesFullHealthRecord(req)
+      ? toPatientDto
+      : toLimitedPatientDto;
+    res.status(200).json(forRole(patient));
   }
 );
 
