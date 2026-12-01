@@ -96,3 +96,25 @@ item says what to do and what it unlocks.
   only raw `app.internal` routes inside a delegated auth surface, while the
   report card asks for framework handlers there; the iam SDK cannot be
   regenerated until the exporter accepts framework routers in that spot.
+- Website hosting gives an app no way to send response headers, and a
+  `<meta>` content security policy cannot carry `frame-ancestors`, so the
+  website cannot forbid framing until the platform's website hosting accepts
+  a headers contract.
+- The framework creates its OpenTelemetry HTTP instrumentation internally,
+  so the app cannot drop query strings or token-bearing paths
+  (`/reset-password/:token`) from span attributes.
+- `ComplianceDataService.export` builds the whole export in memory; a
+  streamed or paged export needs a framework change.
+
+## Deploy-time change to make
+
+- **Visit summaries as their own worker.** `src/modules/visits/worker.ts`
+  runs the summary worker on its own. To deploy it separately, change the
+  visits project in `.forklaunch/manifest.toml` to `type = "Worker"` with
+  `variant = "Database"` and `[projects.metadata] type = "database"` (as for
+  reminders), let the CLI regenerate the production process map so a
+  `visits-worker` entry exists, and set `SUMMARY_WORKER=separate` on the
+  visits service. Until then the web process runs the worker.
+- **Assistant migration contract step.** After every assistant instance runs
+  this release, ship the follow-up that makes `assistant_record.organization_id`
+  and `user_id` NOT NULL (`docs/runbooks/database-migrations.md`).
