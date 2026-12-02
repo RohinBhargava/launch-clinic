@@ -13,3 +13,4 @@ export { Product } from './product.entity';
 export { Variant } from './variant.entity';
 export { ProcessedJob } from './processedJob.entity';
 export { WebhookEvent } from './webhookEvent.entity';
+export * from './personalDataAuditEvent.entity';

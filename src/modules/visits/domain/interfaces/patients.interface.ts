@@ -8,7 +8,6 @@ import type { Patient } from '../../persistence/entities';
 import {
   CreatePatientRequestDto,
   ListPatientsQueryDto,
-  PatientResponseDto,
   ReminderPreferencesResponseDto,
   PatientSummaryDto,
   SetReminderPreferencesRequestDto
@@ -22,7 +21,7 @@ export interface PatientsService {
     organizationId: string,
     data: CreatePatientRequestDto,
     idempotencyKey: string
-  ) => Promise<PatientResponseDto>;
+  ) => Promise<Patient>;
   setReminderPreferences: (
     id: string,
     data: SetReminderPreferencesRequestDto

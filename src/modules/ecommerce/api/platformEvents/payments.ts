@@ -88,8 +88,7 @@ async function checkoutSessionCompleted(
       {
         paymentId: payment.id,
         orderId: payment.orderId,
-        storedAmountCents: payment.amountCents,
-        eventAmountCents: session.amount_total
+        amountMatches: payment.amountCents === session.amount_total
       }
     );
     return;

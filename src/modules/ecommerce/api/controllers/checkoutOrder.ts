@@ -12,6 +12,7 @@
  * and the order insert with its race recovery. How the order is then paid for
  * is the caller's business.
  */
+import { withAuditActor } from '../../domain/utils/personalDataAudit.util';
 
 import { OrderStatus } from '@forklaunch/interfaces-ecommerce/types';
 import {
@@ -311,7 +312,8 @@ export async function resolveCheckoutOrder(params: {
     // creating a second order (and, worse, a second live payment) for
     // the same cart.
     try {
-      order = await orderServiceFactory().createOrder(
+      order = await withAuditActor(cart.customerId ?? undefined, () =>
+        orderServiceFactory().createOrder(
         {
           customerId: cart.customerId,
           items: orderItems,
@@ -326,6 +328,7 @@ export async function resolveCheckoutOrder(params: {
         },
         undefined,
         cart.id
+      )
       );
     } catch (error) {
       if (!(error instanceof UniqueConstraintViolationException)) {

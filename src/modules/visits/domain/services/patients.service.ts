@@ -142,9 +142,7 @@ export class BasePatientsService implements PatientsService {
     return patient;
   };
 
-  private returnExisting = async (
-    patient: Patient
-  ): Promise<PatientResponseDto> => {
+  private returnExisting = async (patient: Patient): Promise<Patient> => {
     recordPhiAudit(this.entityManager, {
       organizationId: patient.organizationId,
       actorId: this.actorId,
@@ -153,14 +151,14 @@ export class BasePatientsService implements PatientsService {
       recordId: patient.id
     });
     await this.entityManager.flush();
-    return toPatientDto(patient);
+    return patient;
   };
 
   createPatient = async (
     organizationId: string,
     data: CreatePatientRequestDto,
     idempotencyKey: string
-  ): Promise<PatientResponseDto> => {
+  ): Promise<Patient> => {
     // A retried registration with the same Idempotency-Key returns the
     // patient the first attempt made (audited as a read).
     if (idempotencyKey) {
@@ -224,7 +222,7 @@ export class BasePatientsService implements PatientsService {
       throw error;
     }
     recordBusinessEvent(this.openTelemetryCollector, 'patient_registered');
-    return toPatientDto(patient);
+    return patient;
   };
 
   setReminderPreferences = async (

@@ -105,18 +105,18 @@ export const createPatient = handlers.post(
   }),
   async (req, res) => {
     const organizationId = req.session.activeOrganizationId;
+    const forRole = seesFullHealthRecord(req)
+      ? toPatientDto
+      : toLimitedPatientDto;
     try {
-      res
-        .status(201)
-        .json(
-          await serviceFactory({
-            context: { tenantId: organizationId, actorId: req.session.sub }
-          }).createPatient(
-            organizationId,
-            req.body,
-            req.headers['idempotency-key']
-          )
-        );
+      const patient = await serviceFactory({
+        context: { tenantId: organizationId, actorId: req.session.sub }
+      }).createPatient(
+        organizationId,
+        req.body,
+        req.headers['idempotency-key']
+      );
+      res.status(201).json(forRole(patient));
     } catch (error) {
       if (!(error instanceof ClinicError)) throw error;
       res.status(error.status).send(error.message);

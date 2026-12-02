@@ -88,10 +88,25 @@ export class Migration20261202160754 extends Migration {
   override async down(): Promise<void> {
     await this.execute(`drop trigger if exists "append_only" on "phi_audit_event";`);
     await this.execute(`drop function if exists "phi_audit_event_append_only_fn"();`);
-    await this.execute(
-      `update "phi_audit_event" e set "previous_values" = h."previous_values"
-         from "phi_record_history" h where h."audit_event_id" = e."id"::text`
-    );
+    // Copy the replaced values back 500 history rows at a time.
+    let restoredAfter = '';
+    for (;;) {
+      const batch = (await this.execute(
+        `select "audit_event_id" from "phi_record_history"
+          where "audit_event_id" > ? order by "audit_event_id" limit 500`,
+        [restoredAfter]
+      )) as Array<{ audit_event_id: string }>;
+      if (batch.length === 0) break;
+      await this.execute(
+        `update "phi_audit_event" e set "previous_values" = h."previous_values"
+           from "phi_record_history" h
+          where h."audit_event_id" = e."id"::text
+            and h."audit_event_id" = any(?::text[])`,
+        [batch.map((row) => row.audit_event_id)]
+      );
+      if (batch.length < 500) break;
+      restoredAfter = batch[batch.length - 1].audit_event_id;
+    }
     await this.execute(`alter table "phi_audit_event" drop column "previous_values_digest";`);
     await this.execute(`drop table if exists "phi_record_history" cascade;`);
     await this.execute(`create or replace function "phi_audit_event_append_only_fn"() returns trigger as $$ begin if tg_op = 'DELETE' then

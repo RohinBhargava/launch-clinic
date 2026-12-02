@@ -183,12 +183,17 @@ describe('Patients Routes E2E Tests', () => {
         [CLINIC_A]
       )) as Array<{ n: number }>;
       expect(after[0].n).toBeGreaterThan(before[0].n);
+      // The erasure is recorded under its own request id, never the person's.
       const erasure = (await connection.execute(
-        "select actor_id, entity_type, record_id from phi_audit_event where record_id = ? and action = 'erase'",
-        [id]
+        "select actor_id, entity_type, record_id from phi_audit_event where action = 'erase' and entity_type = 'ErasureRequest'"
       )) as Array<{ actor_id: string; entity_type: string; record_id: string }>;
       expect(erasure).toHaveLength(1);
-      expect(erasure[0].entity_type).toBe('Patient');
+      expect(erasure[0].record_id).not.toBe(id);
+      const namingErased = (await connection.execute(
+        "select count(*)::int as n from phi_audit_event where action = 'erase' and record_id = ?",
+        [id]
+      )) as Array<{ n: number }>;
+      expect(namingErased[0].n).toBe(0);
       const patientRows = (await connection.execute(
         'select count(*)::int as n from patient where id = ?',
         [id]

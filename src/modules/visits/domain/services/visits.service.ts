@@ -114,6 +114,13 @@ export function toLimitedVisitDto(visit: Visit): VisitResponseDto {
   return { ...toSummaryDto(visit), codes: [] };
 }
 
+/** The minimum-necessary form of a visit response already built for a writer. */
+export function limitVisitResponse(visit: VisitResponseDto): VisitResponseDto {
+  const { reason: _reason, clinicianNote: _note, summary: _summary, ...rest } =
+    visit;
+  return { ...rest, codes: [] };
+}
+
 // The full visit: every protected field is read with `.deanon`, on purpose.
 export function toVisitDto(visit: Visit): VisitResponseDto {
   return {

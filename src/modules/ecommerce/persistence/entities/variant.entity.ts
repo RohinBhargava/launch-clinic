@@ -22,5 +22,5 @@ export const Variant = defineComplianceEntity({
     compareAtPriceCents: fp.integer().nullable().compliance('none'),
     requiresShipping: fp.boolean().compliance('none')
   },
-  indexes: [{ properties: ['productId'] }]
+  indexes: [{ properties: ['productId'] }, { properties: ['createdAt', 'id'] }]
 });

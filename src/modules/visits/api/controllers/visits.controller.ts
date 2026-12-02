@@ -10,13 +10,23 @@ import { ci, tokens } from '../../bootstrapper';
 import { ClinicError } from '../../domain/utils/clinicError.util';
 import { seesFullHealthRecord } from '../../domain/utils/callerRoles.util';
 import {
+  limitVisitResponse,
   toLimitedVisitDto,
   toVisitDto
 } from '../../domain/services/visits.service';
+import type { VisitResponseDto } from '../../domain/types/visits.types';
 
 //! resolve the dependencies
 // serviceFactory returns a new service instance on demand. The `tenantId` it is
 // given binds that instance's entity manager to one clinic.
+
+/** Writers who may not see the full record get the minimum-necessary response. */
+const shapeVisit = async <T extends VisitResponseDto>(
+  req: Parameters<typeof seesFullHealthRecord>[0],
+  visit: Promise<T>
+): Promise<VisitResponseDto> =>
+  seesFullHealthRecord(req) ? visit : limitVisitResponse(await visit);
+
 const serviceFactory = ci.scopedResolver(tokens.VisitsService);
 // Bound to the signed-in user's clinic, and to the user for the audit trail.
 const forClinic = (session: { activeOrganizationId: string; sub: string }) =>
@@ -100,11 +110,11 @@ export const createVisit = handlers.post(
       res
         .status(201)
         .json(
-          await forClinic(req.session).createVisit(
+          await shapeVisit(req, forClinic(req.session).createVisit(
             organizationId,
             req.body,
             req.headers['idempotency-key']
-          )
+          ))
         );
     } catch (error) {
       if (!(error instanceof ClinicError)) throw error;
@@ -124,9 +134,9 @@ export const cancelVisit = handlers.post(
       res
         .status(200)
         .json(
-          await forClinic(req.session).cancelVisit(
+          await shapeVisit(req, forClinic(req.session).cancelVisit(
             req.params.id
-          )
+          ))
         );
     } catch (error) {
       if (!(error instanceof ClinicError)) throw error;
@@ -168,12 +178,12 @@ export const completeVisit = handlers.post(
       res
         .status(200)
         .json(
-          await forClinic(req.session).completeVisit(
+          await shapeVisit(req, forClinic(req.session).completeVisit(
             req.params.id,
             req.body,
             // The coding service checks the same sign-in, as pricing does.
             String(req.headers.authorization ?? '')
-          )
+          ))
         );
     } catch (error) {
       if (!(error instanceof ClinicError)) throw error;
@@ -240,10 +250,10 @@ export const summarizeVisit = handlers.post(
       res
         .status(202)
         .json(
-          await forClinic(req.session).summarizeVisit(
+          await shapeVisit(req, forClinic(req.session).summarizeVisit(
             req.params.id,
             req.context.correlationId
-          )
+          ))
         );
     } catch (error) {
       if (!(error instanceof ClinicError)) throw error;

@@ -58,7 +58,15 @@ export class EncounterIntakeService {
       organizationId,
       mrn: command.patientReference
     });
-    if (!patient) {
+    if (patient) {
+      recordPhiAudit(this.em, {
+        organizationId,
+        actorId: recordedBy,
+        action: 'read',
+        entityType: 'Patient',
+        recordId: patient.id
+      });
+    } else {
       const patientId = randomUUID();
       patient = this.em.create(Patient, {
         id: patientId,
@@ -210,6 +218,16 @@ export class EncounterIntakeService {
     }
 
     const claim = await this.em.findOne(Claim, { encounter: id, organizationId });
+    if (claim) {
+      recordPhiAudit(this.em, {
+        organizationId,
+        actorId: recordedBy,
+        action: 'read',
+        entityType: 'Claim',
+        recordId: claim.id
+      });
+      await this.em.flush();
+    }
     this.otel.info('Recorded encounter', {
       encounterRef: recordRef(id),
       diagnoses: command.diagnosisCodes.length,

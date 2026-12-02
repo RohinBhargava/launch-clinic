@@ -14,6 +14,7 @@ import { Platform, TextType, Type } from '@mikro-orm/core';
 import { defineConfig } from '@mikro-orm/postgresql';
 import dotenv from 'dotenv';
 import * as entities from './persistence/entities';
+import { PersonalDataAuditSubscriber } from './domain/utils/personalDataAudit.util';
 
 //! Load the environment variables
 dotenv.config({ path: getEnvVar('DOTENV_FILE_PATH') });
@@ -82,6 +83,7 @@ registerEncryptor(
 
 //! Define the mikro-orm options config
 const mikroOrmOptionsConfig = defineConfig({ 
+  subscribers: [new PersonalDataAuditSubscriber()],
   dbName: validConfigInjector.resolve(
     tokens.DB_NAME
   ),

@@ -3,6 +3,7 @@
  * File: compliance.controller.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
+import { randomUUID } from 'node:crypto';
 
 import { handlers, bindRuntimeAuth, schemaValidator } from '@launch-clinic/core';
 import { complianceContract } from '../contracts/compliance.contract';
@@ -46,6 +47,18 @@ export const eraseUserData = handlers.delete(
       res.status(404).send('User not found or no PII data to erase');
       return;
     }
+    // The erasure is recorded before anything is deleted, under its own
+    // request id rather than the person's, so a failed audit write stops the
+    // erasure and the trail never names who was erased.
+    const erasureRequestId = randomUUID();
+    recordPhiAudit(em, {
+      organizationId,
+      actorId: actorOf(req.session),
+      action: 'erase',
+      entityType: 'ErasureRequest',
+      recordId: erasureRequestId
+    });
+    await em.flush();
     await eraseDerivedCopies(em, userId, organizationId);
     const result = await complianceDataService.erase(userId, {
       tenantIds: [organizationId]
@@ -56,14 +69,6 @@ export const eraseUserData = handlers.delete(
         .json(reportIncomplete(openTelemetryCollector, 'erase', result.failures));
       return;
     }
-    recordPhiAudit(em, {
-      organizationId,
-      actorId: actorOf(req.session),
-      action: 'erase',
-      entityType: 'Patient',
-      recordId: userId
-    });
-    await em.flush();
     res.status(200).json({
       entitiesAffected: result.entitiesAffected,
       recordsDeleted: result.recordsDeleted

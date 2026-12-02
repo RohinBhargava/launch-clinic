@@ -144,10 +144,8 @@ export async function handleStripePaymentSucceeded(
       {
         paymentId: payment.id,
         orderId: payment.orderId,
-        storedAmountCents: payment.amountCents,
-        storedCurrency: payment.currency,
-        eventAmountCents: paymentIntent.amount,
-        eventCurrency: paymentIntent.currency
+        amountMatches: payment.amountCents === paymentIntent.amount,
+        currencyMatches: payment.currency === paymentIntent.currency
       }
     );
     return;
@@ -324,10 +322,8 @@ async function handlePaypalOrderApproved(
       {
         paymentId: payment.id,
         orderId: payment.orderId,
-        storedAmountCents: payment.amountCents,
-        storedCurrency: payment.currency,
-        eventAmountCents,
-        eventCurrency
+        amountMatches: payment.amountCents === eventAmountCents,
+        currencyMatches: payment.currency === eventCurrency
       }
     );
     return;
