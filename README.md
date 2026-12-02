@@ -47,6 +47,7 @@ what is in them.
 | `./dev.sh logs visits` | Follow one service's log (`.dev/logs/`) |
 | `./dev.sh sweep` | Queue due reminders, as the platform's schedule does when deployed |
 | `./dev.sh seed` | Load the demo data again; scheduled sample visits move to today and tomorrow, and what you added stays |
+| `./dev.sh sandbox-sweep` | End the demo sandboxes whose time is up and delete them in every service, as the platform's schedule does every 10 minutes when deployed |
 | `./dev.sh demo-reset` | Put the demo back to its clean state: sample patients and visits restored, added ones deleted, carts emptied |
 | `./dev.sh stop` | Stop the services, keep the databases running |
 | `./dev.sh down` | Stop everything, keep the data |
@@ -121,6 +122,7 @@ It never receives a name, a date of birth or the note.
 | `JWT_ISSUER`, `JWT_AUDIENCE` | The issuer and audience IAM writes into every session token, and that `pricing` checks |
 | `HMAC_SECRET_KEY` | The one key services use to call each other |
 | `DEMO_LOCKED` | `true` closes sign-up and clinic creation, as on the public demo (see below). `false` locally |
+| `DEMO_SANDBOXES` | `true` offers "Try the demo": a private sandbox per visitor, no password (see [docs/demo-sandboxes.md](docs/demo-sandboxes.md)). `true` locally |
 | `DEMO_SEED_SECRET` | Signs the demo seed and reset when a person starts them |
 | `PRICING_TENANT_ID` | The tenant the fee schedule is loaded for. It is one schedule for the whole deployment, so every clinic is priced from it |
 
@@ -158,6 +160,13 @@ A public copy runs with `DEMO_LOCKED=true`. Then:
 - A new patient must have an `@example.com` email and a 555-01xx phone
   number, so a reminder can never reach a real person.
 
+- Email and texts stop at the demo sink: nothing is handed to the gateway.
+
+With `DEMO_SANDBOXES=true` the landing page also offers "Try the demo": one
+press makes the visitor a private copy of both clinics that is deleted two
+hours later. How it works, its limits and how it keeps the audit trail intact
+are in [docs/demo-sandboxes.md](docs/demo-sandboxes.md).
+
 Try it locally: `DEMO_LOCKED=true ./dev.sh` (the choice is remembered in
 `.env`; `DEMO_LOCKED=false ./dev.sh` opens it again).
 
@@ -189,6 +198,8 @@ forklaunch config set DEMO_MAPLE_PASSWORD='<password>'  -e demo -r us-west-2 -s 
 forklaunch config set DEMO_HARBOR_PASSWORD='<password>' -e demo -r us-west-2 -s iam
 forklaunch config set DEMO_BOTH_PASSWORD='<password>'   -e demo -r us-west-2 -s iam
 forklaunch config set DEMO_SEED_SECRET='<seed secret>'  -e demo -r us-west-2 -s visits
+# "Try the demo": private sandboxes (docs/demo-sandboxes.md).
+forklaunch config set DEMO_SANDBOXES=true               -e demo -r us-west-2 -s iam
 forklaunch config set ORDER_EVENT_QUEUE=order-events    -e demo -r us-west-2 -s ecommerce
 # Optional: the assistant's model, and cited sources for clinical questions.
 forklaunch config set AGENT_MODEL=luna                  -e demo -r us-west-2 -s assistant
@@ -213,6 +224,8 @@ forklaunch app schedule -e demo -r us-west-2 -s visits --set demo-reset \
   --schedule "cron(0 9 * * ? *)" --call /internal/demo/reset
 forklaunch app schedule -e demo -r us-west-2 -s visits --set reminder-sweep \
   --schedule "rate(15 minutes)" --call /internal/reminders/sweep
+forklaunch app schedule -e demo -r us-west-2 -s visits --set sandbox-sweep \
+  --schedule "rate(10 minutes)" --call /internal/demo-sandbox/sweep
 forklaunch deploy create --release 0.1.0 --environment demo --region us-west-2 --node-env production
 
 # 7. Load the demo (safe to repeat), and check the lock.
@@ -231,10 +244,15 @@ What to know:
 - If `environment status` lists a setting this app does not use (payments, for
   example), mark it so rather than inventing a value:
   `forklaunch config unset <NAME> -e demo -r us-west-2 [-s <service>] --yes`.
-- The reminder sweep really sends: every sample visit in the next 24 hours gets
-  one email and one text a day, to `@example.com` addresses and 555-01xx
-  numbers that cannot receive them. Leave the `reminder-sweep` line out if the
-  gateway should not be asked to deliver those.
+- With `DEMO_LOCKED=true` the reminder sweep sends nothing: every email and
+  text stops at the demo sink (a log line), so `@example.com` addresses and
+  555-01xx numbers never reach the gateway. Visits still show their reminders
+  as sent.
+- The `sandbox-sweep` schedule is what signs out and deletes sandboxes whose
+  time is up. Without it they are signed out only when the live cap pushes
+  them out, and never deleted. IAM reaches the visits service at `VISITS_URL` and the
+  sweep reaches the assistant at `ASSISTANT_URL`; if `environment status`
+  lists either, set it to that service's address from `deploy info`.
 - The website is whatever is in `website/` when the release is cut:
   `node scripts/build-website.mjs` rebuilds it from `apps/web`.
 - Nothing above uses a database connection. Changing a demo password later is
