@@ -27,3 +27,28 @@ describe('TLS certificate checks are not disabled', () => {
     ).toEqual([1, 2, 3, 4]);
   });
 });
+
+describe('database connections verify TLS certificates', () => {
+  it('always verifies in production, whatever DB_SSL says', async () => {
+    const { databaseTls } = await import('../persistence/databaseTls');
+    expect(databaseTls({ NODE_ENV: 'production' })).toEqual({ rejectUnauthorized: true });
+    expect(databaseTls({ NODE_ENV: 'production', DB_SSL: 'false' })).toEqual({
+      rejectUnauthorized: true
+    });
+    expect(databaseTls({ NODE_ENV: 'staging' })).toEqual({ rejectUnauthorized: true });
+  });
+
+  it('lets a local database without a certificate run without TLS, never with TLS unverified', async () => {
+    const { databaseTls } = await import('../persistence/databaseTls');
+    expect(databaseTls({ NODE_ENV: 'development' })).toBe(false);
+    expect(databaseTls({ NODE_ENV: 'development', DB_SSL: 'true' })).toEqual({
+      rejectUnauthorized: true
+    });
+    for (const env of ['development', 'test', 'staging', 'production']) {
+      for (const flag of [undefined, '', 'true', 'false']) {
+        const tls = databaseTls({ NODE_ENV: env, DB_SSL: flag });
+        if (tls) expect(tls.rejectUnauthorized).toBe(true);
+      }
+    }
+  });
+});

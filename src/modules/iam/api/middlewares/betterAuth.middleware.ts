@@ -25,6 +25,7 @@ import {
   Response as ExpressResponse
 } from 'express';
 import { isBetterAuthRequest } from '../../domain/guards/isBetterAuthRequest.guard';
+import { routeLabel, safeCorrelationId } from '@launch-clinic/monitoring';
 
 export function betterAuthTelemetryHookMiddleware(
   req: Request,
@@ -39,12 +40,12 @@ export function betterAuthTelemetryHookMiddleware(
   // createContext already set the request's correlation id (from the
   // x-correlation-id header when the caller sent one) and returned it in the
   // response header; keep it, so logs and traces for this request line up.
-  const correlationId = req.context.correlationId;
+  const correlationId = safeCorrelationId(req.context.correlationId);
   span?.setAttribute(
     ATTR_API_NAME,
-    `Better Auth: ${req.path.replace('/api/auth/', '').replace('/', '-')}`
+    `Better Auth: ${routeLabel(req.path.replace('/api/auth/', '')).replace(/\//g, '-')}`
   );
-  span?.setAttribute(ATTR_CORRELATION_ID, correlationId);
+  if (correlationId) span?.setAttribute(ATTR_CORRELATION_ID, correlationId);
   span?.setAttribute(ATTR_SERVICE_NAME, getEnvVar('OTEL_SERVICE_NAME'));
 
   req.context.span = span;

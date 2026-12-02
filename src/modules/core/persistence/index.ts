@@ -7,3 +7,4 @@
 export * from './sql.base.properties';
 export * from './batches';
 
+export * from './databaseTls';

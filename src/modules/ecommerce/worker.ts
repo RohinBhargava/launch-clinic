@@ -24,7 +24,10 @@ import {
 } from '@launch-clinic/monitoring';
 import { UniqueConstraintViolationException } from '@mikro-orm/core';
 import { errorFields } from './domain/utils/errorFields.util';
-import { shouldRequeue } from './domain/utils/boundedRedisWorkerConsumer';
+import {
+  isTransientJobError,
+  shouldRequeue
+} from './domain/utils/boundedRedisWorkerConsumer';
 
 const ORDER_EVENTS_QUEUE = 'order-events';
 
@@ -236,7 +239,11 @@ async function keepDeadLetteredEventWithRetry(
       await keepDeadLetteredEvent(event);
       return;
     } catch (error) {
-      const last = attempt === DEAD_LETTER_WRITE_ATTEMPTS;
+      // Only a transient database failure (lost connection, timeout,
+      // deadlock, serialization) is worth another write; anything else fails
+      // the same way again.
+      const last =
+        attempt === DEAD_LETTER_WRITE_ATTEMPTS || !isTransientJobError(error);
       openTelemetryCollector.error(
         last
           ? 'Exhausted order event could not be kept for inspection'

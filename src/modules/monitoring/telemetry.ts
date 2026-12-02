@@ -22,7 +22,7 @@ export function currentCorrelationId(): string | undefined {
       })
     | undefined;
   const value = span?.attributes?.[CORRELATION_ATTRIBUTE];
-  return typeof value === 'string' && value !== 'none' ? value : undefined;
+  return value !== 'none' ? safeCorrelationId(value) : undefined;
 }
 
 /**
@@ -84,8 +84,8 @@ export async function runJobInTraceContext<T>(
       attributes: {
         'job.queue': queue,
         'job.id': jobId,
-        ...(traceContext?.correlationId
-          ? { [CORRELATION_ATTRIBUTE]: traceContext.correlationId }
+        ...(safeCorrelationId(traceContext?.correlationId)
+          ? { [CORRELATION_ATTRIBUTE]: safeCorrelationId(traceContext?.correlationId) as string }
           : {})
       }
     },
@@ -338,4 +338,33 @@ export function requestLogContext(): Record<string, string> {
     context.span_id = spanContext.spanId;
   }
   return context;
+}
+
+const CORRELATION_ID_SHAPE = /^[A-Za-z0-9][A-Za-z0-9._-]{3,63}$/;
+
+/**
+ * A caller-supplied request id is recorded on spans and logs only when it
+ * looks like an id (4–64 characters of letters, digits, `.`, `_`, `-`), so a
+ * client cannot put a credential or a personal value into the trace by
+ * sending it as `x-correlation-id`.
+ */
+export function safeCorrelationId(value: unknown): string | undefined {
+  return typeof value === 'string' && CORRELATION_ID_SHAPE.test(value)
+    ? value
+    : undefined;
+}
+
+/**
+ * A span-safe name for a request path: segments that carry values (tokens,
+ * ids, emails, anything with digits or longer than 24 characters) become
+ * `:param`, so `/reset-password/<token>` is recorded as `reset-password/:param`.
+ */
+export function routeLabel(path: string): string {
+  return path
+    .split('/')
+    .filter(Boolean)
+    .map((segment) =>
+      segment.length > 24 || /[0-9@=%.]/.test(segment) ? ':param' : segment
+    )
+    .join('/');
 }
