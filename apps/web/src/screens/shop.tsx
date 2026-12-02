@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useContext, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { messageOf, shopApi, type Cart, type Order, type Variant } from '../api';
 import { Empty, Failed, Loading, Note, Pill, dayOf, money, useLoad } from '../ui';
-import { PageHead } from '../shell';
+import { ClinicsContext, PageHead } from '../shell';
+import { useInSandbox } from '../sandboxBanner';
 
 /* Products, the signed-in person's cart, paying and their orders, from the
    ecommerce module. Paying happens on Stripe's own page: "Pay" asks the
@@ -18,6 +19,8 @@ const orderWords: Record<string, { label: string; tone: 'ok' | 'warn' | 'bad' | 
 };
 
 export function Shop() {
+  // In a demo sandbox paying is off, and so is setting payments up.
+  const inSandbox = useInSandbox(useContext(ClinicsContext));
   const catalog = useLoad(() => shopApi.catalog(), []);
   const saved = useLoad(() => shopApi.getCart(), []);
   const [changed, setChanged] = useState<Cart | null>(null);
@@ -220,12 +223,14 @@ export function Shop() {
           {payments.data && !payments.data.ready && (
             <div className="fine">
               <div>{payments.data.reason ?? 'This clinic cannot take payments yet.'}</div>
-              <div className="row-actions">
-                <span />
-                <button type="button" className="btn" disabled={Boolean(busy)} onClick={() => go('setup', () => shopApi.paymentsSetupLink())}>
-                  {busy === 'setup' ? 'Opening Stripe…' : 'Set up payments'}
-                </button>
-              </div>
+              {!inSandbox && (
+                <div className="row-actions">
+                  <span />
+                  <button type="button" className="btn" disabled={Boolean(busy)} onClick={() => go('setup', () => shopApi.paymentsSetupLink())}>
+                    {busy === 'setup' ? 'Opening Stripe…' : 'Set up payments'}
+                  </button>
+                </div>
+              )}
             </div>
           )}
           {cameBack === 'setup' && payments.data?.ready && <Note tone="ok">Payments are set up. This clinic can take cards now.</Note>}

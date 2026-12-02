@@ -1,8 +1,12 @@
-import React, { useEffect } from 'react';
+import React, { useContext, useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { productName, repoUrl } from './product';
 import { BuiltWith, ForkLaunchMark, Icon, type IconName } from './brand';
 import { demoRoles } from './demo';
+import { messageOf } from './api';
+import { ClinicsContext } from './shell';
+import { Note } from './ui';
+import { lifetimeWords, startSandbox, useSandbox, type SandboxRole } from './sandbox';
 
 /* The public front page. Every name on it is sample data. */
 
@@ -75,10 +79,48 @@ const features: Feature[] = [
   },
 ];
 
+/** The landing page's ways in: a one-click sandbox when this website has them, otherwise the demo password. */
+function useWayIn(signedIn: boolean) {
+  const clinics = useContext(ClinicsContext);
+  const status = useSandbox(clinics?.user?.id ?? null);
+  const [busy, setBusy] = useState<SandboxRole | null>(null);
+  const [error, setError] = useState('');
+  const sandboxes = Boolean(status?.enabled) && !signedIn;
+  const start = async (role: SandboxRole) => {
+    setBusy(role);
+    setError('');
+    try {
+      await startSandbox(role);
+    } catch (failure) {
+      setError(messageOf(failure));
+      setBusy(null);
+    }
+  };
+  return { sandboxes, lifetime: lifetimeWords(status?.lifetimeMinutes || 120), busy, error, start };
+}
+
 export function Landing({ signedIn }: { signedIn: boolean }) {
   useEffect(() => {
     document.title = `${productName} · a ForkLaunch demo`;
   }, []);
+  const way = useWayIn(signedIn);
+  const primary = () =>
+    way.sandboxes ? (
+      <button
+        type="button"
+        className="btn btn-primary btn-big"
+        disabled={Boolean(way.busy)}
+        onClick={() => way.start('both')}
+      >
+        {way.busy === 'both' ? 'Setting up your clinics…' : 'Try the demo'}
+        <Icon name="arrow" size={16} />
+      </button>
+    ) : (
+      <NavLink className="btn btn-primary btn-big" to={signedIn ? '/today' : '/account'}>
+        {signedIn ? 'Open the app' : 'Sign in to the demo'}
+        <Icon name="arrow" size={16} />
+      </NavLink>
+    );
   return (
     <div className="landing">
       <section className="hero" aria-labelledby="hero-title">
@@ -98,10 +140,7 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
             your own.
           </p>
           <div className="hero-actions">
-            <NavLink className="btn btn-primary btn-big" to={signedIn ? '/today' : '/account'}>
-              {signedIn ? 'Open the app' : 'Sign in to the demo'}
-              <Icon name="arrow" size={16} />
-            </NavLink>
+            {primary()}
             {repoUrl ? (
               <a className="btn btn-big" href={repoUrl}>
                 Read the code
@@ -123,22 +162,56 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
 
         <aside className="role-pick" aria-labelledby="role-title">
           <h2 id="role-title">Try it as</h2>
-          <p className="muted small">Three demo accounts. Each one sees the app a different way.</p>
+          {way.sandboxes ? (
+            <p className="muted small">
+              Pick who you are. You get your own copy of both clinics, with no sign-up and no password. Nobody else sees
+              it, and it is deleted {way.lifetime} after you start.
+            </p>
+          ) : (
+            <p className="muted small">Three demo accounts. Each one sees the app a different way.</p>
+          )}
           <ul>
-            {demoRoles.map(role => (
-              <li key={role.id}>
-                <NavLink className="role" to={signedIn ? '/account' : `/account?as=${role.id}`}>
+            {demoRoles.map(role => {
+              const words = (
+                <>
                   <span className="role-who">{role.who}</span>
                   <span className="role-where">{role.where}</span>
-                  <span className="role-sees">{role.sees}</span>
+                  <span className="role-sees">{way.busy === role.id ? 'Setting up your clinics…' : role.sees}</span>
                   <span className="role-go" aria-hidden="true">
                     <Icon name="arrow" size={16} />
                   </span>
-                </NavLink>
-              </li>
-            ))}
+                </>
+              );
+              return (
+                <li key={role.id}>
+                  {way.sandboxes ? (
+                    <button
+                      type="button"
+                      className="role"
+                      disabled={Boolean(way.busy)}
+                      aria-busy={way.busy === role.id}
+                      onClick={() => way.start(role.id)}
+                    >
+                      {words}
+                    </button>
+                  ) : (
+                    <NavLink className="role" to={signedIn ? '/account' : `/account?as=${role.id}`}>
+                      {words}
+                    </NavLink>
+                  )}
+                </li>
+              );
+            })}
           </ul>
-          <p className="fine">You will still need the demo password you were given.</p>
+          {way.error && <Note tone="bad">{way.error}</Note>}
+          {way.sandboxes ? (
+            <p className="fine">
+              Everything in it is made up. Messages go nowhere and nothing is charged. Have the demo password?{' '}
+              <NavLink to="/account">Sign in</NavLink>.
+            </p>
+          ) : (
+            <p className="fine">You will still need the demo password you were given.</p>
+          )}
         </aside>
       </section>
 
@@ -177,9 +250,7 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
 
       <section className="closing" aria-labelledby="closing-title">
         <h2 id="closing-title">You tell your coding agent what you want. ForkLaunch makes it safe to ship.</h2>
-        <NavLink className="btn btn-primary btn-big" to={signedIn ? '/today' : '/account'}>
-          {signedIn ? 'Open the app' : 'Sign in to the demo'}
-        </NavLink>
+        {primary()}
       </section>
 
       <footer className="foot">
