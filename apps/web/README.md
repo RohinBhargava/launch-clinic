@@ -6,7 +6,7 @@ Sign-in uses server-managed cookies. Keep provider keys and backend secrets on t
 
 ## Screens and addresses
 
-`pnpm dev` serves the website on http://localhost:5199, the origin the local IAM service allows. Signed-in screens: `/visits`, `/patients`, `/shop`, `/assistant` and `/account` (sign in, then pick or create a clinic).
+`pnpm dev` serves the website on http://localhost:5199, the origin the local IAM service allows. Signed-in screens, in the sidebar: `/patients`, `/visits`, `/shop`, `/coding`, `/assistant` and `/account` (sign in, then pick or create a clinic). Each has a "What this shows" panel naming the ForkLaunch feature it demonstrates (`src/shell.tsx`); `dataMapUrl` and `reportCardUrl` in `src/product.ts` add links to the Account panel once they exist.
 
 Every call goes through `src/api.ts`, which attaches a short-lived IAM token and turns failures into readable messages. Service addresses are public `VITE_` variables (see `.env.example`): `VITE_IAM_URL`, `VITE_VISITS_URL`, `VITE_PRICING_URL`, `VITE_AGENT_URL` and `VITE_ECOMMERCE_URL`. Left unset:
 

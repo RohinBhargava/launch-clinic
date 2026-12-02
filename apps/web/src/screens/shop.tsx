@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { messageOf, shopApi, type Cart, type Order, type Variant } from '../api';
 import { Empty, Failed, Loading, Note, Pill, dayOf, money, useLoad } from '../ui';
+import { PageHead, WhatThisShows } from '../shell';
 
 /* Products, the signed-in person's cart, paying and their orders, from the
    ecommerce module. Paying happens on Stripe's own page: "Pay" asks the
@@ -105,18 +106,17 @@ export function Shop() {
 
   return (
     <div className="screen">
-      <div className="screen-head">
-        <div>
-          <h1>Shop</h1>
-          <p className="muted">Things the clinic sells. You pay on Stripe’s page and pick up at the front desk. Test mode: no real money moves.</p>
-        </div>
-      </div>
+      <PageHead
+        title="Shop"
+        lede="Things the clinic sells. You pay on Stripe’s page and pick up at the front desk. Test mode: no real money moves."
+      />
+      <WhatThisShows screen="shop" />
 
       <div className="split-view has-side">
         <div>
           {catalog.loading && !catalog.data && <Loading>Loading products…</Loading>}
           {catalog.error && <Failed message={catalog.error} retry={catalog.reload} />}
-          {catalog.data && catalog.data.products.length === 0 && <Empty>The shop has no products yet.</Empty>}
+          {catalog.data && catalog.data.products.length === 0 && <Empty>The shop has no products yet. They are added when the demo data is loaded.</Empty>}
           <div className="products">
             {(catalog.data?.products ?? []).map(product => {
               const variant = product.variants.find(option => option.id === picked[product.id]) ?? product.variants[0];
@@ -143,7 +143,7 @@ export function Shop() {
                     {variant && (
                       <button
                         type="button"
-                        className="ghost-btn"
+                        className="btn"
                         disabled={Boolean(busy) || soldOut}
                         onClick={() => change(variant.id, () => shopApi.addItem(variant.id, 1))}
                       >
@@ -157,16 +157,16 @@ export function Shop() {
           </div>
         </div>
 
-        <aside className="mock wide-mock" aria-label="Cart">
+        <aside className="panel" aria-label="Cart">
           <div className="panel-head">
             <span>Your cart</span>
             <Pill tone="warn">Test mode</Pill>
           </div>
           {saved.loading && !cart && <Loading>Loading your cart…</Loading>}
           {saved.error && !cart && <Failed message={saved.error} retry={saved.reload} />}
-          {cart && lines.length === 0 && <Empty>Your cart is empty. Add something from the shop.</Empty>}
+          {cart && lines.length === 0 && <Empty>Your cart is empty. Press Add on anything to put it here.</Empty>}
           {lines.map(line => (
-            <div className="mock-row" key={line.variantId}>
+            <div className="line" key={line.variantId}>
               <span className="clip">
                 {line.found ? line.found.product : 'Item'}
                 {line.found && line.found.options > 1 ? ` · ${line.found.variant.title}` : ''}{' '}
@@ -176,7 +176,7 @@ export function Shop() {
               <span className="mono">{line.found ? money(line.found.variant.priceCents * line.quantity) : ''}</span>
               <button
                 type="button"
-                className="ghost-btn"
+                className="btn"
                 disabled={Boolean(busy)}
                 aria-label={`Remove ${line.found?.product ?? 'item'}`}
                 onClick={() => change(`remove-${line.variantId}`, () => shopApi.removeItem(line.variantId))}
@@ -187,25 +187,25 @@ export function Shop() {
           ))}
           {lines.length > 0 && (
             <>
-              <div className="mock-row total">
+              <div className="line total">
                 <span>Subtotal</span>
                 <span className="grow" />
                 <span className="mono">{money(subtotal)}</span>
               </div>
               <div className="row-actions">
-                <button type="button" className="ghost-btn" disabled={Boolean(busy)} onClick={() => change('clear', () => shopApi.clearCart())}>
+                <button type="button" className="btn" disabled={Boolean(busy)} onClick={() => change('clear', () => shopApi.clearCart())}>
                   {busy === 'clear' ? 'Emptying…' : 'Empty cart'}
                 </button>
                 <button
                   type="button"
-                  className="solid-btn"
+                  className="btn btn-primary"
                   disabled={Boolean(busy) || !payments.data?.ready}
                   onClick={() => go('pay', () => shopApi.checkout())}
                 >
                   {busy === 'pay' ? 'Opening Stripe…' : 'Pay'}
                 </button>
               </div>
-              <div className="mock-note">Tax is added on the next page. Pick up at the front desk.</div>
+              <div className="fine">Tax is added on the next page. Pick up at the front desk.</div>
             </>
           )}
           {cameBack === 'paid' && (
@@ -214,11 +214,11 @@ export function Shop() {
           {cameBack === 'cancelled' && <Note tone="bad">You left before paying. Nothing was charged, and your cart is still here.</Note>}
           {cartError && <Note tone="bad">{cartError}</Note>}
           {payments.data && !payments.data.ready && (
-            <div className="mock-note">
+            <div className="fine">
               <div>{payments.data.reason ?? 'This clinic cannot take payments yet.'}</div>
               <div className="row-actions">
                 <span />
-                <button type="button" className="ghost-btn" disabled={Boolean(busy)} onClick={() => go('setup', () => shopApi.paymentsSetupLink())}>
+                <button type="button" className="btn" disabled={Boolean(busy)} onClick={() => go('setup', () => shopApi.paymentsSetupLink())}>
                   {busy === 'setup' ? 'Opening Stripe…' : 'Set up payments'}
                 </button>
               </div>
@@ -231,12 +231,12 @@ export function Shop() {
           </div>
           {orders.loading && !orders.data && <Loading>Loading your orders…</Loading>}
           {orders.error && !orders.data && <Failed message={orders.error} retry={orders.reload} />}
-          {orders.data && shown.length === 0 && <Empty>No orders yet.</Empty>}
+          {orders.data && shown.length === 0 && <Empty>No orders yet. Pay for your cart and the order shows up here.</Empty>}
           {shown.map((order: Order) => {
             const words = orderWords[order.status] ?? { label: order.status, tone: 'plain' as const };
             const count = order.items.reduce((sum, item) => sum + item.quantity, 0);
             return (
-              <div className="mock-row" key={order.id}>
+              <div className="line" key={order.id}>
                 <span className="clip">
                   {count} {count === 1 ? 'item' : 'items'}
                   {order.createdAt ? <span className="muted"> · {dayOf(order.createdAt)}</span> : null}

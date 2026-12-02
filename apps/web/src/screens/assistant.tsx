@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { assistantApi, messageOf, visitsApi, type AgentTool, type Approval, type TaskResult } from '../api';
 import { Empty, Failed, Loading, dateTimeOf, useLoad, visitTypes } from '../ui';
+import { PageHead, WhatThisShows } from '../shell';
 
 /* Chat with the front-desk assistant. It looks things up by itself; anything
    that changes data comes back as an approval card first. */
@@ -108,7 +109,7 @@ function ToolList({ title, tools }: { title: string; tools: AgentTool[] }) {
       <h3 className="block-title">{title}</h3>
       {tools.length === 0 && <Empty>Nothing here.</Empty>}
       {tools.map(tool => (
-        <div className="mock-row" key={tool.name} title={tool.available ? undefined : (tool.unavailableReason ?? undefined)}>
+        <div className="line" key={tool.name} title={tool.available ? undefined : (tool.unavailableReason ?? undefined)}>
           <span className={tool.available ? 'dot dot-on' : 'dot dot-off'} />
           <span className={tool.available ? '' : 'muted'}>{toolLabel(tool.name, tool.title)}</span>
           {!tool.available && <span className="muted small row-end">off</span>}
@@ -193,21 +194,17 @@ export function Assistant() {
 
   return (
     <div className="screen">
-      <div className="screen-head">
-        <div>
-          <h1>Assistant</h1>
-          <p className="muted">It looks things up by itself. Before it changes anything, it asks you.</p>
-        </div>
-      </div>
+      <PageHead title="Assistant" lede="It looks things up by itself. Before it changes anything, it asks you." />
+      <WhatThisShows screen="assistant" />
 
       <div className="split-view has-side">
-        <section className="mock wide-mock chat" aria-label="Chat">
+        <section className="panel chat" aria-label="Chat">
           <div className="chat-log" aria-live="polite">
             {messages.length === 0 && (
               <div className="starters">
-                <Empty>Ask about patients or visits. Try one of these:</Empty>
+                <p className="muted">Ask about patients or visits, or try one of these:</p>
                 {starters.map(starter => (
-                  <button type="button" className="ghost-btn" key={starter} disabled={thinking} onClick={() => ask(starter)}>
+                  <button type="button" className="btn" key={starter} disabled={thinking} onClick={() => ask(starter)}>
                     {starter}
                   </button>
                 ))}
@@ -226,7 +223,7 @@ export function Assistant() {
                   <div className="bubble bubble-it" key={message.id}>
                     <Linked>{message.text}</Linked>
                     {message.tools.length > 0 && (
-                      <div className="mock-note">
+                      <div className="fine">
                         {message.tools.map(call => `${toolLabel(call.name)}${call.ok ? '' : ' (failed)'}`).join(' · ')}
                       </div>
                     )}
@@ -242,16 +239,16 @@ export function Assistant() {
                     </div>
                   ))}
                   <div className="approve-actions">
-                    <button type="button" className="solid-btn" disabled={locked} onClick={() => decide(message.id, message.approval, 'approve')}>
+                    <button type="button" className="btn btn-primary" disabled={locked} onClick={() => decide(message.id, message.approval, 'approve')}>
                       Approve
                     </button>
-                    <button type="button" className="ghost-btn" disabled={locked} onClick={() => decide(message.id, message.approval, 'deny')}>
+                    <button type="button" className="btn" disabled={locked} onClick={() => decide(message.id, message.approval, 'deny')}>
                       Not now
                     </button>
                   </div>
-                  {message.state === 'sending' && <div className="mock-note">Working…</div>}
-                  {message.state === 'approved' && <div className="mock-note">You approved this</div>}
-                  {message.state === 'denied' && <div className="mock-note">You said not now · nothing was changed</div>}
+                  {message.state === 'sending' && <div className="fine">Working…</div>}
+                  {message.state === 'approved' && <div className="fine">You approved this</div>}
+                  {message.state === 'denied' && <div className="fine">You said not now · nothing was changed</div>}
                   {message.state === 'unknown' && (
                     <p className="note note-bad" role="alert">
                       {message.error}
@@ -279,20 +276,20 @@ export function Assistant() {
                 onChange={event => setDraft(event.target.value)}
               />
             </label>
-            <button className="solid-btn" disabled={thinking || waiting || !draft.trim()}>
+            <button className="btn btn-primary" disabled={thinking || waiting || !draft.trim()}>
               Send
             </button>
           </form>
-          <div className="mock-note">Not medical advice. Each message is a fresh request.</div>
+          <div className="fine">Not medical advice. Each message is a fresh request.</div>
         </section>
 
-        <aside className="mock wide-mock" aria-label="What it can do">
+        <aside className="panel" aria-label="What it can do">
           <div className="panel-head">
             <span>What it can do</span>
           </div>
           {tools.loading && !tools.data && <Loading>Loading…</Loading>}
           {tools.error && <Failed message={tools.error} retry={tools.reload} />}
-          {tools.data && list.length === 0 && <Empty>The assistant has no tools right now.</Empty>}
+          {tools.data && list.length === 0 && <Empty>The assistant has no tools right now. Check that the visits service is running, then reload.</Empty>}
           {tools.data && list.length > 0 && (
             <>
               <ToolList title="Runs by itself" tools={list.filter(tool => !tool.requiresApproval)} />

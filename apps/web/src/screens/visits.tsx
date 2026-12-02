@@ -1,7 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { NavLink } from 'react-router-dom';
-import { visitsApi, type ClaimCheck, type CompleteVisit, type NewVisit, type Visit, type VisitEstimate, type VisitReminder, type VisitSummary, type VisitType } from '../api';
+import { visitsApi, type CompleteVisit, type NewVisit, type Visit, type VisitEstimate, type VisitReminder, type VisitSummary, type VisitType } from '../api';
 import { Empty, Failed, Loading, Note, Pill, dateTimeOf, dayKey, dayOf, money, timeOf, useAction, useLoad, visitTypes } from '../ui';
+import { PageHead, WhatThisShows } from '../shell';
+import { CodesAndClaim } from './coding';
 
 function StatusPill({ visit }: { visit: VisitSummary }) {
   if (visit.status === 'completed') return <Pill tone="ok">Completed</Pill>;
@@ -10,20 +12,13 @@ function StatusPill({ visit }: { visit: VisitSummary }) {
   return <Pill tone="plain">Scheduled</Pill>;
 }
 
-const findingLabels: Record<string, string> = {
-  ncci_ptp: 'Billed together',
-  ncci_mue: 'Too many units',
-  lcd_ncd: 'No diagnosis',
-  required_fields: 'Missing or unknown',
-};
-
 function NewVisitForm({ onDone, onClose }: { onDone: () => void; onClose: () => void }) {
   const patients = useLoad(() => visitsApi.listPatients(), []);
   const create = useAction<Visit>();
   const [form, setForm] = useState({ patientId: '', when: '', visitType: 'follow-up' as VisitType, durationMinutes: 30, reason: '' });
   return (
     <form
-      className="mock wide-mock"
+      className="panel"
       onSubmit={async event => {
         event.preventDefault();
         const body: NewVisit = {
@@ -38,7 +33,7 @@ function NewVisitForm({ onDone, onClose }: { onDone: () => void; onClose: () => 
     >
       <div className="panel-head">
         <span>New visit</span>
-        <button type="button" className="ghost-btn" onClick={onClose}>
+        <button type="button" className="btn" onClick={onClose}>
           Close
         </button>
       </div>
@@ -95,7 +90,7 @@ function NewVisitForm({ onDone, onClose }: { onDone: () => void; onClose: () => 
             <input required value={form.reason} onChange={event => setForm({ ...form, reason: event.target.value })} />
           </label>
           <div className="row-actions">
-            <button className="solid-btn" disabled={create.busy}>
+            <button className="btn btn-primary" disabled={create.busy}>
               {create.busy ? 'Booking…' : 'Book visit'}
             </button>
           </div>
@@ -113,7 +108,6 @@ function Detail({ id, timeZone, onChanged, onClose }: { id: string; timeZone?: s
   const [note, setNote] = useState('');
   const [diagnoses, setDiagnoses] = useState('');
   const [procedures, setProcedures] = useState([{ code: '', units: 1 }]);
-  const claim = useAction<ClaimCheck>();
   const [confirmCancel, setConfirmCancel] = useState(false);
   const estimate = useAction<VisitEstimate>();
   const reminder = useAction<VisitReminder>();
@@ -127,13 +121,13 @@ function Detail({ id, timeZone, onChanged, onClose }: { id: string; timeZone?: s
     setFresh(next);
     onChanged();
   };
-  const anyBusy = estimate.busy || reminder.busy || complete.busy || summary.busy || cancel.busy || claim.busy;
+  const anyBusy = estimate.busy || reminder.busy || complete.busy || summary.busy || cancel.busy;
 
   return (
-    <aside className="mock wide-mock detail" aria-label="Visit details">
+    <aside className="panel detail" aria-label="Visit details">
       <div className="panel-head">
         <span>{visit ? visit.patientName : 'Visit'}</span>
-        <button type="button" className="ghost-btn" onClick={onClose}>
+        <button type="button" className="btn" onClick={onClose}>
           Close
         </button>
       </div>
@@ -141,7 +135,7 @@ function Detail({ id, timeZone, onChanged, onClose }: { id: string; timeZone?: s
       {loaded.error && !visit && <Failed message={loaded.error} retry={loaded.reload} />}
       {visit && (
         <>
-          <div className="mock-row wrap">
+          <div className="line wrap">
             <span className="mono">{dateTimeOf(visit.scheduledAt, timeZone)}</span>
             <span className="muted">
               {visitTypes[visit.visitType] ?? visit.visitType} · {visit.durationMinutes} min
@@ -150,7 +144,7 @@ function Detail({ id, timeZone, onChanged, onClose }: { id: string; timeZone?: s
               <StatusPill visit={visit} />
             </span>
           </div>
-          <div className="mock-row">
+          <div className="line">
             <span className="muted">Reason</span>
             <span>{visit.reason}</span>
           </div>
@@ -163,7 +157,7 @@ function Detail({ id, timeZone, onChanged, onClose }: { id: string; timeZone?: s
             </label>
             <button
               type="button"
-              className="ghost-btn"
+              className="btn"
               disabled={anyBusy}
               onClick={async () => {
                 const result = await estimate.run(() => visitsApi.estimateVisit(id, insured));
@@ -179,22 +173,22 @@ function Detail({ id, timeZone, onChanged, onClose }: { id: string; timeZone?: s
           {estimate.result && (
             <>
               {estimate.result.lines.map((line, index) => (
-                <div className="mock-row" key={index}>
+                <div className="line" key={index}>
                   <span className={line.cents < 0 ? 'muted' : ''}>{line.label}</span>
                   <span className="grow" />
                   <span className={line.cents < 0 ? 'mono muted' : 'mono'}>{money(line.cents)}</span>
                 </div>
               ))}
-              <div className="mock-row total">
+              <div className="line total">
                 <span>Estimate</span>
                 <span className="grow" />
                 <span className="mono">{money(estimate.result.estimateCents)}</span>
               </div>
-              <div className="mock-note">Priced by the Rust service · saved on the visit</div>
+              <div className="fine">Priced by the Rust service · saved on the visit</div>
             </>
           )}
           {!estimate.result && visit.estimateCents !== undefined && (
-            <div className="mock-row total">
+            <div className="line total">
               <span>Saved estimate</span>
               <span className="grow" />
               <span className="mono">{money(visit.estimateCents)}</span>
@@ -207,7 +201,7 @@ function Detail({ id, timeZone, onChanged, onClose }: { id: string; timeZone?: s
               <h3 className="block-title">Reminder</h3>
               <div className="row-actions">
                 <span className="muted small">Date, time and clinic name only. Never the reason.</span>
-                <button type="button" className="ghost-btn" disabled={anyBusy} onClick={async () => {
+                <button type="button" className="btn" disabled={anyBusy} onClick={async () => {
                   const result = await reminder.run(() => visitsApi.remindVisit(id));
                   if (result) {
                     setFresh({ ...visit, reminderSentAt: result.reminderSentAt });
@@ -222,7 +216,7 @@ function Detail({ id, timeZone, onChanged, onClose }: { id: string; timeZone?: s
                   {(['email', 'sms'] as const).map(channel => {
                     const outcome = reminder.result![channel];
                     return (
-                      <div className="mock-row" key={channel}>
+                      <div className="line" key={channel}>
                         <span>{channel === 'email' ? 'Email' : 'Text'}</span>
                         <span className="muted clip">{outcome.sent ? '' : outcome.error || 'Not sent'}</span>
                         <span className="row-end">
@@ -293,7 +287,7 @@ function Detail({ id, timeZone, onChanged, onClose }: { id: string; timeZone?: s
                   {procedures.length > 1 && (
                     <button
                       type="button"
-                      className="ghost-btn"
+                      className="btn"
                       aria-label={`Remove procedure ${index + 1}`}
                       onClick={() => setProcedures(procedures.filter((_, at) => at !== index))}
                     >
@@ -312,7 +306,7 @@ function Detail({ id, timeZone, onChanged, onClose }: { id: string; timeZone?: s
               </p>
               <div className="row-actions">
                 <span className="muted small">Each code is checked when you finish.</span>
-                <button className="ghost-btn" disabled={anyBusy}>
+                <button className="btn" disabled={anyBusy}>
                   {complete.busy ? 'Finishing…' : 'Complete visit'}
                 </button>
               </div>
@@ -324,7 +318,7 @@ function Detail({ id, timeZone, onChanged, onClose }: { id: string; timeZone?: s
             <>
               <h3 className="block-title">Note</h3>
               {visit.clinicianNote ? (
-                <div className="mock-row">
+                <div className="line">
                   <span>{visit.clinicianNote}</span>
                 </div>
               ) : (
@@ -332,54 +326,22 @@ function Detail({ id, timeZone, onChanged, onClose }: { id: string; timeZone?: s
               )}
 
               <h3 className="block-title">Codes and claim</h3>
-              {visit.codes.length === 0 && <Empty>No codes were entered for this visit.</Empty>}
-              {visit.codes.map((code, index) => (
-                <div className="mock-row code-row" key={`${code.kind}-${code.code}-${index}`}>
-                  <span className="mono">
-                    {code.code}
-                    {code.units && code.units > 1 ? ` × ${code.units}` : ''}
-                  </span>
-                  <span className="muted grow">
-                    {code.status === 'valid'
-                      ? code.description || (code.kind === 'diagnosis' ? 'Diagnosis' : 'Procedure')
-                      : code.reason || 'Not a known code'}
-                  </span>
-                  <Pill tone={code.status === 'valid' ? 'ok' : 'bad'}>{code.status === 'valid' ? 'Valid' : 'Not found'}</Pill>
-                </div>
-              ))}
-              <div className="row-actions">
-                <span className="muted small">Checks the codes the way an insurer would.</span>
-                <button type="button" className="ghost-btn" disabled={anyBusy} onClick={() => void claim.run(() => visitsApi.checkClaim(id))}>
-                  {claim.busy ? 'Checking…' : claim.result ? 'Check again' : 'Check the claim'}
-                </button>
-              </div>
-              {claim.result?.clean && <Note tone="ok">Clean — nothing to fix.</Note>}
-              {claim.result &&
-                !claim.result.clean &&
-                claim.result.findings.map((finding, index) => (
-                  <div className="mock-row code-row" key={index}>
-                    <Pill tone="warn">{findingLabels[finding.category] ?? 'Finding'}</Pill>
-                    <span className="grow">{finding.message}</span>
-                    <span className="mono muted">{finding.carcCode}</span>
-                  </div>
-                ))}
-              {claim.result && !claim.result.clean && claim.result.findings.length === 0 && (
-                <Note tone="bad">The claim would be turned down, but no reason came back.</Note>
-              )}
-              {claim.error && <Note tone="bad">Claim check failed. {claim.error}</Note>}
-              <div className="mock-note">Sample codes and sample rules. Nothing is submitted.</div>
+              <CodesAndClaim visit={visit} disabled={anyBusy} />
+              <NavLink className="text-link small" to="/coding">
+                See every finished visit on the Coding screen
+              </NavLink>
             </>
           )}
 
           <h3 className="block-title">Summary</h3>
           {visit.summary && (
-            <div className="mock-row">
+            <div className="line">
               <span>{visit.summary}</span>
             </div>
           )}
           <div className="row-actions">
             <span className="muted small">Two plain sentences, written by AI.</span>
-            <button type="button" className="ghost-btn" disabled={anyBusy} onClick={async () => updated(await summary.run(() => visitsApi.summarizeVisit(id)))}>
+            <button type="button" className="btn" disabled={anyBusy} onClick={async () => updated(await summary.run(() => visitsApi.summarizeVisit(id)))}>
               {summary.busy ? 'Writing…' : visit.summary ? 'Write again' : 'Write summary'}
             </button>
           </div>
@@ -395,7 +357,7 @@ function Detail({ id, timeZone, onChanged, onClose }: { id: string; timeZone?: s
                     <span className="btn-pair">
                       <button
                         type="button"
-                        className="solid-btn"
+                        className="btn btn-primary"
                         disabled={anyBusy}
                         onClick={async () => {
                           updated(await cancel.run(() => visitsApi.cancelVisit(id)));
@@ -404,7 +366,7 @@ function Detail({ id, timeZone, onChanged, onClose }: { id: string; timeZone?: s
                       >
                         {cancel.busy ? 'Cancelling…' : 'Yes, cancel'}
                       </button>
-                      <button type="button" className="ghost-btn" disabled={anyBusy} onClick={() => setConfirmCancel(false)}>
+                      <button type="button" className="btn" disabled={anyBusy} onClick={() => setConfirmCancel(false)}>
                         Keep it
                       </button>
                     </span>
@@ -412,7 +374,7 @@ function Detail({ id, timeZone, onChanged, onClose }: { id: string; timeZone?: s
                 ) : (
                   <>
                     <span className="muted small">The patient is not told unless you send a message.</span>
-                    <button type="button" className="ghost-btn danger" disabled={anyBusy} onClick={() => setConfirmCancel(true)}>
+                    <button type="button" className="btn danger" disabled={anyBusy} onClick={() => setConfirmCancel(true)}>
                       Cancel visit
                     </button>
                   </>
@@ -457,26 +419,30 @@ export function Visits() {
 
   return (
     <div className="screen">
-      <div className="screen-head">
-        <div>
-          <h1>Visits</h1>
-          <p className="muted">
+      <PageHead
+        title="Visits"
+        lede={
+          <>
             {range === 'upcoming' ? 'Today and what is coming up.' : 'Every visit, oldest first.'}
-            {timeZone ? ` Times are in the clinic’s time zone (${timeZone.replace(/_/g, ' ')}).` : ''}
-          </p>
-        </div>
-        <div className="btn-pair">
-          <button type="button" className="ghost-btn" onClick={() => setRange(range === 'upcoming' ? 'all' : 'upcoming')}>
-            {range === 'upcoming' ? 'Show past visits' : 'Hide past visits'}
-          </button>
-          <button type="button" className="solid-btn" onClick={() => { setAdding(true); setOpen(null); }}>
-            New visit
-          </button>
-        </div>
-      </div>
+            {timeZone ? ` Times are in the clinic’s time zone (${timeZone.replace(/_/g, ' ')}).` : ''} Pick a visit to price it,
+            remind the patient or finish it.
+          </>
+        }
+        actions={
+          <>
+            <button type="button" className="btn" aria-pressed={range === 'all'} onClick={() => setRange(range === 'upcoming' ? 'all' : 'upcoming')}>
+              {range === 'upcoming' ? 'Show past visits' : 'Hide past visits'}
+            </button>
+            <button type="button" className="btn btn-primary" onClick={() => { setAdding(true); setOpen(null); }}>
+              New visit
+            </button>
+          </>
+        }
+      />
+      <WhatThisShows screen="visits" />
 
       <div className={open || adding ? 'split-view has-side' : 'split-view'}>
-        <div className="window flat">
+        <div className="table-card">
           <div className="table">
             <div className="tr th">
               <span>Time</span>
@@ -488,7 +454,15 @@ export function Visits() {
             {visits.loading && !visits.data && <Loading>Loading visits…</Loading>}
             {visits.error && <Failed message={visits.error} retry={visits.reload} />}
             {visits.data && days.length === 0 && (
-              <Empty>{range === 'upcoming' ? 'No visits today or coming up. Book one with “New visit”.' : 'No visits yet.'}</Empty>
+              <Empty
+                action={
+                  <button type="button" className="btn btn-primary" onClick={() => { setAdding(true); setOpen(null); }}>
+                    Book a visit
+                  </button>
+                }
+              >
+                {range === 'upcoming' ? 'Nothing booked for today or later. Book a visit to fill the schedule.' : 'No visits yet. Book one to start.'}
+              </Empty>
             )}
             {days.map(day => (
               <React.Fragment key={day.key}>

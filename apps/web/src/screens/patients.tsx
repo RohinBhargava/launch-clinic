@@ -2,6 +2,7 @@ import { demoLocked } from '../config';
 import React, { useState } from 'react';
 import { messageOf, visitsApi, type NewPatient, type Patient } from '../api';
 import { Empty, Failed, Loading, Note, useAction, useLoad } from '../ui';
+import { PageHead, WhatThisShows } from '../shell';
 
 type Reveal = { busy?: boolean; error?: string; record?: Patient; at?: string };
 
@@ -14,7 +15,7 @@ function AddPatient({ onDone, onClose }: { onDone: (patient: Patient) => void; o
     setForm({ ...form, [key]: event.target.value });
   return (
     <form
-      className="mock wide-mock"
+      className="panel"
       onSubmit={async event => {
         event.preventDefault();
         const notes = form.notes?.trim();
@@ -24,7 +25,7 @@ function AddPatient({ onDone, onClose }: { onDone: (patient: Patient) => void; o
     >
       <div className="panel-head">
         <span>Add patient</span>
-        <button type="button" className="ghost-btn" onClick={onClose}>
+        <button type="button" className="btn" onClick={onClose}>
           Close
         </button>
       </div>
@@ -56,7 +57,7 @@ function AddPatient({ onDone, onClose }: { onDone: (patient: Patient) => void; o
       </label>
       <div className="row-actions">
         <span className="muted small">Private fields are stored encrypted.</span>
-        <button className="solid-btn" disabled={create.busy}>
+        <button className="btn btn-primary" disabled={create.busy}>
           {create.busy ? 'Adding…' : 'Add patient'}
         </button>
       </div>
@@ -85,19 +86,20 @@ export function Patients() {
 
   return (
     <div className="screen">
-      <div className="screen-head">
-        <div>
-          <h1>Patients</h1>
-          <p className="muted">Private details load hidden. Showing them is recorded.</p>
-        </div>
-        <button type="button" className="solid-btn" onClick={() => { setAdding(true); setAdded(''); }}>
-          Add patient
-        </button>
-      </div>
+      <PageHead
+        title="Patients"
+        lede="Private details load hidden. Showing one is written down."
+        actions={
+          <button type="button" className="btn btn-primary" onClick={() => { setAdding(true); setAdded(''); }}>
+            Add patient
+          </button>
+        }
+      />
+      <WhatThisShows screen="patients" />
       {added && <Note tone="ok">{added} was added.</Note>}
 
       <div className={adding ? 'split-view has-side' : 'split-view'}>
-        <div className="window flat">
+        <div className="table-card">
           <div className="table">
             <div className="tr tr-patients th">
               <span>Name</span>
@@ -107,7 +109,17 @@ export function Patients() {
             </div>
             {patients.loading && !patients.data && <Loading>Loading patients…</Loading>}
             {patients.error && <Failed message={patients.error} retry={patients.reload} />}
-            {patients.data && patients.data.length === 0 && <Empty>No patients yet. Add one to get started.</Empty>}
+            {patients.data && patients.data.length === 0 && (
+              <Empty
+                action={
+                  <button type="button" className="btn btn-primary" onClick={() => { setAdding(true); setAdded(''); }}>
+                    Add a patient
+                  </button>
+                }
+              >
+                This clinic has no patients yet. Add a made-up one to start.
+              </Empty>
+            )}
             {(patients.data ?? []).map(patient => {
               const state = reveals[patient.id];
               return (
@@ -118,11 +130,11 @@ export function Patients() {
                     <span className="mono muted">{patient.phoneMasked}</span>
                     <span className="row-end">
                       {state?.record ? (
-                        <button type="button" className="ghost-btn" onClick={() => hide(patient.id)}>
+                        <button type="button" className="btn" onClick={() => hide(patient.id)}>
                           Hide
                         </button>
                       ) : (
-                        <button type="button" className="ghost-btn" disabled={state?.busy} onClick={() => reveal(patient.id)}>
+                        <button type="button" className="btn" disabled={state?.busy} onClick={() => reveal(patient.id)}>
                           {state?.busy ? 'Loading…' : 'Reveal'}
                         </button>
                       )}
@@ -135,25 +147,25 @@ export function Patients() {
                   )}
                   {state?.record && (
                     <div className="reveal">
-                      <div className="mock-row">
+                      <div className="line">
                         <span className="muted label">Date of birth</span>
                         <span className="mono">{state.record.dateOfBirth}</span>
                       </div>
-                      <div className="mock-row">
+                      <div className="line">
                         <span className="muted label">Phone</span>
                         <span className="mono">{state.record.phone}</span>
                       </div>
-                      <div className="mock-row">
+                      <div className="line">
                         <span className="muted label">Email</span>
                         <span className="mono clip">{state.record.email}</span>
                       </div>
                       {state.record.notes && (
-                        <div className="mock-row">
+                        <div className="line">
                           <span className="muted label">Notes</span>
                           <span>{state.record.notes}</span>
                         </div>
                       )}
-                      <div className="mock-note">Reveal recorded · {state.at}</div>
+                      <div className="fine">Reveal recorded · {state.at}</div>
                     </div>
                   )}
                 </React.Fragment>
