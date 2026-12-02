@@ -149,3 +149,14 @@ later). Every schema change on this branch is a new migration: unique
 constraints and indexes the initial migrations lack are added by later
 migrations (built concurrently on existing tables), and rollback steps exist
 for every migration written since.
+
+### Pre-launch hardening: visits `Migration20261202160754`
+
+This migration moves the replaced values (`previous_values`) out of
+`phi_audit_event` into the erasable `phi_record_history`, keeping a keyed
+digest on each audit row. To do that it briefly lifts the append-only trigger
+and rewrites existing audit rows, 500 at a time, then reinstates the trigger.
+Rohin decided to keep it (2026-12-02) as pre-launch hardening: the app holds no
+real data yet, and the migration has only run on scratch databases. It is a
+one-time move, not a pattern: after launch, audit rows are never rewritten,
+and any later change to the audit trail must leave existing rows as they are.
