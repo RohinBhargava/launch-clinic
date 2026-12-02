@@ -15,7 +15,10 @@ import type {
   DenialReasonCategory as MockDenialReasonCategory,
   ScrubbingFinding
 } from '@forklaunch/implementation-cac-base/services';
-import { EntityManager } from '@mikro-orm/postgresql';
+import {
+  EntityManager,
+  UniqueConstraintViolationException
+} from '@mikro-orm/postgresql';
 import { normalizeCode } from '../domain/codeNormalization';
 import { ClaimStatus } from '../domain/enum/claimStatus.enum';
 import { CodeSetProviderType } from '../domain/enum/codeSetProviderType.enum';
@@ -71,6 +74,21 @@ export class ClaimService {
       return null;
     }
 
+    // One claim per encounter: building again (a retried request, a double
+    // submit) answers with the claim that already exists.
+    const existing = await this.findClaimForEncounter(organizationId, encounter.id);
+    if (existing) {
+      recordPhiAudit(this.em, {
+        organizationId,
+        actorId,
+        action: 'read',
+        entityType: 'Claim',
+        recordId: existing.id
+      });
+      await this.em.flush();
+      return existing;
+    }
+
     // Resolved once, here, and never again for this claim (§5's "historical
     // claims are never retroactively recoded" rule) — a CodeSetLicense flip
     // to active only affects claims built *after* the flip. scrubClaim
@@ -109,7 +127,17 @@ export class ClaimService {
       entityType: 'Claim',
       recordId: claim.id
     });
-    await this.em.flush();
+    try {
+      await this.em.flush();
+    } catch (error) {
+      // Lost a race with a concurrent build of the same encounter
+      // (claim_encounter_id_unique): answer with the claim that won.
+      if (!(error instanceof UniqueConstraintViolationException)) throw error;
+      this.em.clear();
+      const winner = await this.findClaimForEncounter(organizationId, encounter.id);
+      if (!winner) throw error;
+      return winner;
+    }
 
     this.otel.info('Built claim from encounter', {
       claimId: claim.id,
@@ -118,6 +146,13 @@ export class ClaimService {
     });
 
     return claim;
+  }
+
+  private findClaimForEncounter(
+    organizationId: string,
+    encounterId: string
+  ): Promise<Claim | null> {
+    return this.em.findOne(Claim, { encounter: encounterId, organizationId });
   }
 
   async scrubClaim(

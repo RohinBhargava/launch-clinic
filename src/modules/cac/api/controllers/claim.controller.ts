@@ -12,7 +12,6 @@ import {
   string,
   uuid
 } from '@launch-clinic/core';
-import { UniqueConstraintViolationException } from '@mikro-orm/core';
 import { ci, tokens } from '../../bootstrapper';
 
 const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
@@ -71,36 +70,23 @@ export const buildClaim = handlers.post(
         status: string,
         codeSetType: string
       },
-      404: string,
-      409: string
+      404: string
     }
   },
   async (req, res) => {
     const { encounterId } = req.body;
     const organizationId = req.session?.organizationId;
     openTelemetryCollector.debug('Building claim', { encounterId });
-    try {
-      const claim = await serviceFactory({
-        context: { tenantId: organizationId }
-      }).buildClaim(organizationId, encounterId, req.session.sub);
-      if (!claim) {
-        res.status(404).send(`Encounter '${encounterId}' not found`);
-        return;
-      }
-      res
-        .status(200)
-        .json({ id: claim.id, status: claim.status, codeSetType: claim.codeSetType });
-    } catch (error: unknown) {
-      // One claim per encounter (claim_encounter_id_unique, migrations/) —
-      // a double-submit races two claims from the same encounter otherwise.
-      if (error instanceof UniqueConstraintViolationException) {
-        res
-          .status(409)
-          .send(`A claim already exists for encounter '${encounterId}'`);
-        return;
-      }
-      throw error;
+    const claim = await serviceFactory({
+      context: { tenantId: organizationId }
+    }).buildClaim(organizationId, encounterId, req.session.sub);
+    if (!claim) {
+      res.status(404).send(`Encounter '${encounterId}' not found`);
+      return;
     }
+    res
+      .status(200)
+      .json({ id: claim.id, status: claim.status, codeSetType: claim.codeSetType });
   }
 );
 

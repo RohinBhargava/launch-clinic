@@ -90,9 +90,17 @@ item says what to do and what it unlocks.
   keep the framework's per-process replay cache until the CLI allows it.
 - The framework's HTTP instrumentation records full request URLs (query
   strings included) on spans; it has no hook in the app to drop them.
-- Two-factor secrets (`TwoFactor`) declare no retention: the framework's
-  retention runs on row age, and deleting an active enrollment would lock its
-  user out. They are removed with the user (erasure) instead.
+- Users (`User`) and two-factor secrets (`TwoFactor`) declare no retention:
+  `RetentionPolicy` in `@forklaunch/core` 4.1.1 has only `duration` and
+  `action` and always measures from `createdAt`, so any policy would delete
+  or anonymize active accounts (and lock users with two-step sign-in out).
+  The right policy, "delete N days after the account is closed", needs the
+  framework to key retention on another date column (for example a
+  `closedAt`). Until then accounts and their secrets are removed by erasure.
+- The platform dashboard's test-auth console reads the session token, the
+  JWT and the email from the `/test-callback` redirect's URL fragment
+  (`client/hooks/use-test-auth.ts` in forklaunch-platform). Moving them out of
+  the URL (a one-time code exchanged by POST) needs that page changed too.
 - The ecommerce blueprint's base types (`@forklaunch/implementation-ecommerce-base`)
   fix `Cart.customerId` and `Order.customerId` to plain strings, so they cannot
   be classified `pii` (encrypted, blind-indexed) without the framework's types
@@ -126,3 +134,8 @@ item says what to do and what it unlocks.
 - **Assistant migration contract step.** After every assistant instance runs
   this release, ship the follow-up that makes `assistant_record.organization_id`
   and `user_id` NOT NULL (`docs/runbooks/database-migrations.md`).
+- Development-only advisories (glob 10.5.0, minimatch 9.0.9 / 10.2.6) come
+  from `testcontainers` → `archiver` → `archiver-utils` (latest still pins
+  `glob@^10`) and `typedoc` (latest pins `minimatch@^10`). No released parent
+  takes the fixed versions yet; they clear when those packages upgrade
+  (no overrides or release-age exemptions used).

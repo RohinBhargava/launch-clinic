@@ -18,6 +18,7 @@ import {
 import { ProcessedJob } from './persistence/entities/processedJob.entity';
 import { Order } from './persistence/entities/order.entity';
 import {
+  jitteredBackoffMs,
   recordJobOutcome,
   runJobInTraceContext
 } from '@launch-clinic/monitoring';
@@ -46,6 +47,7 @@ const processOrderEvents: WorkerProcessFunction<OrderEventRecord> = async (
   events
 ) => {
   const failedEvents: { value: OrderEventRecord; error: Error }[] = [];
+  const itemsByOrder = await loadOrderItems(events);
 
   for (const event of events) {
     const started = performance.now();
@@ -54,7 +56,7 @@ const processOrderEvents: WorkerProcessFunction<OrderEventRecord> = async (
         ORDER_EVENTS_QUEUE,
         event.id,
         event.traceContext,
-        () => processOrderEvent(event)
+        () => processOrderEvent(event, itemsByOrder.get(event.orderId))
       );
       event.processed = true;
       recordJobOutcome(
@@ -86,7 +88,28 @@ const processOrderEvents: WorkerProcessFunction<OrderEventRecord> = async (
  * redelivered event (the queue retries failures, and a crash after commit
  * redelivers the batch) finds its row, rolls back and changes nothing.
  */
-async function processOrderEvent(event: OrderEventRecord): Promise<void> {
+type OrderItems = OrderEventRecord['items'];
+
+/** The items of every order in the batch, read in one query. */
+async function loadOrderItems(
+  events: OrderEventRecord[]
+): Promise<Map<string, OrderItems>> {
+  const orderIds = [...new Set(events.map((event) => event.orderId))];
+  if (orderIds.length === 0) return new Map();
+  const orders = await entityManagerFactory().find(
+    Order,
+    { id: { $in: orderIds } },
+    { fields: ['id', 'items'] }
+  );
+  return new Map(
+    orders.map((order) => [order.id, order.items as unknown as OrderItems])
+  );
+}
+
+async function processOrderEvent(
+  event: OrderEventRecord,
+  orderItems?: OrderItems
+): Promise<void> {
   openTelemetryCollector.info('Processing order event', {
     jobId: event.id,
     orderId: event.orderId,
@@ -117,14 +140,10 @@ async function processOrderEvent(event: OrderEventRecord): Promise<void> {
           })
         );
         await innerEm.flush();
-        // The job carries the order id; the items come from the order
-        // (events queued by an earlier release still carry their own).
-        const order = await innerEm.findOne(
-          Order,
-          { id: event.orderId },
-          { fields: ['items'] }
-        );
-        const items = order?.items ?? event.items;
+        // The job carries the order id; the items come from the order, read
+        // for the whole batch at once (events queued by an earlier release
+        // still carry their own).
+        const items = orderItems ?? event.items;
         for (const item of items) {
           await inventoryService.adjustStock(
             {
@@ -197,24 +216,46 @@ const processFailures: WorkerFailureHandler<OrderEventRecord> = async (
       'dead_lettered',
       0
     );
+    await keepDeadLetteredEventWithRetry(event.value);
+  }
+};
+
+/** Attempts to write a dead-lettered event to the failed set before giving up. */
+export const DEAD_LETTER_WRITE_ATTEMPTS = 4;
+
+/**
+ * Keeps an exhausted event in the failed set, retrying the write with
+ * exponential backoff and jitter. The event itself is never re-queued: its
+ * retries are spent, so running it again would bypass the retry limit.
+ */
+async function keepDeadLetteredEventWithRetry(
+  event: OrderEventRecord
+): Promise<void> {
+  for (let attempt = 1; attempt <= DEAD_LETTER_WRITE_ATTEMPTS; attempt++) {
     try {
-      await keepDeadLetteredEvent(event.value);
+      await keepDeadLetteredEvent(event);
+      return;
     } catch (error) {
-      // The failed set could not be written: put the event back on the queue
-      // rather than lose it; the next pass tries to keep it again.
+      const last = attempt === DEAD_LETTER_WRITE_ATTEMPTS;
       openTelemetryCollector.error(
-        'Exhausted order event could not be kept for inspection; re-queued',
+        last
+          ? 'Exhausted order event could not be kept for inspection'
+          : 'Keeping an exhausted order event failed; retrying',
         {
-          'correlation.id': event.value.traceContext?.correlationId,
-          jobId: event.value.id,
-          orderId: event.value.orderId,
+          'correlation.id': event.traceContext?.correlationId,
+          jobId: event.id,
+          orderId: event.orderId,
+          attempt,
           ...errorFields(error)
         }
       );
-      await orderEventProducerFactory().enqueueJob(event.value);
+      if (last) return;
+      await new Promise((resolve) =>
+        setTimeout(resolve, jitteredBackoffMs(attempt, 250, 4_000))
+      );
     }
   }
-};
+}
 
 async function keepDeadLetteredEvent(event: OrderEventRecord): Promise<void> {
   const em = entityManagerFactory();
@@ -232,7 +273,6 @@ async function keepDeadLetteredEvent(event: OrderEventRecord): Promise<void> {
   });
 }
 
-const orderEventProducerFactory = ci.scopedResolver(tokens.OrderEventProducer);
 const orderEventConsumerFactory = ci.resolve(tokens.OrderEventConsumer);
 const consumer = orderEventConsumerFactory(processOrderEvents, processFailures);
 

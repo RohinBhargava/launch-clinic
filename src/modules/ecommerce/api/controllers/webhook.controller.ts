@@ -4,6 +4,7 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
+import { MAX_WEBHOOK_BODY_BYTES } from '../../domain/utils/webhookLimits.util';
 import { randomUUID } from 'node:crypto';
 import { handlers, schemaValidator, string, unknown } from '../../schema';
 import { OrderStatus } from '@forklaunch/interfaces-ecommerce/types';
@@ -202,6 +203,10 @@ export const handleStripeWebhook = handlers.post(
       res.status(400).send('Missing request body or stripe-signature header');
       return;
     }
+    if (rawBody.length > MAX_WEBHOOK_BODY_BYTES) {
+      res.status(400).send('Webhook body too large');
+      return;
+    }
 
     let event: Stripe.Event;
     try {
@@ -391,6 +396,10 @@ export const handlePaypalWebhook = handlers.post(
     const rawBody = (req as { _rawBody?: Buffer })._rawBody;
     if (!rawBody) {
       res.status(400).send('Missing request body');
+      return;
+    }
+    if (rawBody.length > MAX_WEBHOOK_BODY_BYTES) {
+      res.status(400).send('Webhook body too large');
       return;
     }
 

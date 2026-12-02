@@ -124,6 +124,36 @@ It never receives a name, a date of birth or the note.
 | `DEMO_SEED_SECRET` | Signs the demo seed and reset when a person starts them |
 | `PRICING_TENANT_ID` | The tenant the fee schedule is loaded for. It is one schedule for the whole deployment, so every clinic is priced from it |
 
+## Test it
+
+Install the dependencies once (the root, the services workspace and the
+website each have their own lockfile):
+
+```bash
+pnpm install
+pnpm --dir src/modules install
+pnpm --dir apps/web install
+```
+
+Then:
+
+```bash
+pnpm test                          # every service's tests (vitest, with coverage floors) and the Rust tests
+pnpm --dir src/modules vitest run visits   # one service's tests
+cargo test -p pricing              # the pricing service on its own
+pnpm run build                     # Rust, every module, and the website
+pnpm run lint                      # oxlint and clippy
+pnpm --dir apps/web build          # the website's type check and build
+pnpm check:tls                     # nothing turns TLS certificate verification off
+```
+
+The service tests start their own PostgreSQL and Redis in Docker
+(testcontainers), so Docker must be running; they read each module's
+`.env.test`. The pricing database tests run when `DATABASE_URL` and
+`TENANT_ID` point at a migrated database. CI (`.github/workflows/ci.yml`)
+runs the same build, lint and tests on every pull request, and
+`.github/workflows/dependencies.yml` audits dependencies.
+
 ## The demo data, and the public demo
 
 The demo data is loaded by the services themselves, the same way on your

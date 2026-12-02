@@ -36,3 +36,9 @@ Pending contract steps:
   `visit_date_sealed` is null (rows the old release wrote during the rollout,
   same batched copy as `214403`), then `alter column "visit_date_sealed" set
   not null` and drop `visit_date`.
+
+## Pending contract steps (next release)
+
+- visits: drop `phi_audit_event.record_id`, `phi_audit_event.previous_values`
+  and the old `(organization_id, record_id, occurred_at)` index, once every
+  visits instance writes audit links (`phi_audit_link`).

@@ -37,6 +37,18 @@ export function forkPostgresEm(setup: TestSetupResult): EntityManager {
 }
 
 dotenv.config({ path: path.join(__dirname, '../../.env.test') });
+// Test-only settings, so the suite runs from a fresh clone (CI) without the
+// git-ignored .env.test; a local .env.test still overrides them.
+const TEST_DEFAULTS: Record<string, string> = {
+  DATABASE_TYPE: 'postgresql',
+  MIGRATIONS_PATH: '../migrations-postgresql',
+  ENCRYPTION_KEY: 'test-encryption-key-not-a-real-secret',
+  DB_SSL: 'false'
+};
+for (const [name, value] of Object.entries(TEST_DEFAULTS)) {
+  process.env[name] ??= value;
+}
+
 
 // Compliance entities (Patient, CodeSetLicense, ...) require a registered
 // field encryptor before any entity module is imported.

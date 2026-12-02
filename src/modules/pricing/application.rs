@@ -13,14 +13,17 @@ use forklaunch_axum::native::{ApplicationResult, NativeApplication};
 pub fn http_router(state: AppState) -> ApplicationResult<Router> {
     let registry = contracts::registry();
     // DOCS_PATH is a suffix, matching the TypeScript service convention.
-    let router = native::with_docs(
-        routes::router()?,
-        &registry,
-        &format!("/api/{}{}", state.config.version, state.config.docs_path),
-        &state.config.version,
-    )?
-    .with_state(state)
-    .layer(axum::middleware::map_response(security_headers));
+    let routes = if state.config.docs_enabled {
+        native::with_docs(
+            routes::router()?,
+            &registry,
+            &format!("/api/{}{}", state.config.version, state.config.docs_path),
+            &state.config.version,
+        )?
+    } else {
+        routes::router()?
+    };
+    let router = routes.with_state(state).layer(axum::middleware::map_response(security_headers));
     Ok(router)
 }
 

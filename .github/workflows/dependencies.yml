@@ -31,6 +31,9 @@ jobs:
       - name: Audit the web app
         working-directory: apps/web
         run: pnpm audit --prod --audit-level high
+      # Nothing turns TLS certificate verification off.
+      - name: TLS certificate checks are not disabled
+        run: node scripts/check-tls-verification.mjs
       # One version of each shared library across the workspaces.
       - name: Shared libraries are on one version
         run: node scripts/check-dependency-alignment.mjs

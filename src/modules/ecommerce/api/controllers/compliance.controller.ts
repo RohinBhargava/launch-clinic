@@ -11,6 +11,7 @@ import { ci, tokens } from '../../bootstrapper';
 import { STORE_ENCRYPTION_TENANT } from '../../domain/utils/storeEncryptionTenant.util';
 
 const complianceDataService = ci.resolve(tokens.ComplianceDataService);
+const customerErasure = ci.scopedResolver(tokens.CustomerErasureService);
 const JWKS_PUBLIC_KEY_URL = ci.resolve(tokens.JWKS_PUBLIC_KEY_URL);
 
 // Store rows (orders) are sealed under the store's own tenant, so the walk
@@ -25,6 +26,8 @@ export const eraseUserData = handlers.delete(
   }),
   async (req, res) => {
     const { userId } = req.params;
+    const derived = customerErasure();
+    const orderIds = await derived.orderIdsOf(userId);
     const result = await complianceDataService.erase(userId, STORE_SCOPE);
     if (result.failures.length > 0) {
       throw new Error(
@@ -32,14 +35,18 @@ export const eraseUserData = handlers.delete(
       );
     }
 
-    if (result.recordsDeleted === 0) {
+    const { paymentsDeleted } = await derived.eraseDerivedCopies(orderIds);
+
+    if (result.recordsDeleted === 0 && paymentsDeleted === 0) {
       res.status(404).send('User not found or no PII data to erase');
       return;
     }
 
     res.status(200).json({
-      entitiesAffected: result.entitiesAffected,
-      recordsDeleted: result.recordsDeleted
+      entitiesAffected: paymentsDeleted
+        ? [...result.entitiesAffected, 'Payment']
+        : result.entitiesAffected,
+      recordsDeleted: result.recordsDeleted + paymentsDeleted
     });
   }
 );

@@ -680,7 +680,7 @@ describe('cac-base end-to-end (real Postgres + Redis via testcontainers)', () =>
       expect(forThisClaim).toHaveLength(1);
     });
 
-    it('rejects a second claim built from the same encounter', async () => {
+    it('a retried build returns the same claim instead of creating a second', async () => {
       const em = forkPostgresEm(setup);
       const encounterId = await seedEncounter(em, {
         mrn: 'E2E-DUPCLAIM-001',
@@ -700,7 +700,14 @@ describe('cac-base end-to-end (real Postgres + Redis via testcontainers)', () =>
         body: { encounterId },
         token: jwt
       });
-      expect(second.status).toBe(409);
+      expect(second.status).toBe(200);
+      expect((second.body as { id: string }).id).toBe(
+        (first.body as { id: string }).id
+      );
+      const claims = await forkPostgresEm(setup)
+        .getConnection()
+        .execute(`select count(*)::int as n from claim where encounter_id = ?`, [encounterId]);
+      expect((claims as Array<{ n: number }>)[0].n).toBe(1);
     });
 
     it('returns 404 building a claim from a nonexistent encounter', async () => {

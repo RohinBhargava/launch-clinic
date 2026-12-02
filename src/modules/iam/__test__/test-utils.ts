@@ -22,6 +22,20 @@ export { TEST_TOKENS, TestSetupResult };
 let harness: BlueprintTestHarness;
 
 dotenv.config({ path: path.join(__dirname, '../.env.test') });
+// Test-only settings, so the suite runs from a fresh clone (CI) without the
+// git-ignored .env.test; a local .env.test still overrides them.
+const TEST_DEFAULTS: Record<string, string> = {
+  DATABASE_TYPE: 'postgresql',
+  MIGRATIONS_PATH: '../migrations-postgresql',
+  BETTER_AUTH_SECRET: 'test-better-auth-secret-key-for-testing',
+  CORS_ORIGINS: 'http://localhost:3000',
+  ENCRYPTION_KEY: 'test-encryption-key-not-a-real-secret',
+  DB_SSL: 'false'
+};
+for (const [name, value] of Object.entries(TEST_DEFAULTS)) {
+  process.env[name] ??= value;
+}
+
 
 const migrationsPath = path.join(__dirname, '../migrations');
 // A generated app starts with an empty migrations directory (`pnpm

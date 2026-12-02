@@ -35,7 +35,25 @@ type ImportProduct = Schema<typeof ImportProductSchema, SchemaValidator>;
  * and by the demo seed (demo.controller.ts), which loads the sample catalog
  * from inside the service.
  */
+/** Products imported per batch: each batch is looked up and written on its own. */
+export const IMPORT_BATCH_SIZE = 50;
+
 export async function importProducts(
+  products: ImportProduct[]
+): Promise<{ productsImported: number; variantsImported: number }> {
+  let productsImported = 0;
+  let variantsImported = 0;
+  for (let start = 0; start < products.length; start += IMPORT_BATCH_SIZE) {
+    const batch = await importBatch(
+      products.slice(start, start + IMPORT_BATCH_SIZE)
+    );
+    productsImported += batch.productsImported;
+    variantsImported += batch.variantsImported;
+  }
+  return { productsImported, variantsImported };
+}
+
+async function importBatch(
   products: ImportProduct[]
 ): Promise<{ productsImported: number; variantsImported: number }> {
   let productsImported = 0;

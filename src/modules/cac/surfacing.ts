@@ -78,13 +78,10 @@ import { universalSdk } from '@forklaunch/universal-sdk';
 // IAM's live OpenAPI spec, so the type here is a compile-time convenience,
 // not something IAM has to conform to structurally.
 //
-// Results are cached via AuthCacheService (§12 item 8, closed) — a 5min
-// TTL, Redis-backed, same shape iam-base's own pattern uses — so repeat
-// requests from the same user within the window skip the IAM round-trip
-// entirely. A cache miss or lookup error falls through to the live IAM
-// call unchanged; a cache write failure is swallowed by AuthCacheService
-// itself (fail-open — caching is a perf optimization, never a correctness
-// dependency).
+// Roles and permissions are read from IAM on every request and never
+// cached here, the same as the IAM surfacing the other services use: a role
+// change, a removed member or an erased user takes effect at once, with no
+// copy left behind in this service.
 interface IamSurfaceSdk {
   user: {
     surfacePermissions: (args: {
@@ -124,16 +121,11 @@ export function createSurfacePermissions(params: {
   hmacSecretKey: string;
   otel: SurfaceLogger;
 }): (payload: { sub?: string }) => Promise<Set<string>> {
-  const { authCacheService, iamUrl, hmacSecretKey, otel } = params;
+  const { iamUrl, hmacSecretKey, otel } = params;
 
   return async (payload) => {
     if (!payload.sub) {
       return new Set<string>();
-    }
-
-    const cached = await authCacheService.getCachedPermissions(payload.sub);
-    if (cached) {
-      return cached;
     }
 
     try {
@@ -157,7 +149,6 @@ export function createSurfacePermissions(params: {
       const permissions = new Set(
         response.response.map((permission) => permission.slug)
       );
-      await authCacheService.setCachedPermissions(payload.sub, permissions);
       return permissions;
     } catch (error) {
       logSurfaceFailure(otel, 'surfacePermissions', error);
@@ -172,16 +163,11 @@ export function createSurfaceRoles(params: {
   hmacSecretKey: string;
   otel: SurfaceLogger;
 }): (payload: { sub?: string }) => Promise<Set<string>> {
-  const { authCacheService, iamUrl, hmacSecretKey, otel } = params;
+  const { iamUrl, hmacSecretKey, otel } = params;
 
   return async (payload) => {
     if (!payload.sub) {
       return new Set<string>();
-    }
-
-    const cached = await authCacheService.getCachedRoles(payload.sub);
-    if (cached) {
-      return cached;
     }
 
     try {
@@ -203,7 +189,6 @@ export function createSurfaceRoles(params: {
       }
 
       const roles = new Set(response.response.map((role) => role.name));
-      await authCacheService.setCachedRoles(payload.sub, roles);
       return roles;
     } catch (error) {
       logSurfaceFailure(otel, 'surfaceRoles', error);

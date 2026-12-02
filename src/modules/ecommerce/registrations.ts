@@ -67,6 +67,7 @@ import { OrderCartLookupService } from './domain/services/orderCartLookup.servic
 import { PaymentOrderLookupService } from './domain/services/paymentOrderLookup.service';
 import { CatalogLookupService } from './domain/services/catalogLookup.service';
 import { ShopCartService } from './domain/services/shopCart.service';
+import { CustomerErasureService } from './domain/services/customerErasure.service';
 import { ProductRemovalService } from './domain/services/productRemoval.service';
 import { ForkOptions } from '@mikro-orm/core';
 import { EntityManager, MikroORM } from '@mikro-orm/postgresql';
@@ -664,6 +665,11 @@ const serviceDependencies = runtimeDependencies.chain({
    * shop routes — see ShopCartService's doc comment. Registered like the
    * lookups above.
    */
+  CustomerErasureService: {
+    lifetime: Lifetime.Scoped,
+    type: CustomerErasureService,
+    factory: ({ EntityManager }) => new CustomerErasureService(EntityManager)
+  },
   ProductRemovalService: {
     lifetime: Lifetime.Scoped,
     type: ProductRemovalService,

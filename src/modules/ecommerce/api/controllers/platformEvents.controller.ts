@@ -4,6 +4,7 @@ import {
   verifyPlatformEvent
 } from '@forklaunch/core/http';
 import { platformEventHandlers } from '../platformEvents';
+import { MAX_WEBHOOK_BODY_BYTES } from '../../domain/utils/webhookLimits.util';
 import { PlatformEventInProgressError } from '../platformEvents/payments';
 
 /**
@@ -21,9 +22,14 @@ export const receivePlatformEvent = handlers.post(
     summary: 'Receives a signed event from the ForkLaunch platform',
     params: { feature: string.max(64) },
     body: schemaValidator.unknown,
-    responses: { 200: string, 401: string, 404: string, 409: string }
+    responses: { 200: string, 400: string, 401: string, 404: string, 409: string }
   },
   async (req, res) => {
+    const rawBody = (req as { _rawBody?: Buffer })._rawBody;
+    if (rawBody && rawBody.length > MAX_WEBHOOK_BODY_BYTES) {
+      res.status(400).send('Event body too large');
+      return;
+    }
     const handler = platformEventHandlers[req.params.feature];
     if (!handler) {
       res.status(404).send(`No handler for ${req.params.feature} events`);
@@ -35,7 +41,7 @@ export const receivePlatformEvent = handlers.post(
         method: 'POST',
         path: `/platform-events/${req.params.feature}`,
         headers: req.headers as Record<string, string | string[] | undefined>,
-        body: (req as { _rawBody?: Buffer })._rawBody ?? req.body
+        body: rawBody ?? req.body
       });
     } catch (error) {
       if (error instanceof PlatformEventVerificationError) {
