@@ -301,6 +301,16 @@
       "indexes": [
         {
           "columnNames": [
+            "created_at"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "reminders_event_record_created_at_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
             "dead_lettered_at"
           ],
           "composite": false,
@@ -348,6 +358,17 @@
           "keyName": "reminders_event_record_visit_id_index",
           "primary": false,
           "unique": false
+        },
+        {
+          "columnNames": [
+            "created_at"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "reminders_event_record_waiting_created_at_index",
+          "primary": false,
+          "unique": false,
+          "where": "(processed = false) AND (dead_lettered_at IS NULL)"
         },
         {
           "columnNames": [

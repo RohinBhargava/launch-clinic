@@ -4,7 +4,7 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { optional, string, uuid } from '@forklaunch/validator/zod';
+import { string, uuid } from '@forklaunch/validator/zod';
 import {
   CreatePatientRequestSchema,
   ListPatientsQuerySchema,
@@ -72,7 +72,7 @@ export const patientsContract = {
       summary: 'Adds a patient to the clinic',
       access: 'protected',
       auth: staffWrite,
-      requestHeaders: { 'idempotency-key': optional(string.min(8).max(128)) },
+      requestHeaders: { 'idempotency-key': string.min(8).max(128) },
       body: CreatePatientRequestSchema,
       responses: { 201: PatientResponseSchema, ...failures }
     }

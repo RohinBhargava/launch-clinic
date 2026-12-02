@@ -20,7 +20,8 @@ export interface PatientsService {
   readPatient: (id: string) => Promise<Patient | null>;
   createPatient: (
     organizationId: string,
-    data: CreatePatientRequestDto
+    data: CreatePatientRequestDto,
+    idempotencyKey: string
   ) => Promise<PatientResponseDto>;
   setReminderPreferences: (
     id: string,

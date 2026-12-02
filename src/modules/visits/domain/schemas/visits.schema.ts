@@ -53,7 +53,6 @@ export const CreateVisitRequestSchema = {
 
 export const ListVisitsQuerySchema = {
   status: optional(enum_(VisitStatus)),
-  patientId: optional(uuid),
   // ISO 8601 bounds on scheduledAt
   from: optional(string.max(40)),
   to: optional(string.max(40)),
@@ -62,6 +61,12 @@ export const ListVisitsQuerySchema = {
   // Keyset paging: the id of the last visit of the previous page.
   after: optional(uuid),
   offset: optional(string.regex(/^\d{1,7}$/))
+};
+
+// One patient's visits: the patient is named in the body, never in the URL.
+export const PatientVisitsRequestSchema = {
+  patientId: uuid,
+  ...ListVisitsQuerySchema
 };
 
 // The schedule view: who, when and what kind of visit. No health details.

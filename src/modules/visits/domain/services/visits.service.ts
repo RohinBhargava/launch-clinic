@@ -15,7 +15,7 @@ import {
   UniqueConstraintViolationException
 } from '@mikro-orm/core';
 
-import { assertRecipientApproved } from '@launch-clinic/core';
+import { assertRecipientApproved, withDeadline } from '@launch-clinic/core';
 import {
   captureJobTraceContext,
   Metrics,
@@ -128,6 +128,9 @@ export function toVisitDto(visit: Visit): VisitResponseDto {
 // BaseVisitsService class that implements the VisitsService interface.
 // Its entity manager is bound to the signed-in user's clinic, so every query
 // here only ever sees that clinic's visits and patients.
+
+/** How long a summary waits for the model gateway before the attempt fails (and is retried). */
+export const SUMMARY_MODEL_TIMEOUT_MS = 60_000;
 export class BaseVisitsService implements VisitsService {
   private entityManager: EntityManager;
   private readonly openTelemetryCollector: OpenTelemetryCollector<Metrics>;
@@ -211,10 +214,13 @@ export class BaseVisitsService implements VisitsService {
     });
   }
 
-  listVisits = async (query: ListVisitsQueryDto): Promise<VisitSummaryDto[]> => {
+  listVisits = async (
+    query: ListVisitsQueryDto,
+    patientId?: string
+  ): Promise<VisitSummaryDto[]> => {
     const where: FilterQuery<Visit> = {};
     if (query.status) where.status = query.status;
-    if (query.patientId) where.patient = query.patientId;
+    if (patientId) where.patient = patientId;
     if (query.from || query.to)
       where.scheduledAt = {
         ...(query.from ? { $gte: parseDateTime(query.from, 'from') } : {}),
@@ -283,7 +289,7 @@ export class BaseVisitsService implements VisitsService {
   createVisit = async (
     organizationId: string,
     data: CreateVisitRequestDto,
-    idempotencyKey?: string
+    idempotencyKey: string
   ): Promise<VisitResponseDto> => {
     // A retried booking returns the visit the first attempt made: the same
     // Idempotency-Key, or (without one) the same patient at the same time.
@@ -332,7 +338,7 @@ export class BaseVisitsService implements VisitsService {
       durationMinutes: data.durationMinutes,
       status: VisitStatus.SCHEDULED,
       reason: data.reason,
-      idempotencyKey: idempotencyKey ?? null
+      idempotencyKey
     });
     this.entityManager.persist(visit);
     this.audit(visit, 'create');
@@ -656,6 +662,16 @@ export class BaseVisitsService implements VisitsService {
     await this.entityManager.flush();
     assertRecipientApproved('forklaunch-model-gateway', 'phi');
     const note = visit.clinicianNote?.deanon;
+    recordPhiAudit(this.entityManager, {
+      organizationId: visit.organizationId,
+      actorId: this.actorId,
+      action: 'disclose',
+      entityType: 'Visit',
+      recordId: visit.id,
+      recipient: 'forklaunch-model-gateway',
+      changedFields: ['visitType', 'reason', 'clinicianNote']
+    });
+    await this.entityManager.flush();
     // A job run again after a stall reuses the answer an earlier run kept,
     // so the model is asked at most once per job.
     let summary: string | null | undefined = job.result?.deanon ?? null;
@@ -663,7 +679,8 @@ export class BaseVisitsService implements VisitsService {
     if (!summary) try {
       // The managed model gateway: no provider key in this service, and for a
       // health app only models covered by the platform's agreement.
-      const reply = await this.clients.models().chat.completions.create({
+      const reply = await withDeadline(
+        this.clients.models().chat.completions.create({
         model: this.clients.summaryModel,
         // Two sentences. Without a limit the gateway sends the whole monthly
         // budget as the limit and the model refuses the call.
@@ -679,7 +696,10 @@ export class BaseVisitsService implements VisitsService {
             content: `Visit type: ${visit.visitType}\nReason for visit: ${visit.reason.deanon}\nClinician's note: ${note ?? 'none yet'}`
           }
         ]
-      });
+        }),
+        SUMMARY_MODEL_TIMEOUT_MS,
+        'model gateway'
+      );
       summary = reply.choices[0]?.message.content?.trim();
       // An empty answer is the gateway failing, like a 502.
       if (!summary) failure = Object.assign(new Error('empty summary'), { status: 502 });

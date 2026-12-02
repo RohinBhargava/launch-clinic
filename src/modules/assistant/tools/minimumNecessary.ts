@@ -37,6 +37,7 @@ export const ALLOWED_FIELDS: Record<string, readonly string[] | typeof ALL_FIELD
   visits__patients_get_patient: PATIENT_FIELDS,
   visits__patients_create_patient: PATIENT_FIELDS,
   visits__visits_list_visits: VISIT_FIELDS,
+  visits__visits_list_patient_visits: VISIT_FIELDS,
   visits__visits_get_visit: VISIT_FIELDS,
   visits__visits_create_visit: VISIT_FIELDS,
   visits__visits_cancel_visit: VISIT_FIELDS,

@@ -3,6 +3,7 @@
  * File: server.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
+import { reportError } from '@launch-clinic/monitoring';
 import { installGracefulShutdown } from '@launch-clinic/core';
 import { healthRouter } from './api/routes/health.routes';
 
@@ -114,11 +115,8 @@ async function startServer() {
 }
 
 startServer().catch((error) => {
-  openTelemetryCollector.error('Failed to start server', {
-    service: 'assistant',
-    'error.type': error instanceof Error ? error.name : typeof error,
-    'error.message': error instanceof Error ? error.message : String(error),
-    'error.stack': error instanceof Error ? error.stack : undefined
+  reportError(openTelemetryCollector, 'Failed to start server', error, {
+    service: 'assistant'
   });
   process.exit(1);
 });

@@ -28,6 +28,8 @@ const BATCH = 500;
 // move to phi_record_history (one row per audit event, same ciphertext), the
 // audit row keeps a keyed digest of them, and the append-only trigger then
 // refuses every update and delete of an audit row. The move runs in batches.
+// The emptied previous_values column stays until a later release drops it, so
+// the release still running during a rolling deploy can keep writing.
 export class Migration20261202160754 extends Migration {
   override name = 'Migration20261202160754';
 
@@ -58,9 +60,12 @@ export class Migration20261202160754 extends Migration {
             digest = previousValuesDigest(row.id, JSON.parse(opened.plaintext));
           }
         } catch (error) {
-          console.warn(
-            `[migration] audit event ${row.id}: replaced values could not be opened; kept without a digest (${error instanceof Error ? error.message : String(error)})`
-          );
+          this.config
+            .getLogger()
+            .warn(
+              'migrator',
+              `audit event ${row.id}: replaced values could not be opened; kept without a digest (${error instanceof Error ? error.name : 'error'})`
+            );
         }
         await this.execute(
           `insert into "phi_record_history" ("id", "created_at", "updated_at", "organization_id", "audit_event_id", "entity_type", "record_id", "previous_values")
@@ -68,7 +73,7 @@ export class Migration20261202160754 extends Migration {
           [row.organization_id, row.id, row.entity_type, row.record_id, row.previous_values]
         );
         await this.execute(
-          `update "phi_audit_event" set "previous_values_digest" = ? where "id" = ?`,
+          `update "phi_audit_event" set "previous_values_digest" = ?, "previous_values" = null where "id" = ?`,
           [digest, row.id]
         );
       }
@@ -76,7 +81,6 @@ export class Migration20261202160754 extends Migration {
       after = rows[rows.length - 1].id;
     }
 
-    await this.execute(`alter table "phi_audit_event" drop column "previous_values";`);
     await this.execute(`create or replace function "phi_audit_event_append_only_fn"() returns trigger as $$ begin raise exception 'phi_audit_event rows cannot be changed or deleted'; end; $$ language plpgsql;`);
     await this.execute(`create trigger "append_only" BEFORE UPDATE OR DELETE on "phi_audit_event" for each ROW execute function "phi_audit_event_append_only_fn"();`);
   }
@@ -84,7 +88,6 @@ export class Migration20261202160754 extends Migration {
   override async down(): Promise<void> {
     await this.execute(`drop trigger if exists "append_only" on "phi_audit_event";`);
     await this.execute(`drop function if exists "phi_audit_event_append_only_fn"();`);
-    await this.execute(`alter table "phi_audit_event" add column "previous_values" text null;`);
     await this.execute(
       `update "phi_audit_event" e set "previous_values" = h."previous_values"
          from "phi_record_history" h where h."audit_event_id" = e."id"::text`

@@ -201,7 +201,7 @@
           "tags": [
             "visits"
           ],
-          "summary": "List Visits: Lists the clinic’s visits (who, when, type and status), optionally by status, patient or time range",
+          "summary": "List Visits: Lists the clinic’s visits (who, when, type and status), optionally by status or time range",
           "parameters": [
             {
               "name": "status",
@@ -215,19 +215,6 @@
                   "completed",
                   "cancelled"
                 ]
-              }
-            },
-            {
-              "name": "patientId",
-              "in": "query",
-              "schema": {
-                "type": [
-                  "string"
-                ],
-                "format": "uuid",
-                "title": "UUID",
-                "pattern": "^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$",
-                "example": "a8b2c3d4-e5f6-g7h8-i9j0-k1l2m3n4o5p6"
               }
             },
             {
@@ -913,6 +900,331 @@
           "x-forklaunch-auth": {
             "scheme": "jwt",
             "allowedRoles": [
+              "editor",
+              "admin",
+              "owner",
+              "system"
+            ],
+            "sessionSchema": {
+              "type": [
+                "object"
+              ],
+              "properties": {
+                "sub": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                },
+                "sessionId": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                },
+                "activeOrganizationId": {
+                  "type": [
+                    "string"
+                  ],
+                  "title": "String",
+                  "example": "a string"
+                }
+              },
+              "required": [
+                "sub",
+                "sessionId",
+                "activeOrganizationId"
+              ]
+            }
+          }
+        }
+      },
+      "/visits/for-patient": {
+        "post": {
+          "tags": [
+            "visits"
+          ],
+          "summary": "List Patient Visits: Lists one patient’s visits (who, when, type and status); the patient is named in the body",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "array"
+                    ],
+                    "items": {
+                      "type": [
+                        "object"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        },
+                        "patientId": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        },
+                        "patientName": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        },
+                        "scheduledAt": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        },
+                        "visitType": {
+                          "type": [
+                            "string"
+                          ],
+                          "enum": [
+                            "new-patient",
+                            "follow-up",
+                            "telehealth",
+                            "procedure"
+                          ]
+                        },
+                        "durationMinutes": {
+                          "type": [
+                            "number"
+                          ],
+                          "title": "Number",
+                          "example": 123
+                        },
+                        "status": {
+                          "type": [
+                            "string"
+                          ],
+                          "enum": [
+                            "scheduled",
+                            "completed",
+                            "cancelled"
+                          ]
+                        },
+                        "estimateCents": {
+                          "type": [
+                            "number"
+                          ],
+                          "title": "Number",
+                          "example": 123
+                        },
+                        "reminderSentAt": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "patientId",
+                        "patientName",
+                        "scheduledAt",
+                        "visitType",
+                        "durationMinutes",
+                        "status"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "Conflict",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "502": {
+              "description": "Bad Gateway",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "visits.listPatientVisits",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": [
+                    "object"
+                  ],
+                  "properties": {
+                    "patientId": {
+                      "type": [
+                        "string"
+                      ],
+                      "format": "uuid",
+                      "title": "UUID",
+                      "pattern": "^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$",
+                      "example": "a8b2c3d4-e5f6-g7h8-i9j0-k1l2m3n4o5p6"
+                    },
+                    "status": {
+                      "type": [
+                        "string"
+                      ],
+                      "enum": [
+                        "scheduled",
+                        "completed",
+                        "cancelled"
+                      ]
+                    },
+                    "from": {
+                      "type": [
+                        "string"
+                      ],
+                      "maxLength": 40
+                    },
+                    "to": {
+                      "type": [
+                        "string"
+                      ],
+                      "maxLength": 40
+                    },
+                    "limit": {
+                      "type": [
+                        "string"
+                      ],
+                      "pattern": "^\\d{1,4}$"
+                    },
+                    "after": {
+                      "type": [
+                        "string"
+                      ],
+                      "format": "uuid",
+                      "title": "UUID",
+                      "pattern": "^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$",
+                      "example": "a8b2c3d4-e5f6-g7h8-i9j0-k1l2m3n4o5p6"
+                    },
+                    "offset": {
+                      "type": [
+                        "string"
+                      ],
+                      "pattern": "^\\d{1,7}$"
+                    }
+                  },
+                  "required": [
+                    "patientId"
+                  ]
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "Authorization": []
+            }
+          ],
+          "x-forklaunch-auth": {
+            "scheme": "jwt",
+            "allowedRoles": [
+              "viewer",
               "editor",
               "admin",
               "owner",

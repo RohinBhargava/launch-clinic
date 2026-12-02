@@ -42,6 +42,8 @@ function statusOf(error: unknown): number | undefined {
 export function isTransientFailure(error: unknown): boolean {
   if (error instanceof Error) {
     if (error.name === 'AbortError' || error.name === 'TimeoutError') return true;
+    // A dependency call given up by withDeadline (core) after its time limit.
+    if (/did not answer within \d+ ms$/.test(error.message)) return true;
     const code = (error as { code?: unknown }).code;
     const causeCode = (error as { cause?: { code?: unknown } }).cause?.code;
     if (typeof code === 'string' && TRANSIENT_CODES.has(code)) return true;

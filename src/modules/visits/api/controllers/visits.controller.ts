@@ -47,6 +47,25 @@ export const listVisits = handlers.get(
   }
 );
 
+export const listPatientVisits = handlers.post(
+  schemaValidator,
+  visitsContract.listPatientVisits.path,
+  bindRuntimeAuth(visitsContract.listPatientVisits.details, {
+    jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL
+  }),
+  async (req, res) => {
+    const { patientId, ...query } = req.body;
+    try {
+      res
+        .status(200)
+        .json(await forClinic(req.session).listVisits(query, patientId));
+    } catch (error) {
+      if (!(error instanceof ClinicError)) throw error;
+      res.status(error.status).send(error.message);
+    }
+  }
+);
+
 export const getVisit = handlers.get(
   schemaValidator,
   visitsContract.getVisit.path,

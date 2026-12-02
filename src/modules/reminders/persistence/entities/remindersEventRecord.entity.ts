@@ -46,6 +46,15 @@ export const RemindersEventRecord = defineComplianceEntity({
       .nullable()
       .compliance('none')
   },
+  // Job lists sort by creation time; the worker reads waiting jobs oldest first.
+  indexes: [
+    { name: 'reminders_event_record_created_at_index', properties: ['createdAt'] },
+    {
+      name: 'reminders_event_record_waiting_created_at_index',
+      expression:
+        'create index "reminders_event_record_waiting_created_at_index" on "reminders_event_record" ("created_at") where "processed" = false and "dead_lettered_at" is null'
+    }
+  ],
   // One waiting job per visit: concurrent sweeps or requeues cannot queue a
   // second reminder for a visit whose reminder is still waiting.
   uniques: [

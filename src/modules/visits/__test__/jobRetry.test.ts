@@ -15,6 +15,7 @@ describe('background jobs retry only safe failures, with backoff, and stop', () 
     expect(isTransientFailure(httpError(429))).toBe(true);
     expect(isTransientFailure(httpError(503))).toBe(true);
     expect(isTransientFailure(Object.assign(new Error('deadlock'), { code: '40P01' }))).toBe(true);
+    expect(isTransientFailure(new Error('model gateway did not answer within 60000 ms'))).toBe(true);
   });
 
   it('does not retry refusals, bad requests or bugs', () => {

@@ -26,7 +26,7 @@ const EVIDENCE_LOOKUPS = [
  */
 /** Logs, through the service logger, why the evidence tools are off. */
 async function reportDisabled(error: unknown): Promise<void> {
-  const reason = error instanceof Error ? error.message : String(error);
+  const reason = error instanceof Error ? error.name : 'error';
   try {
     const { ci, tokens } = await import('../bootstrapper');
     ci.resolve(tokens.OtelCollector).warn('Evidence tools disabled', {

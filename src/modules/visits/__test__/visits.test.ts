@@ -84,6 +84,26 @@ describe('Visits Routes E2E Tests', () => {
   });
 
   describe('scheduling', () => {
+    it("lists a patient's visits with the patient id in the body, never the URL", async () => {
+      const visit = await createVisit();
+      const other = (
+        await call('POST', '/patients', {
+          authorization,
+          body: { ...mockPatientData, email: 'other.patient@example.com' }
+        })
+      ).body.id as string;
+      await call('POST', '/visits', {
+        authorization,
+        body: mockVisitData(other, 30)
+      });
+      const listed = await call('POST', '/visits/for-patient', {
+        authorization,
+        body: { patientId }
+      });
+      expect(listed.status).toBe(200);
+      expect(listed.body.map((v: { id: string }) => v.id)).toEqual([visit.id]);
+    });
+
     it('creates a visit and reads it back', async () => {
       const visit = await createVisit();
       const read = await call('GET', `/visits/${visit.id}`, { authorization });
@@ -666,7 +686,7 @@ describe('Visits Routes E2E Tests', () => {
         });
       const connection = setup.orm!.em.getConnection();
       const audit = await connection.execute(
-        "select id, changed_fields, previous_values_digest from phi_audit_event where record_id = ? and action = 'update' order by occurred_at",
+        "select e.id, e.changed_fields, e.previous_values_digest from phi_audit_event e join phi_audit_link l on l.audit_event_id = e.id::text where l.record_id = ? and e.action = 'update' order by e.occurred_at",
         [visit.id]
       );
       const noteChanges = audit.filter((row: { changed_fields: string[] }) =>

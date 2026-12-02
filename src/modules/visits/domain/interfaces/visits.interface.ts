@@ -19,11 +19,15 @@ import {
 
 // Interface that defines the methods that the VisitsService must implement
 export interface VisitsService {
-  listVisits: (query: ListVisitsQueryDto) => Promise<VisitSummaryDto[]>;
+  listVisits: (
+    query: ListVisitsQueryDto,
+    patientId?: string
+  ) => Promise<VisitSummaryDto[]>;
   readVisit: (id: string) => Promise<Visit>;
   createVisit: (
     organizationId: string,
-    data: CreateVisitRequestDto
+    data: CreateVisitRequestDto,
+    idempotencyKey: string
   ) => Promise<VisitResponseDto>;
   cancelVisit: (id: string) => Promise<VisitResponseDto>;
   sendVisitReminder: (id: string) => Promise<VisitReminderResponseDto>;

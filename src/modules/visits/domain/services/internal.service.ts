@@ -171,6 +171,22 @@ export class BaseInternalService implements InternalService {
         recordId
       });
     }
+    // The patient's name and contact details leave this service for the
+    // reminders service, which sends them to the email and SMS gateways the
+    // patient consented to.
+    recordPhiAudit(this.entityManager, {
+      organizationId: visit.organizationId,
+      actorId: REMINDERS_WORKER_ACTOR,
+      action: 'disclose',
+      entityType: 'Patient',
+      recordId: visit.patient.id,
+      recipient: [
+        'reminders',
+        ...(visit.patient.emailReminders ? ['forklaunch-email-gateway'] : []),
+        ...(visit.patient.smsReminders ? ['forklaunch-sms-gateway'] : [])
+      ].join(','),
+      changedFields: ['name', 'email', 'phone']
+    });
     await this.entityManager.flush();
     return {
       visitId: visit.id,
@@ -190,7 +206,11 @@ export class BaseInternalService implements InternalService {
   markReminderSent = async (
     visitId: string
   ): Promise<ReminderSentResponseDto | null> => {
-    const visit = await this.entityManager.findOne(Visit, { id: visitId });
+    const visit = await this.entityManager.findOne(
+      Visit,
+      { id: visitId },
+      { fields: ['id', 'organizationId', 'reminderSentAt', 'version'] }
+    );
     if (!visit) return null;
     const previous = visit.reminderSentAt?.toISOString() ?? null;
     const reminderSentAt = visit.reminderSentAt ?? new Date();

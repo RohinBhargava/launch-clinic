@@ -2797,6 +2797,227 @@ impl ::std::fmt::Display for VisitsGetVisitResponseVisitType {
     ::serde::Serialize,
     ::serde::Deserialize
 )]
+pub struct VisitsListPatientVisitsRequestBody {
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "after")]
+    pub after: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "from")]
+    pub from: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "limit")]
+    pub limit: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "offset")]
+    pub offset: Option<String>,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "patientId")]
+    pub patient_id: String,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "status")]
+    pub status: Option<VisitsListPatientVisitsRequestBodyStatus>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "to")]
+    pub to: Option<String>,
+    #[serde(flatten)]
+    pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::marker::Copy,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::std::cmp::Eq,
+    ::std::hash::Hash,
+    ::std::cmp::PartialOrd,
+    ::std::cmp::Ord,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub enum VisitsListPatientVisitsRequestBodyStatus {
+    #[default]
+    #[serde(rename = "scheduled")]
+    Scheduled,
+    #[serde(rename = "completed")]
+    Completed,
+    #[serde(rename = "cancelled")]
+    Cancelled,
+}
+impl VisitsListPatientVisitsRequestBodyStatus {
+    /// The exact wire value.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Scheduled => "scheduled",
+            Self::Completed => "completed",
+            Self::Cancelled => "cancelled",
+        }
+    }
+}
+impl ::std::fmt::Display for VisitsListPatientVisitsRequestBodyStatus {
+    fn fmt(&self, formatter: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        formatter.write_str(self.as_str())
+    }
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub struct VisitsListPatientVisitsResponseItem {
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "durationMinutes")]
+    pub duration_minutes: f64,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "estimateCents")]
+    pub estimate_cents: Option<f64>,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "id")]
+    pub id: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "patientId")]
+    pub patient_id: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "patientName")]
+    pub patient_name: String,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "reminderSentAt")]
+    pub reminder_sent_at: Option<String>,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "scheduledAt")]
+    pub scheduled_at: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "status")]
+    pub status: VisitsListPatientVisitsResponseItemStatus,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "visitType")]
+    pub visit_type: VisitsListPatientVisitsResponseItemVisitType,
+    #[serde(flatten)]
+    pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::marker::Copy,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::std::cmp::Eq,
+    ::std::hash::Hash,
+    ::std::cmp::PartialOrd,
+    ::std::cmp::Ord,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub enum VisitsListPatientVisitsResponseItemStatus {
+    #[default]
+    #[serde(rename = "scheduled")]
+    Scheduled,
+    #[serde(rename = "completed")]
+    Completed,
+    #[serde(rename = "cancelled")]
+    Cancelled,
+}
+impl VisitsListPatientVisitsResponseItemStatus {
+    /// The exact wire value.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Scheduled => "scheduled",
+            Self::Completed => "completed",
+            Self::Cancelled => "cancelled",
+        }
+    }
+}
+impl ::std::fmt::Display for VisitsListPatientVisitsResponseItemStatus {
+    fn fmt(&self, formatter: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        formatter.write_str(self.as_str())
+    }
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::marker::Copy,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::std::cmp::Eq,
+    ::std::hash::Hash,
+    ::std::cmp::PartialOrd,
+    ::std::cmp::Ord,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub enum VisitsListPatientVisitsResponseItemVisitType {
+    #[default]
+    #[serde(rename = "new-patient")]
+    NewPatient,
+    #[serde(rename = "follow-up")]
+    FollowUp,
+    #[serde(rename = "telehealth")]
+    Telehealth,
+    #[serde(rename = "procedure")]
+    Procedure,
+}
+impl VisitsListPatientVisitsResponseItemVisitType {
+    /// The exact wire value.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::NewPatient => "new-patient",
+            Self::FollowUp => "follow-up",
+            Self::Telehealth => "telehealth",
+            Self::Procedure => "procedure",
+        }
+    }
+}
+impl ::std::fmt::Display for VisitsListPatientVisitsResponseItemVisitType {
+    fn fmt(&self, formatter: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        formatter.write_str(self.as_str())
+    }
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
 #[serde(deny_unknown_fields)]
 pub struct VisitsListVisitsQuery {
     #[serde(
@@ -2832,22 +3053,15 @@ pub struct VisitsListVisitsQuery {
         deserialize_with = "deserialize_optional_field",
         skip_serializing_if = "::std::option::Option::is_none"
     )]
-    #[serde(rename = "patientId")]
-    pub patient_id: Option<VisitsListVisitsQueryField4>,
-    #[serde(
-        default,
-        deserialize_with = "deserialize_optional_field",
-        skip_serializing_if = "::std::option::Option::is_none"
-    )]
     #[serde(rename = "status")]
-    pub status: Option<VisitsListVisitsQueryField5>,
+    pub status: Option<VisitsListVisitsQueryField4>,
     #[serde(
         default,
         deserialize_with = "deserialize_optional_field",
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     #[serde(rename = "to")]
-    pub to: Option<VisitsListVisitsQueryField6>,
+    pub to: Option<VisitsListVisitsQueryField5>,
 }
 #[derive(
     ::std::fmt::Debug,
@@ -2862,7 +3076,7 @@ pub struct VisitsListVisitsQuery {
     ::serde::Serialize,
     ::serde::Deserialize
 )]
-pub enum VisitsListVisitsQueryField5 {
+pub enum VisitsListVisitsQueryField4 {
     #[default]
     #[serde(rename = "scheduled")]
     Scheduled,
@@ -2871,7 +3085,7 @@ pub enum VisitsListVisitsQueryField5 {
     #[serde(rename = "cancelled")]
     Cancelled,
 }
-impl VisitsListVisitsQueryField5 {
+impl VisitsListVisitsQueryField4 {
     /// The exact wire value.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
@@ -2882,7 +3096,7 @@ impl VisitsListVisitsQueryField5 {
         }
     }
 }
-impl ::std::fmt::Display for VisitsListVisitsQueryField5 {
+impl ::std::fmt::Display for VisitsListVisitsQueryField4 {
     fn fmt(&self, formatter: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         formatter.write_str(self.as_str())
     }
@@ -3377,8 +3591,7 @@ pub type VisitsListVisitsQueryField0 = String;
 pub type VisitsListVisitsQueryField1 = String;
 pub type VisitsListVisitsQueryField2 = String;
 pub type VisitsListVisitsQueryField3 = String;
-pub type VisitsListVisitsQueryField4 = String;
-pub type VisitsListVisitsQueryField6 = String;
+pub type VisitsListVisitsQueryField5 = String;
 pub type VisitsSendVisitReminderParamsField0 = String;
 pub type VisitsSummarizeVisitParamsField0 = String;
 #[derive(Default, Clone, PartialEq, Eq, ::serde::Serialize, ::serde::Deserialize)]
@@ -3461,6 +3674,45 @@ impl<T> fmt::Debug for VisitsCreateVisitRequest<T> {
 #[derive(Debug, Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize)]
 pub enum VisitsCreateVisitResponses {
     Status201(Box<VisitsCreateVisitResponse>),
+    Status400(String),
+    Status401(String),
+    Status403(String),
+    Status404(String),
+    Status409(String),
+    Status500(String),
+    Status502(String),
+}
+#[derive(Clone, PartialEq, Eq, ::serde::Serialize, ::serde::Deserialize)]
+pub struct VisitsListPatientVisitsRequest<T = VisitsListPatientVisitsRequestBody> {
+    pub params: BTreeMap<String, String>,
+    pub query: BTreeMap<String, String>,
+    pub headers: BTreeMap<String, String>,
+    pub body: Option<T>,
+}
+impl<T> Default for VisitsListPatientVisitsRequest<T> {
+    fn default() -> Self {
+        Self {
+            params: Default::default(),
+            query: Default::default(),
+            headers: Default::default(),
+            body: None,
+        }
+    }
+}
+impl<T> fmt::Debug for VisitsListPatientVisitsRequest<T> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("VisitsListPatientVisitsRequest")
+            .field("params", &"<redacted>")
+            .field("query", &"<redacted>")
+            .field("headers", &"<redacted>")
+            .field("has_body", &self.body.is_some())
+            .finish_non_exhaustive()
+    }
+}
+#[derive(Debug, Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize)]
+pub enum VisitsListPatientVisitsResponses {
+    Status200(Vec<VisitsListPatientVisitsResponseItem>),
     Status400(String),
     Status401(String),
     Status403(String),

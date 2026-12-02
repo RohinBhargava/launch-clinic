@@ -14,6 +14,7 @@ import {
   createPatient,
   setReminderPreferences,
   listVisits,
+  listPatientVisits,
   getVisit,
   createVisit,
   cancelVisit,
@@ -43,6 +44,7 @@ export type VisitsSdk = {
   };
   visits: {
     listVisits: typeof listVisits;
+    listPatientVisits: typeof listPatientVisits;
     getVisit: typeof getVisit;
     createVisit: typeof createVisit;
     cancelVisit: typeof cancelVisit;
@@ -81,6 +83,7 @@ export const visitsSdkClient = {
   },
   visits: {
     listVisits,
+    listPatientVisits,
     getVisit,
     createVisit,
     cancelVisit,

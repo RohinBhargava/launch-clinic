@@ -195,6 +195,12 @@ export const call = async <T = any>( // eslint-disable-line @typescript-eslint/n
   route: string,
   options: { authorization?: string; body?: unknown; headers?: Record<string, string> } = {}
 ): Promise<{ status: number; body: T }> => {
+  // Like the web app, every create carries an Idempotency-Key unless the test sets one.
+  const headers =
+    method === 'POST' && !options.headers?.['idempotency-key']
+      ? { ...options.headers, 'idempotency-key': crypto.randomUUID() }
+      : options.headers;
+  options = { ...options, headers };
   const response = await fetch(`${appUrl}${route}`, {
     method,
     headers: {

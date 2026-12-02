@@ -7,6 +7,7 @@ import {
   jitteredBackoffMs,
   recordJobOutcome,
   runJobInTraceContext,
+  safeErrorFields,
   type Metrics
 } from '@launch-clinic/monitoring';
 import type { EntityManager } from '@mikro-orm/core';
@@ -291,8 +292,7 @@ export class BoundedWorkerConsumer {
       } catch (error) {
         this.otel.error('Reminder worker poll failed', {
           queue: QUEUE,
-          error: error instanceof Error ? error.message : String(error),
-          stack: error instanceof Error ? error.stack : undefined
+          ...safeErrorFields(error)
         });
       }
       if (this.stopped) return;

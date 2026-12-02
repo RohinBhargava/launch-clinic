@@ -159,7 +159,7 @@ export class BasePatientsService implements PatientsService {
   createPatient = async (
     organizationId: string,
     data: CreatePatientRequestDto,
-    idempotencyKey?: string
+    idempotencyKey: string
   ): Promise<PatientResponseDto> => {
     // A retried registration with the same Idempotency-Key returns the
     // patient the first attempt made (audited as a read).
@@ -200,7 +200,7 @@ export class BasePatientsService implements PatientsService {
       smsReminders: data.smsReminders ?? false,
       remindersConsentAt: new Date(),
       remindersConsentSource: 'registration',
-      idempotencyKey: idempotencyKey ?? null
+      idempotencyKey
     });
     this.entityManager.persist(patient);
     recordPhiAudit(this.entityManager, {

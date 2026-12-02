@@ -9,7 +9,7 @@ export class Migration20261201192824 extends Migration {
 
   override up(): void | Promise<void> {
     this.addSql(
-      `alter table "patient" add "email_reminders" boolean not null default true, add "sms_reminders" boolean not null default false, add "reminders_consent_at" timestamptz null, add "reminders_consent_source" text null;`
+      `alter table "patient" add "email_reminders" boolean not null default false, add "sms_reminders" boolean not null default false, add "reminders_consent_at" timestamptz null, add "reminders_consent_source" text null;`
     );
   }
 

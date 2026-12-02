@@ -39,15 +39,6 @@ export class BaseRemindersService implements RemindersService {
   enqueueReminder = async (
     data: EnqueueReminderRequestDto
   ): Promise<EnqueueReminderResponseDto> => {
-    // The sweep that calls this runs every few minutes; a visit whose
-    // reminder is still waiting is not queued twice.
-    const waiting = await this.entityManager.count(RemindersEventRecordEntity, {
-      visitId: data.visitId,
-      processed: false,
-      deadLetteredAt: null
-    });
-    if (waiting > 0) return { visitId: data.visitId, queued: false };
-
     const traceContext = captureJobTraceContext();
     const event: RemindersEventRecord = {
       id: v4(),
@@ -65,8 +56,9 @@ export class BaseRemindersService implements RemindersService {
       await this.workerProducer.enqueueJob(event);
     } catch (error) {
       if (error instanceof UniqueConstraintViolationException) {
-        // Another request queued this visit's reminder between the check
-        // above and this insert; the database keeps one waiting job per visit.
+        // The database keeps one waiting job per visit
+        // (reminders_event_record_waiting_visit_unique): a reminder already
+        // waiting for this visit is not queued twice.
         this.entityManager.clear();
         return { visitId: data.visitId, queued: false };
       }

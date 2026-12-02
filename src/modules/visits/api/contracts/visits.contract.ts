@@ -4,13 +4,14 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { optional, string, uuid } from '@forklaunch/validator/zod';
+import { string, uuid } from '@forklaunch/validator/zod';
 import {
   ClaimCheckResponseSchema,
   CompleteVisitRequestSchema,
   CreateVisitRequestSchema,
   EstimateVisitRequestSchema,
   ListVisitsQuerySchema,
+  PatientVisitsRequestSchema,
   VisitEstimateResponseSchema,
   VisitListResponseSchema,
   VisitReminderResponseSchema,
@@ -31,10 +32,24 @@ export const visitsContract = {
     details: {
       name: 'List Visits',
       summary:
-        'Lists the clinic’s visits (who, when, type and status), optionally by status, patient or time range',
+        'Lists the clinic’s visits (who, when, type and status), optionally by status or time range',
       access: 'protected',
       auth: staffRead,
       query: ListVisitsQuerySchema,
+      responses: { 200: VisitListResponseSchema, ...failures }
+    }
+  },
+  listPatientVisits: {
+    method: 'post',
+    path: '/for-patient',
+    operationId: 'visits.listPatientVisits',
+    details: {
+      name: 'List Patient Visits',
+      summary:
+        'Lists one patient’s visits (who, when, type and status); the patient is named in the body',
+      access: 'protected',
+      auth: staffRead,
+      body: PatientVisitsRequestSchema,
       responses: { 200: VisitListResponseSchema, ...failures }
     }
   },
@@ -63,7 +78,7 @@ export const visitsContract = {
       auth: staffWrite,
       body: CreateVisitRequestSchema,
       // A retried booking with the same key returns the first visit.
-      requestHeaders: { 'idempotency-key': optional(string.min(8).max(128)) },
+      requestHeaders: { 'idempotency-key': string.min(8).max(128) },
       responses: { 201: VisitResponseSchema, ...failures }
     }
   },
