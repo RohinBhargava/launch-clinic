@@ -8,6 +8,7 @@ import { createHmacToken } from '@forklaunch/core/http';
 import {
   BlueprintTestHarness,
   DatabaseType,
+  surfaceFromTestClaims,
   TestSetupResult
 } from '@forklaunch/testing';
 import dotenv from 'dotenv';
@@ -46,7 +47,11 @@ export const setupTestDatabase = async (): Promise<TestSetupResult> => {
     // — which surfaced as a bare "Cannot read properties of undefined
     // (reading 'fork')" on Orm.em rather than anything mentioning Redis.
     needsRedis: true,
+    // A local issuer of signed session tokens, so the shop routes check real
+    // tokens; roles are read from the token instead of asking IAM.
+    jwt: true,
     customEnvVars: {
+      IAM_URL: 'http://localhost:8000',
       // Placeholders are fine: the purchase-loop test drives this module's own
       // handlers and never calls a provider. They cannot be empty strings
       // though — the Stripe SDK throws at construction on an empty key, and
@@ -146,3 +151,52 @@ export function signTestRequest(
   });
   return `HMAC keyId=default ts=${timestamp.toISOString()} nonce=${nonce} signature=${signature}`;
 }
+let appServer: { close?: (callback?: () => void) => void } | undefined;
+
+/**
+ * Serves the shop routes over HTTP as server.ts does, with roles read from the
+ * signed test token (server.ts asks IAM for them).
+ */
+export const startShopApp = async (): Promise<string> => {
+  const { forklaunchExpress, schemaValidator } = await import('../schema');
+  const { ci, tokens } = await import('../bootstrapper');
+  const { shopRouter } = await import('../api/routes/shop.routes');
+  const app = forklaunchExpress(
+    schemaValidator,
+    ci.resolve(tokens.OtelCollector),
+    { cors: 'environment', auth: surfaceFromTestClaims }
+  );
+  app.use(shopRouter);
+  const { createServer } = await import('net');
+  const port = await new Promise<number>((resolve, reject) => {
+    const probe = createServer();
+    probe.once('error', reject);
+    probe.listen(0, '127.0.0.1', () => {
+      const address = probe.address();
+      const free = typeof address === 'object' && address ? address.port : 0;
+      probe.close(() => resolve(free));
+    });
+  });
+  await new Promise<void>((resolve) => {
+    appServer = app.listen(port, '127.0.0.1', () => resolve()) as typeof appServer;
+  });
+  return `http://127.0.0.1:${port}`;
+};
+
+export const stopShopApp = (): void => {
+  appServer?.close?.();
+};
+
+/** A session token for someone holding `role` in a clinic. */
+export const signInAs = async (
+  setup: TestSetupResult,
+  role: 'viewer' | 'editor' | 'admin' | 'owner'
+): Promise<string> => {
+  if (!setup.jwt) throw new Error('JWT issuer not started');
+  return setup.jwt.bearer({
+    sub: crypto.randomUUID(),
+    sessionId: crypto.randomUUID(),
+    activeOrganizationId: crypto.randomUUID(),
+    roles: [role]
+  });
+};

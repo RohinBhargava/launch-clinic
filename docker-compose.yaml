@@ -270,6 +270,7 @@ services:
       ENCRYPTION_KEY: 7BWeNminCrRlLxMpVrObGG9/S/js5Xtw2icdASiPuTY=
       HMAC_SECRET_KEY: ${HMAC_SECRET_KEY:?Set the shared service key in .env (./dev.sh env writes it)}
       JWKS_PUBLIC_KEY_URL: http://iam:8000/api/auth/jwks
+      IAM_URL: http://iam:8000
       REDIS_URL: redis://redis:6379/1
       DB_NAME: launch-clinic-ecommerce-dev
       DB_HOST: postgresql

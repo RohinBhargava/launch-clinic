@@ -58,6 +58,7 @@
     "pino": "^10.4.0",
     "ioredis": "^6.0.0",
     "@launch-clinic/core": "workspace:*",
+    "@launch-clinic/iam": "workspace:*",
     "@launch-clinic/monitoring": "workspace:*"
   },
   "devDependencies": {
@@ -83,6 +84,9 @@
   },
   "dependenciesMeta": {
     "@launch-clinic/core": {
+      "injected": false
+    },
+    "@launch-clinic/iam": {
       "injected": false
     },
     "@launch-clinic/monitoring": {

@@ -7,12 +7,11 @@ import { reportError } from '@launch-clinic/monitoring';
 import { apiDocsEnabled } from '@launch-clinic/core';
 import { installGracefulShutdown, readinessHandler } from '@launch-clinic/core';
 
+import { forklaunchExpress, schemaValidator } from './schema';
 import {
-  forklaunchExpress,
-  PERMISSIONS,
-  ROLES,
-  schemaValidator
-} from './schema';
+  createSurfacePermissions,
+  createSurfaceRoles
+} from '@launch-clinic/iam';
 import { setupRls, setupTenantFilter } from '@forklaunch/core/persistence';
 import { securityHeaders } from '@launch-clinic/core';
 import { cartRouter } from './api/routes/cart.routes';
@@ -37,23 +36,25 @@ const orm = ci.resolve(tokens.Orm);
 setupTenantFilter(orm, { logger: openTelemetryCollector });
 setupRls(orm, { logger: openTelemetryCollector });
 
+//! the caller's roles and permissions in their clinic, asked of IAM on every
+//! request (never cached), as the other services do
+const iamLookup = {
+  authCacheService: ci.resolve(tokens.AuthCacheService),
+  iamUrl: ci.resolve(tokens.IAM_URL),
+  hmacSecretKey: ci.resolve(tokens.HMAC_SECRET_KEY),
+  logger: openTelemetryCollector
+};
+const [surfaceRoles, surfacePermissions] = await Promise.all([
+  createSurfaceRoles(iamLookup),
+  createSurfacePermissions(iamLookup)
+]);
+
 //! creates an instance of forklaunchExpress
 const app = forklaunchExpress(schemaValidator, openTelemetryCollector, {
   cors: 'environment',
   // The API reference is served outside production only.
   ...(apiDocsEnabled() ? {} : { openapi: false as const }),
-  auth: {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    surfacePermissions: async (_payload, _req) => {
-      //! return the permissions for the user, this is a placeholder
-      return new Set([PERMISSIONS.PLATFORM_READ]);
-    },
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    surfaceRoles: async (_payload, _req) => {
-      //! return the roles for the user, this is a placeholder
-      return new Set([ROLES.ADMIN]);
-    }
-  }
+  auth: { surfaceRoles, surfacePermissions }
 });
 
 //! resolves the host, port, and version from the configuration

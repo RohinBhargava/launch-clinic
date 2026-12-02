@@ -12,6 +12,7 @@ import {
   string
 } from './schema';
 import { Metrics, metrics, effectiveLogLevel, withRequestContext } from '@launch-clinic/monitoring';
+import { createAuthCacheService, type AuthCacheService } from '@launch-clinic/core';
 import {
   OpenTelemetryCollector,
   type HmacNonceStore,
@@ -222,6 +223,12 @@ const environmentConfig = configInjector.chain({
     type: string,
     value: getEnvVar('HMAC_SECRET_KEY')
   },
+  //! where IAM answers which roles a signed-in person holds in their clinic
+  IAM_URL: {
+    lifetime: Lifetime.Singleton,
+    type: string,
+    value: getEnvVar('IAM_URL')
+  },
   //! where IAM publishes the keys that sign session tokens; the browser-facing shop routes check tokens against it
   JWKS_PUBLIC_KEY_URL: {
     lifetime: Lifetime.Singleton,
@@ -404,6 +411,14 @@ const runtimeDependencies = environmentConfig.chain({
     type: type<HmacNonceStore>(),
     factory: ({ TtlCache }) =>
       ttlCacheHmacNonceStore(TtlCache, 'hmac-nonce:ecommerce:')
+  },
+  // Required by the IAM role lookup's factory signature; role lookups are
+  // never cached (iam/surfacing.ts), erasure clears whatever it holds.
+  AuthCacheService: {
+    lifetime: Lifetime.Singleton,
+    type: type<AuthCacheService>(),
+    factory: ({ TtlCache, OtelCollector }) =>
+      createAuthCacheService(TtlCache, OtelCollector)
   },
   Orm: {
     lifetime: Lifetime.Singleton,

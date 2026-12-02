@@ -29,6 +29,7 @@ import {
   handlers,
   number,
   optional,
+  PLATFORM_ADMIN_ROLES,
   PLATFORM_VIEWER_ROLES,
   schemaValidator,
   string,
@@ -70,10 +71,17 @@ const CORS_ORIGINS = (process.env.CORS_ORIGINS ?? '')
   .map((origin) => origin.trim())
   .filter(Boolean);
 
-// Anyone signed in may shop.
+// Anyone signed in to the clinic may shop (roles come from IAM).
 const auth = {
   jwt: { jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL },
   allowedRoles: PLATFORM_VIEWER_ROLES
+};
+
+// Setting up where the clinic's card payments are paid out is for the
+// clinic's owners and admins only.
+const ownerAuth = {
+  jwt: { jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL },
+  allowedRoles: PLATFORM_ADMIN_ROLES
 };
 
 // The user the verified session token belongs to.
@@ -358,10 +366,16 @@ export const shopPaymentsOnboardingLink = handlers.post(
     name: 'Shop Payments Onboarding Link',
     access: 'protected',
     summary:
-      "A single-use link to Stripe's own sign-up form for this clinic's payments",
-    auth,
+      "A single-use link to Stripe's own sign-up form for this clinic's payments (owners and admins)",
+    auth: ownerAuth,
     body: { returnUrl: string.max(2048) },
-    responses: { 200: { url: string }, 400: string, 401: string, 502: string }
+    responses: {
+      200: { url: string },
+      400: string,
+      401: string,
+      403: string,
+      502: string
+    }
   },
   async (req, res) => {
     const page = returnPage(req);
