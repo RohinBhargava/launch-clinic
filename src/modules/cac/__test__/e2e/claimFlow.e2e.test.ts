@@ -1275,7 +1275,7 @@ describe('cac-base end-to-end (real Postgres + Redis via testcontainers)', () =>
 
       await forkPostgresEm(setup)
         .getConnection()
-        .execute('update diagnosis set icd10_code = ? where encounter_id = ?', ['J06.9', encounterId]);
+        .execute('update diagnosis set icd10_code_sealed = ? where encounter_id = ?', ['J06.9', encounterId]);
 
       const fixed = await call(baseUrl, `/claim/${claimId}/scrub`, { method: 'POST', token: jwt });
       expect(fixed.body).toEqual({ status: 'ready', denials: [] });
@@ -1301,9 +1301,8 @@ describe('cac-base end-to-end (real Postgres + Redis via testcontainers)', () =>
       const diff = await setup.orm!.schema.getUpdateSchemaSQL({ wrap: false });
       // The only difference allowed is the pending contract step of the
       // visit-date expand/contract change (docs/runbooks/database-migrations.md):
-      // the old column is still there and the sealed one is not yet NOT NULL.
+      // the sealed column is not yet NOT NULL.
       const pendingContractStep = [
-        'alter table "encounter" drop column "visit_date";',
         'alter table "encounter" alter column "visit_date_sealed" set not null;'
       ];
       const statements = diff

@@ -6,52 +6,47 @@ import {
   rotationTotals
 } from '@forklaunch/core/persistence';
 
-type Execute = (sql: string, params?: unknown[]) => Promise<unknown>;
-
-/** Rows opened per round trip when a migration turns sealed values back into plaintext. */
-const SEALED_COLUMN_BATCH_SIZE = 500;
-
-/**
- * Opens every sealed value of one column back to plaintext, a bounded page of
- * rows at a time in primary-key order, so a large table is never read or
- * updated in one statement. Used by down() of migrations that sealed a column.
- */
-async function openSealedColumnInBatches(
-  execute: Execute,
-  encryptor: FieldEncryptor,
-  table: string,
-  column: string,
-  batchSize = SEALED_COLUMN_BATCH_SIZE
-): Promise<number> {
-  let after = '00000000-0000-0000-0000-000000000000';
-  let opened = 0;
-  for (;;) {
-    const rows = (await execute(
-      `select "id", "organization_id", "${column}" as value from "${table}" where "id" > ? and "${column}" like 'v_:%' order by "id" limit ?`,
-      [after, batchSize]
-    )) as Array<{ id: string; organization_id: string; value: string }>;
-    if (rows.length === 0) return opened;
-    for (const row of rows) {
-      const { plaintext } = encryptor.open(row.value, row.organization_id);
-      await execute(`update "${table}" set "${column}" = ? where "id" = ?`, [
-        plaintext,
-        row.id
-      ]);
-      opened += 1;
-    }
-    after = rows[rows.length - 1].id;
-  }
-}
-
+const BATCH = 500;
 // Diagnosis codes, procedure codes and the denial text built from them are
-// now health information (phi). This seals every existing plaintext value
-// under its organization's key. The sweep is idempotent.
+// now health information. Each keeps its plaintext column for the release
+// still running during the deploy, and gets a *_sealed column this release
+// writes (keeping the plaintext one current too).
+const COLUMNS: Array<[table: string, column: string, required: boolean]> = [
+  ['diagnosis', 'icd10_code', true],
+  ['charge', 'procedure_code', true],
+  ['denial', 'message', true],
+  ['denial', 'code', false]
+];
+
+// Expand and backfill: adds the *_sealed columns (the plaintext columns become
+// nullable; both releases fill them on every write), copies each plaintext
+// value across 500 rows per statement, then seals the copies under their
+// organization's key. The plaintext columns are not changed. Idempotent; the
+// contract step runs the backfill again for rows the previous release wrote
+// during the rollout, then drops the plaintext columns
+// (docs/runbooks/database-migrations.md).
 export class Migration20261201193316 extends Migration {
   override name = 'Migration20261201193316';
 
   override async up(): Promise<void> {
     const execute = (sql: string, params?: unknown[]) =>
       this.execute(sql, params);
+    for (const [table, column, required] of COLUMNS) {
+      await execute(
+        `alter table "${table}" add column if not exists "${column}_sealed" text null${required ? `, alter column "${column}" drop not null` : ''};`
+      );
+    }
+    for (const [table, column] of COLUMNS) {
+      for (;;) {
+        const copied = (await execute(
+          `update "${table}" set "${column}_sealed" = "${column}"
+            where "id" in (select "id" from "${table}" where "${column}_sealed" is null and "${column}" is not null order by "id" limit ?)
+            returning "id"`,
+          [BATCH]
+        )) as unknown[];
+        if (copied.length < BATCH) break;
+      }
+    }
     const reports = await reencryptEncryptedColumns({
       em: this.getEntityManager(),
       execute,
@@ -67,21 +62,12 @@ export class Migration20261201193316 extends Migration {
     }
   }
 
+  // The plaintext columns were never changed: dropping the copies is all
+  // there is to undo.
   override async down(): Promise<void> {
-    // Back to plaintext codes and messages, so the previous release reads them.
-    const encryptor = FieldEncryptor.fromEnv();
-    const columns: Array<[table: string, column: string]> = [
-      ['diagnosis', 'icd10_code'],
-      ['charge', 'procedure_code'],
-      ['denial', 'message'],
-      ['denial', 'code']
-    ];
-    for (const [table, column] of columns) {
-      await openSealedColumnInBatches(
-        (sql, params) => this.execute(sql, params),
-        encryptor,
-        table,
-        column
+    for (const [table, column, required] of COLUMNS) {
+      await this.execute(
+        `alter table "${table}" drop column if exists "${column}_sealed"${required ? `, alter column "${column}" set not null` : ''};`
       );
     }
   }

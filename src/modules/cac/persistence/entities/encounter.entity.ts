@@ -21,6 +21,13 @@ export const Encounter = defineComplianceEntity({
     providerId: fp.uuid().compliance('none'),
     // The date of service (HIPAA Safe Harbor identifier #3), stored sealed.
     visitDate: fp.datetime().fieldName('visit_date_sealed').compliance('phi'),
+    // The plaintext column the previous release reads, kept up to date until
+    // the contract step drops it (expand/contract; LegacyPlaintextSubscriber).
+    legacyVisitDate: fp
+      .datetime()
+      .nullable()
+      .fieldName('visit_date')
+      .compliance('none'),
     diagnoses: () => fp.oneToMany(Diagnosis).mappedBy('encounter'),
     charges: () => fp.oneToMany(Charge).mappedBy('encounter')
   },

@@ -24,7 +24,12 @@ export const AssistantRecord = defineComplianceEntity({
     // both.
     organizationId: fp.uuid().nullable().index().compliance('none'),
     userId: fp.string().nullable().index().compliance('none'),
-    message: fp.string().compliance('phi')
+    // Nullable until the contract step: rows the previous release writes during
+    // the rollout have only the legacy column until the backfill runs again.
+    message: fp.string().nullable().fieldName('message_sealed').compliance('phi'),
+    // The plaintext column the previous release reads, kept up to date until
+    // the contract step drops it (expand/contract; LegacyPlaintextSubscriber).
+    legacyMessage: fp.string().nullable().fieldName('message').compliance('none')
   },
   retention: {
     duration: RetentionDuration.years(1),

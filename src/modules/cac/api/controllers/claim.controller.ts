@@ -3,6 +3,7 @@
  * File: claim.controller.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
+import { readSealed } from '@launch-clinic/core';
 import { recordRef } from '@launch-clinic/monitoring';
 
 import {
@@ -145,9 +146,9 @@ export const scrubClaim = handlers.post(
       denials: result.denials.map((denial) => ({
         carcCode: denial.carcCode,
         category: denial.category,
-        message: denial.message.deanon,
+        message: readSealed(denial.message, denial.legacyMessage) ?? '',
         chargeLine: denial.chargeLine ?? undefined,
-        code: denial.code?.deanon ?? undefined
+        code: readSealed(denial.code, denial.legacyCode) ?? undefined
       }))
     });
   }

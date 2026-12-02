@@ -118,16 +118,19 @@ describe('Assistant Routes E2E Tests', () => {
       const [row] = (await orm.em
         .getConnection()
         .execute(
-          `select "message", "organization_id" from "assistant_record" where "user_id" = 'user-1'`
-        )) as Array<{ message: string; organization_id: string }>;
+          `select "message_sealed", "message", "organization_id" from "assistant_record" where "user_id" = 'user-1'`
+        )) as Array<{ message_sealed: string; message: string; organization_id: string }>;
       expect(row.organization_id).toBe(organizationId);
-      expect(row.message).not.toContain(mockAssistantData.message);
+      expect(row.message_sealed).not.toContain(mockAssistantData.message);
+      // Expand/contract: the previous release's plaintext column is kept
+      // current until the contract step drops it.
+      expect(row.message).toBe(mockAssistantData.message);
 
       const records = await wrapEmWithTenantContext(
         orm.em.fork(),
         organizationId
       ).find(AssistantRecord, { userId: 'user-1' });
-      expect(records[0].message.deanon).toBe(mockAssistantData.message);
+      expect(records[0].message?.deanon).toBe(mockAssistantData.message);
     });
   });
 

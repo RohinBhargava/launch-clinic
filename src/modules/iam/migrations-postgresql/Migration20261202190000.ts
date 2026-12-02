@@ -18,10 +18,10 @@ export class Migration20261202190000 extends Migration {
     )) as Array<{ visible: boolean }>;
     if (!visible) return;
     await this.execute(
-      `create unique index concurrently if not exists "user_email_idx_unique" on "user" ("email_idx");`
+      `create unique index concurrently if not exists "user_email_sealed_idx_unique" on "user" ("email_sealed_idx");`
     );
     await this.execute(
-      `do $$ begin if not exists (select 1 from pg_constraint where conname = 'user_email_idx_unique') then alter table "user" add constraint "user_email_idx_unique" unique using index "user_email_idx_unique"; end if; end $$;`
+      `do $$ begin if not exists (select 1 from pg_constraint where conname = 'user_email_sealed_idx_unique') then alter table "user" add constraint "user_email_sealed_idx_unique" unique using index "user_email_sealed_idx_unique"; end if; end $$;`
     );
   }
 

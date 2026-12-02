@@ -19,7 +19,12 @@ export const Invitation = defineComplianceEntity({
     organizationId: fp.string().index().compliance('none'),
     email: fp
       .string()
+      .nullable()
+      .fieldName('email_sealed')
       .compliance('pii', { queryable: true, normalize: 'lowercase' }),
+    // The plaintext column the previous release reads, kept up to date until
+    // the contract step drops it (expand/contract; LegacyPlaintextSubscriber).
+    legacyEmail: fp.string().nullable().fieldName('email').compliance('none'),
     role: fp.string().nullable().compliance('none'),
     status: fp.string().default('pending').compliance('none'),
     inviterId: fp.string().compliance('none'),

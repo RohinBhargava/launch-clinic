@@ -4,6 +4,7 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
+import { readSealed } from '@launch-clinic/core';
 import { OpenTelemetryCollector } from '@forklaunch/core/http';
 import { EntityManager } from '@mikro-orm/core';
 
@@ -62,6 +63,6 @@ export class BaseAssistantService implements AssistantService {
     );
     await this.entityManager.flush();
 
-    return { message: entity.message.deanon };
+    return { message: readSealed(entity.message, entity.legacyMessage) ?? '' };
   };
 }

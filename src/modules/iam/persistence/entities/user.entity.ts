@@ -12,19 +12,61 @@ export const User = defineComplianceEntity({
   name: 'User',
   properties: {
     ...sqlBaseProperties,
+    // Sealed values live in the *_sealed columns; see the legacy columns below.
+    // Nullable until the contract step: rows the previous release writes during
+    // the rollout have only the legacy columns until the backfill runs again.
     email: fp
       .string()
+      .nullable()
+      .fieldName('email_sealed')
       .unique()
       .compliance('pii', { queryable: true, normalize: 'lowercase' }),
     emailVerified: fp.boolean().compliance('none'),
-    name: fp.string().compliance('pii'),
-    firstName: fp.string().compliance('pii'),
-    lastName: fp.string().compliance('pii'),
-    image: fp.string().nullable().compliance('pii'),
-    phoneNumber: fp.string().nullable().compliance('pii'),
+    name: fp.string().nullable().fieldName('name_sealed').compliance('pii'),
+    firstName: fp
+      .string()
+      .nullable()
+      .fieldName('first_name_sealed')
+      .compliance('pii'),
+    lastName: fp
+      .string()
+      .nullable()
+      .fieldName('last_name_sealed')
+      .compliance('pii'),
+    image: fp.string().nullable().fieldName('image_sealed').compliance('pii'),
+    phoneNumber: fp
+      .string()
+      .nullable()
+      .fieldName('phone_number_sealed')
+      .compliance('pii'),
     twoFactorEnabled: fp.boolean().nullable().default(false).compliance('none'),
     subscription: fp.string().unique().nullable().compliance('none'),
-    providerFields: fp.json<unknown>().nullable().compliance('none')
+    providerFields: fp.json<unknown>().nullable().compliance('none'),
+    // The plaintext column the previous release reads, kept up to date until
+    // the contract step drops it (expand/contract; LegacyPlaintextSubscriber).
+    legacyEmail: fp
+      .string()
+      .nullable()
+      .fieldName('email')
+      .unique()
+      .compliance('none'),
+    legacyName: fp.string().nullable().fieldName('name').compliance('none'),
+    legacyFirstName: fp
+      .string()
+      .nullable()
+      .fieldName('first_name')
+      .compliance('none'),
+    legacyLastName: fp
+      .string()
+      .nullable()
+      .fieldName('last_name')
+      .compliance('none'),
+    legacyImage: fp.string().nullable().fieldName('image').compliance('none'),
+    legacyPhoneNumber: fp
+      .string()
+      .nullable()
+      .fieldName('phone_number')
+      .compliance('none')
   }
 });
 

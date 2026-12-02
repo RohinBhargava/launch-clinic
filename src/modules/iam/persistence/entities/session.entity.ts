@@ -20,8 +20,28 @@ export const Session = defineComplianceEntity({
     user: () => fp.manyToOne(User).index(),
     token: fp.string().unique().compliance('none'),
     expiresAt: fp.datetime().compliance('none'),
-    ipAddress: fp.string().nullable().compliance('pii'),
-    userAgent: fp.string().nullable().compliance('pii'),
+    ipAddress: fp
+      .string()
+      .nullable()
+      .fieldName('ip_address_sealed')
+      .compliance('pii'),
+    userAgent: fp
+      .string()
+      .nullable()
+      .fieldName('user_agent_sealed')
+      .compliance('pii'),
+    // The plaintext column the previous release reads, kept up to date until
+    // the contract step drops it (expand/contract; LegacyPlaintextSubscriber).
+    legacyIpAddress: fp
+      .string()
+      .nullable()
+      .fieldName('ip_address')
+      .compliance('none'),
+    legacyUserAgent: fp
+      .string()
+      .nullable()
+      .fieldName('user_agent')
+      .compliance('none'),
     activeOrganizationId: fp.string().nullable().compliance('none'),
     activeTeamId: fp.string().nullable().compliance('none')
   },

@@ -15,6 +15,8 @@ import { Platform, TextType, Type } from '@mikro-orm/core';
 import { defineConfig } from '@mikro-orm/postgresql';
 import dotenv from 'dotenv';
 import * as entities from './persistence/entities';
+import { LegacyPlaintextSubscriber } from '@launch-clinic/core';
+import { CAC_LEGACY_PLAINTEXT } from './persistence/legacyPlaintextCopies';
 
 //! Load the environment variables
 dotenv.config({ path: getEnvVar('DOTENV_FILE_PATH') });
@@ -135,7 +137,7 @@ const mikroOrmOptionsConfig = defineConfig({
   ) === 'development',
   extensions: [Migrator],
   // Every write of a record holding personal or health data is audited.
-  subscribers: [new PhiAuditSubscriber()],
+  subscribers: [new PhiAuditSubscriber(), new LegacyPlaintextSubscriber(CAC_LEGACY_PLAINTEXT)],
   discovery: {
     getMappedType(type: string, platform: Platform) {
       // override the mapping for string properties only
