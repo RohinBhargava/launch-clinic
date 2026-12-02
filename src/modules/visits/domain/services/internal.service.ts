@@ -131,14 +131,16 @@ export class BaseInternalService implements InternalService {
     });
 
   // The two methods below run with the entity manager bound to the job's
-  // clinic, so a visit of any other clinic is simply not found.
+  // clinic and name that clinic in the query, so a visit of any other clinic
+  // is simply not found.
   getReminderContact = async (
+    organizationId: string,
     visitId: string
   ): Promise<ReminderContactResponseDto | null> => {
     // Only what a reminder needs: no reason, notes, codes or date of birth.
     const visit = await this.entityManager.findOne(
       Visit,
-      { id: visitId },
+      { id: visitId, organizationId },
       {
         populate: ['patient'],
         fields: [
@@ -204,11 +206,12 @@ export class BaseInternalService implements InternalService {
   };
 
   markReminderSent = async (
+    organizationId: string,
     visitId: string
   ): Promise<ReminderSentResponseDto | null> => {
     const visit = await this.entityManager.findOne(
       Visit,
-      { id: visitId },
+      { id: visitId, organizationId },
       { fields: ['id', 'organizationId', 'reminderSentAt', 'version'] }
     );
     if (!visit) return null;

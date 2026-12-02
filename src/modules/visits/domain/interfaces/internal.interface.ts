@@ -17,9 +17,13 @@ export interface InternalService {
   /** One sweep at a time: answers skipped when another is still running. */
   sweepRemindersExclusively: (now?: Date) => Promise<ReminderSweepResponseDto>;
   getReminderContact: (
+    organizationId: string,
     visitId: string
   ) => Promise<ReminderContactResponseDto | null>;
-  markReminderSent: (visitId: string) => Promise<ReminderSentResponseDto | null>;
+  markReminderSent: (
+    organizationId: string,
+    visitId: string
+  ) => Promise<ReminderSentResponseDto | null>;
   /** Summary jobs that failed for good, newest first, kept for inspection. */
   listFailedSummaryJobs: (organizationId: string) => Promise<FailedSummaryJobDto[]>;
   /** Puts a failed summary job back in the queue with fresh attempts. */

@@ -4,6 +4,8 @@
  * sample diagnosis codes with the module's own loader. Codes already in the
  * table are kept, so a full CDC release loaded by hand stays.
  */
+import { wrapEmWithTenantContext } from '@forklaunch/core/persistence';
+import type { EntityManager } from '@mikro-orm/postgresql';
 
 import { Readable } from 'node:stream';
 import {
@@ -40,7 +42,10 @@ export const seedDemo = handlers.post(
     responses: { 200: { diagnosisCodes: number } }
   },
   async (_req, res) => {
-    const loader = new CodeSetLoaderService(orm.em.fork(), openTelemetryCollector);
+    const loader = new CodeSetLoaderService(
+      wrapEmWithTenantContext(orm.em.fork(), undefined) as EntityManager,
+      openTelemetryCollector
+    );
     const result = await loadIcd10Codes(
       loader,
       Readable.from([DEMO_ICD10_CODES]),

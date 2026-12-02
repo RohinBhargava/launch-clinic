@@ -9,7 +9,11 @@ import {
   WorkerProcessFunction
 } from '@forklaunch/interfaces-worker/types';
 import { getEnvVar } from '@forklaunch/common';
-import { setupRls, setupTenantFilter } from '@forklaunch/core/persistence';
+import {
+  setupRls,
+  setupTenantFilter,
+  wrapEmWithTenantContext
+} from '@forklaunch/core/persistence';
 import dotenv from 'dotenv';
 import { createDependencyContainer } from './registrations';
 import type { RemindersEventRecord } from './persistence/entities';
@@ -28,6 +32,10 @@ const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
 //! registers tenant isolation on the worker's ORM so background jobs are
 //! gated the same way as request handling
 const orm = ci.resolve(tokens.Orm);
+
+/** A fresh entity manager bound to the clinic a job belongs to. */
+const jobEm = (event: { organizationId: string }) =>
+  wrapEmWithTenantContext(orm.em.fork(), event.organizationId);
 setupTenantFilter(orm, { logger: openTelemetryCollector });
 setupRls(orm, { logger: openTelemetryCollector });
 
@@ -47,9 +55,7 @@ const processEvents: WorkerProcessFunction<RemindersEventRecord> =
           claimChannel: async (channel) => {
             const at = new Date();
             const field = channel === 'email' ? 'emailSentAt' : 'smsSentAt';
-            const claimed = await orm.em
-              .fork()
-              .nativeUpdate(
+            const claimed = await jobEm(event).nativeUpdate(
                 RemindersEventRecordEntity,
                 { id: event.id, [field]: null },
                 { [field]: at }
@@ -59,18 +65,14 @@ const processEvents: WorkerProcessFunction<RemindersEventRecord> =
           },
           releaseChannel: async (channel) => {
             const field = channel === 'email' ? 'emailSentAt' : 'smsSentAt';
-            await orm.em
-              .fork()
-              .nativeUpdate(RemindersEventRecordEntity, { id: event.id }, {
+            await jobEm(event).nativeUpdate(RemindersEventRecordEntity, { id: event.id }, {
                 [field]: null
               });
             event[field] = null;
           },
           onSent: async () => {
             event.sentAt = new Date();
-            await orm.em
-              .fork()
-              .nativeUpdate(RemindersEventRecordEntity, { id: event.id }, {
+            await jobEm(event).nativeUpdate(RemindersEventRecordEntity, { id: event.id }, {
                 sentAt: event.sentAt
               });
           }

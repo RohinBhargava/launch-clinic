@@ -3,22 +3,23 @@ import {
   runJobInTraceContext,
   safeErrorFields
 } from '@launch-clinic/monitoring';
+import {
+  getSuperAdminContext,
+  wrapEmWithTenantContext
+} from '@forklaunch/core/persistence';
+import { LockMode } from '@mikro-orm/core';
+import type { EntityManager } from '@mikro-orm/postgresql';
+import { SummaryJobStatus } from '../enum/summaryJobStatus.enum';
+import { VisitSummaryJob } from '../../persistence/entities/visitSummaryJob.entity';
 import type { BaseVisitsService } from './visits.service';
 
 type Logger = {
   info: (message: string, ...args: unknown[]) => void;
   error: (message: string, ...args: unknown[]) => void;
 };
-type Orm = {
-  em: {
-    fork: () => {
-      getConnection: () => {
-        execute: (sql: string, params?: unknown[]) => Promise<unknown>;
-      };
-    };
-  };
-  config: { get: (key: 'schema') => unknown };
-};
+const QUEUE = 'visit-summaries';
+
+type Orm = { em: EntityManager };
 
 type ClaimedJob = {
   id: string;
@@ -31,38 +32,75 @@ type ClaimedJob = {
 };
 
 /** A job left `running` this long by a stopped worker is picked up again. */
-const STALE_RUNNING = '5 minutes';
-const QUEUE = 'visit-summaries';
+const STALE_RUNNING_MS = 5 * 60 * 1000;
 
-function table(orm: Orm): string {
-  const schema = orm.config.get('schema');
-  return typeof schema === 'string' && schema && schema !== 'public'
-    ? `"${schema}"."visit_summary_job"`
-    : '"visit_summary_job"';
-}
+const CLAIM_FIELDS = [
+  'id',
+  'attempts',
+  'status',
+  'organizationId',
+  'requestedBy',
+  'correlationId',
+  'traceParent',
+  'traceState',
+  'updatedAt'
+] as const;
 
 /**
- * Claims up to `limit` due jobs in one statement. `for update skip locked`
- * lets several instances work the queue without taking the same job.
+ * Claims up to `limit` due jobs. The queue serves every clinic, so the claim
+ * reads across organizations on purpose (tenant filter off, no encryption
+ * tenant: the claim never loads the encrypted result). `for update skip
+ * locked` lets several instances work the queue without taking the same
+ * job; each job then runs bound to its own clinic.
  */
 export async function claimDueSummaryJobs(
   orm: Orm,
   limit: number
 ): Promise<ClaimedJob[]> {
-  const jobs = table(orm);
-  return (await orm.em.fork().getConnection().execute(
-    `update ${jobs} set "status" = 'running', "attempts" = "attempts" + 1, "updated_at" = now()
-     where "id" in (
-       select "id" from ${jobs}
-       where ("status" = 'pending' and ("next_attempt_at" is null or "next_attempt_at" <= now()))
-          or ("status" = 'running' and "updated_at" < now() - interval '${STALE_RUNNING}')
-       order by "created_at"
-       limit ?
-       for update skip locked
-     )
-     returning "id", "attempts", "organization_id", "requested_by", "correlation_id", "trace_parent", "trace_state"`,
-    [limit]
-  )) as ClaimedJob[];
+  const queueEm = wrapEmWithTenantContext(
+    getSuperAdminContext(orm.em),
+    undefined
+  ) as EntityManager;
+  return queueEm.transactional(async (em) => {
+    const now = new Date();
+    const jobs = await em.find(
+      VisitSummaryJob,
+      {
+        $or: [
+          {
+            status: SummaryJobStatus.PENDING,
+            $or: [{ nextAttemptAt: null }, { nextAttemptAt: { $lte: now } }]
+          },
+          {
+            status: SummaryJobStatus.RUNNING,
+            updatedAt: { $lt: new Date(now.getTime() - STALE_RUNNING_MS) }
+          }
+        ]
+      },
+      {
+        fields: [...CLAIM_FIELDS],
+        orderBy: { createdAt: 'asc' },
+        limit,
+        lockMode: LockMode.PESSIMISTIC_PARTIAL_WRITE
+      }
+    );
+    for (const job of jobs) {
+      em.assign(job, {
+        status: SummaryJobStatus.RUNNING,
+        attempts: job.attempts + 1
+      });
+    }
+    await em.flush();
+    return jobs.map((job) => ({
+      id: job.id,
+      attempts: job.attempts,
+      organization_id: job.organizationId,
+      requested_by: job.requestedBy,
+      correlation_id: job.correlationId ?? null,
+      trace_parent: job.traceParent ?? null,
+      trace_state: job.traceState ?? null
+    }));
+  });
 }
 
 /**

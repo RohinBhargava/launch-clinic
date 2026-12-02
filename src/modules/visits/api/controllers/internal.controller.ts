@@ -124,7 +124,7 @@ export const getReminderContact = handlers.get(
   async (req, res) => {
     const contact = await serviceFactory({
       context: { tenantId: req.query.organizationId }
-    }).getReminderContact(req.params.id);
+    }).getReminderContact(req.query.organizationId, req.params.id);
     if (!contact) {
       res.status(404).send('Visit not found');
       return;
@@ -142,7 +142,7 @@ export const markReminderSent = handlers.post(
   async (req, res) => {
     const sent = await serviceFactory({
       context: { tenantId: req.body.organizationId }
-    }).markReminderSent(req.params.id);
+    }).markReminderSent(req.body.organizationId, req.params.id);
     if (!sent) {
       res.status(404).send('Visit not found');
       return;

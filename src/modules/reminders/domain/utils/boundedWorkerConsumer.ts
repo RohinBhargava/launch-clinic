@@ -11,6 +11,10 @@ import {
   type Metrics
 } from '@launch-clinic/monitoring';
 import type { EntityManager } from '@mikro-orm/core';
+import {
+  getSuperAdminContext,
+  wrapEmWithTenantContext
+} from '@forklaunch/core/persistence';
 import { RemindersEventRecord } from '../../persistence/entities/remindersEventRecord.entity';
 
 export type BoundedWorkerLimits = {
@@ -179,18 +183,26 @@ export class BoundedWorkerConsumer {
     };
   }
 
+  /**
+   * The queue holds every clinic's jobs and the worker serves them all, so
+   * polling reads across organizations on purpose: the tenant filter is off
+   * and no encryption tenant is bound (job rows carry no encrypted fields).
+   * Each job's own work runs under its organization (see worker.ts).
+   */
+  private queueEm(): EntityManager {
+    return wrapEmWithTenantContext(getSuperAdminContext(this.em), undefined) as EntityManager;
+  }
+
   async peekEvents(): Promise<RemindersEventRecord[]> {
-    return this.em
-      .fork()
-      .find(RemindersEventRecord, this.dueFilter(new Date()), {
-        orderBy: { createdAt: 'ASC' },
-        limit: this.limits.batchSize
-      }) as Promise<RemindersEventRecord[]>;
+    return this.queueEm().find(RemindersEventRecord, this.dueFilter(new Date()), {
+      orderBy: { createdAt: 'ASC' },
+      limit: this.limits.batchSize
+    }) as Promise<RemindersEventRecord[]>;
   }
 
   /** Runs one poll: fetch due jobs, process them, record the outcomes. */
   async poll(): Promise<number> {
-    const em = this.em.fork();
+    const em = this.queueEm();
     const events = (await em.find(
       RemindersEventRecord,
       this.dueFilter(new Date()),

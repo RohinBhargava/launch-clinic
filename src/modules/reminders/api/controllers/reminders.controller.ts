@@ -33,7 +33,11 @@ export const enqueueReminder = handlers.post(
     secretKeys: { default: HMAC_SECRET_KEY }
   }),
   async (req, res) => {
-    res.status(200).json(await serviceFactory().enqueueReminder(req.body));
+    res.status(200).json(
+      await serviceFactory({
+        context: { tenantId: req.body.organizationId }
+      }).enqueueReminder(req.body)
+    );
   }
 );
 

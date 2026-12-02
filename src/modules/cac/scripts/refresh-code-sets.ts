@@ -3,6 +3,8 @@
  * File: refresh-code-sets.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
+import { wrapEmWithTenantContext } from '@forklaunch/core/persistence';
+import type { EntityManager } from '@mikro-orm/postgresql';
 
 import { createReadStream } from 'node:fs';
 import { getEnvVar } from '@forklaunch/common';
@@ -51,7 +53,10 @@ async function main() {
   };
 
   try {
-    const loader = new CodeSetLoaderService(orm.em, otel);
+    const loader = new CodeSetLoaderService(
+      wrapEmWithTenantContext(orm.em.fork(), undefined) as EntityManager,
+      otel
+    );
     const replaceRelease = flagFromEnv(
       'CODE_SET_REPLACE_RELEASE',
       getEnvVar('CODE_SET_REPLACE_RELEASE') || '',

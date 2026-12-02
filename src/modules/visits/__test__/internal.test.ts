@@ -294,5 +294,28 @@ describe('Internal Routes E2E Tests', () => {
       });
       expect(response.status).toBe(404);
     });
+
+    it("every query on tenant data is scoped to the caller's tenant", async () => {
+      const visit = await seedVisit(CLINIC_A, 5);
+      const contactPath = `/internal/visits/${visit.id}/reminder-contact`;
+      const contact = await call('GET', `${contactPath}?organizationId=${CLINIC_B}`, {
+        authorization: hmac('GET', contactPath)
+      });
+      expect(contact.status).toBe(404);
+
+      const sentPath = `/internal/visits/${visit.id}/reminder-sent`;
+      const body = { organizationId: CLINIC_B };
+      const sent = await call('POST', sentPath, {
+        authorization: hmac('POST', sentPath, body),
+        body
+      });
+      expect(sent.status).toBe(404);
+
+      const own = await call('GET', `${contactPath}?organizationId=${CLINIC_A}`, {
+        authorization: hmac('GET', contactPath)
+      });
+      expect(own.status).toBe(200);
+      expect(own.body.alreadySent).toBe(false);
+    });
   });
 });
