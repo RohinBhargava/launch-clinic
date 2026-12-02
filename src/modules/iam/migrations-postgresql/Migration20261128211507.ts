@@ -33,25 +33,6 @@ export class Migration20261128211507 extends Migration {
     this.addSql(`alter table "session" add constraint "session_user_id_foreign" foreign key ("user_id") references "user" ("id");`);
 
     this.addSql(`alter table "account" add constraint "account_user_id_foreign" foreign key ("user_id") references "user" ("id");`);
-    // Lookup keys that must be unique (Migration20261201205105 adds the same
-    // constraints to databases created before they were part of the schema).
-    this.addSql(`alter table "member" add constraint "member_organization_id_user_id_unique" unique ("organization_id", "user_id");`);
-    this.addSql(`alter table "team_member" add constraint "team_member_team_id_user_id_unique" unique ("team_id", "user_id");`);
-    this.addSql(`alter table "session" add constraint "session_token_unique" unique ("token");`);
-    this.addSql(`alter table "account" add constraint "account_provider_id_account_id_unique" unique ("provider_id", "account_id");`);
   }
 
-  override down(): void | Promise<void> {
-    this.addSql(`drop table if exists "verification" cascade;`);
-    this.addSql(`drop table if exists "account" cascade;`);
-    this.addSql(`drop table if exists "session" cascade;`);
-    this.addSql(`drop table if exists "user" cascade;`);
-    this.addSql(`drop table if exists "team_member" cascade;`);
-    this.addSql(`drop table if exists "team" cascade;`);
-    this.addSql(`drop table if exists "organization_role" cascade;`);
-    this.addSql(`drop table if exists "organization" cascade;`);
-    this.addSql(`drop table if exists "member" cascade;`);
-    this.addSql(`drop table if exists "jwks" cascade;`);
-    this.addSql(`drop table if exists "invitation" cascade;`);
-  }
 }

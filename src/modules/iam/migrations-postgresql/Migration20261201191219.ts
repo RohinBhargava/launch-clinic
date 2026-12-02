@@ -31,7 +31,7 @@ export class Migration20261201191219 extends Migration {
       execute,
       encryptor: FieldEncryptor.fromEnv(),
       tenantIdsFor: () => [AUTH_ENCRYPTION_CONTEXT],
-      log: (message) => console.info(message)
+      log: (message) => this.config.getLogger().log('migrator', message)
     });
     const totals = rotationTotals(reports);
     if (totals.unreadable > 0) {

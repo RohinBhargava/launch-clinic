@@ -58,18 +58,4 @@ export class Migration20261128215036 extends Migration {
     this.addSql(`alter table "remittance" add constraint "remittance_claim_id_foreign" foreign key ("claim_id") references "claim" ("id") on update cascade on delete cascade;`);
   }
 
-  override down(): void | Promise<void> {
-    this.addSql(`drop table if exists "remittance" cascade;`);
-    this.addSql(`drop table if exists "denial" cascade;`);
-    this.addSql(`drop table if exists "claim" cascade;`);
-    this.addSql(`drop table if exists "charge" cascade;`);
-    this.addSql(`drop table if exists "diagnosis" cascade;`);
-    this.addSql(`drop table if exists "encounter" cascade;`);
-    this.addSql(`drop table if exists "insurance" cascade;`);
-    this.addSql(`drop table if exists "patient" cascade;`);
-    this.addSql(`drop table if exists "icd10_code" cascade;`);
-    this.addSql(`drop table if exists "hcpcs_code" cascade;`);
-    this.addSql(`drop table if exists "cpt_code" cascade;`);
-    this.addSql(`drop table if exists "code_set_license" cascade;`);
-  }
 }

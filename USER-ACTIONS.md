@@ -139,3 +139,13 @@ item says what to do and what it unlocks.
   `glob@^10`) and `typedoc` (latest pins `minimatch@^10`). No released parent
   takes the fixed versions yet; they clear when those packages upgrade
   (no overrides or release-age exemptions used).
+
+## Historical migrations (applied, immutable)
+
+The six initial migrations (`Migration20261128*`) have run on the demo, lab
+copies and managed instances, so they stay exactly as they are on `main`
+even where a reviewer cites them (no `down()`, constraints and indexes added
+later). Every schema change on this branch is a new migration: unique
+constraints and indexes the initial migrations lack are added by later
+migrations (built concurrently on existing tables), and rollback steps exist
+for every migration written since.

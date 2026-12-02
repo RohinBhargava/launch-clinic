@@ -50,7 +50,15 @@ const processOrderEvents: WorkerProcessFunction<OrderEventRecord> = async (
   events
 ) => {
   const failedEvents: { value: OrderEventRecord; error: Error }[] = [];
-  const itemsByOrder = await loadOrderItems(events);
+  let itemsByOrder: Awaited<ReturnType<typeof loadOrderItems>>;
+  try {
+    itemsByOrder = await loadOrderItems(events);
+  } catch (error) {
+    // The batch could not be read: every event in it failed this attempt and
+    // goes back through the consumer's backoff (or dead-letter) path.
+    const failure = error instanceof Error ? error : new Error(String(error));
+    return events.map((event) => ({ value: event, error: failure }));
+  }
 
   for (const event of events) {
     const started = performance.now();

@@ -10,7 +10,4 @@ export class Migration20261128205417 extends Migration {
     this.addSql(`create index "reminders_event_record_organization_id_index" on "reminders_event_record" ("organization_id");`);
   }
 
-  override down(): void | Promise<void> {
-    this.addSql(`drop table if exists "reminders_event_record" cascade;`);
-  }
 }

@@ -33,14 +33,4 @@ export class Migration20261128211509 extends Migration {
     this.addSql(`alter table "webhook_event" add constraint "webhook_event_provider_provider_event_id_unique" unique ("provider", "provider_event_id");`);
   }
 
-  override down(): void | Promise<void> {
-    this.addSql(`drop table if exists "webhook_event" cascade;`);
-    this.addSql(`drop table if exists "variant" cascade;`);
-    this.addSql(`drop table if exists "product" cascade;`);
-    this.addSql(`drop table if exists "payment" cascade;`);
-    this.addSql(`drop table if exists "order_event_record" cascade;`);
-    this.addSql(`drop table if exists "order" cascade;`);
-    this.addSql(`drop table if exists "inventory" cascade;`);
-    this.addSql(`drop table if exists "cart" cascade;`);
-  }
 }
