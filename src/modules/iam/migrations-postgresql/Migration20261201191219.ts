@@ -46,24 +46,31 @@ export class Migration20261201191219 extends Migration {
     const encryptor = FieldEncryptor.fromEnv();
     for (const [table, columns] of Object.entries(SEALED_COLUMNS)) {
       const list = columns.map((column) => `"${column}"`).join(', ');
-      const rows = (await this.execute(
-        `select "id", ${list} from "${table}"`
-      )) as Array<Record<string, string | null>>;
-      for (const row of rows) {
-        const plain = columns.map((column) => {
-          const value = row[column];
-          return value != null && isEncryptedValue(value)
-            ? encryptor.open(value, AUTH_ENCRYPTION_CONTEXT).plaintext
-            : value;
-        });
-        const assignments = columns
-          .map((column) => `"${column}" = ?`)
-          .concat(INDEXED[table] ? [`"${INDEXED[table]}_idx" = null`] : [])
-          .join(', ');
-        await this.execute(
-          `update "${table}" set ${assignments} where "id" = ?`,
-          [...plain, row.id]
-        );
+      const BATCH = 500;
+      let after = '';
+      for (;;) {
+        const rows = (await this.execute(
+          `select "id", ${list} from "${table}" where "id"::text > ? order by "id"::text limit ?`,
+          [after, BATCH]
+        )) as Array<Record<string, string | null>>;
+        for (const row of rows) {
+          const plain = columns.map((column) => {
+            const value = row[column];
+            return value != null && isEncryptedValue(value)
+              ? encryptor.open(value, AUTH_ENCRYPTION_CONTEXT).plaintext
+              : value;
+          });
+          const assignments = columns
+            .map((column) => `"${column}" = ?`)
+            .concat(INDEXED[table] ? [`"${INDEXED[table]}_idx" = null`] : [])
+            .join(', ');
+          await this.execute(
+            `update "${table}" set ${assignments} where "id" = ?`,
+            [...plain, row.id]
+          );
+        }
+        if (rows.length < BATCH) break;
+        after = String(rows[rows.length - 1].id);
       }
     }
   }

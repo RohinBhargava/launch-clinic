@@ -21,7 +21,7 @@ import {
   type PaymentsClient
 } from '@forklaunch/core/http';
 import { approvedRecipient, type } from '@launch-clinic/core';
-import { measureDependencyCall } from '@launch-clinic/monitoring';
+import { measureDependencyCall, safeErrorFields } from '@launch-clinic/monitoring';
 import {
   IdempotentPaypalClient,
   withStripeIdempotency
@@ -332,9 +332,10 @@ const runtimeDependencies = environmentConfig.chain({
         );
       } catch (error) {
         // Without gateway settings the shop reports payments as not set up.
-        OtelCollector.warn('Payments gateway client not created', {
-          'error.message': error instanceof Error ? error.message : String(error)
-        });
+        OtelCollector.warn(
+          'Payments gateway client not created',
+          safeErrorFields(error)
+        );
         return null;
       }
     }

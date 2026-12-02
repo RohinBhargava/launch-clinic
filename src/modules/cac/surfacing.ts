@@ -43,27 +43,23 @@ export function iamBreaker(iamUrl: string): CircuitBreaker {
 
 /** Resolves the IAM client and makes the call behind the breaker, timed when a collector is given. */
 function callIam<T>(
-  otel: SurfaceLogger | undefined,
+  otel: SurfaceLogger,
   iamUrl: string,
   operation: string,
   call: (sdk: IamSurfaceSdk) => Promise<T>
 ): Promise<T> {
   const attempt = async () => call(await getIamSdk(iamUrl));
   return iamBreaker(iamUrl).run(() =>
-    otel ? measureDependencyCall(otel, 'iam', operation, attempt) : attempt()
+    measureDependencyCall(otel, 'iam', operation, attempt)
   );
 }
 
 function logSurfaceFailure(
-  otel: SurfaceLogger | undefined,
+  otel: SurfaceLogger,
   operation: string,
   error: unknown
 ): void {
-  if (otel) {
-    otel.error('Surfacing from IAM failed', { operation, ...safeErrorFields(error) });
-  } else {
-    console.error(`[${operation}] Surfacing from IAM failed`, safeErrorFields(error));
-  }
+  otel.error('Surfacing from IAM failed', { operation, ...safeErrorFields(error) });
 }
 import { universalSdk } from '@forklaunch/universal-sdk';
 
@@ -126,7 +122,7 @@ export function createSurfacePermissions(params: {
   authCacheService: AuthCacheService;
   iamUrl: string;
   hmacSecretKey: string;
-  otel?: SurfaceLogger;
+  otel: SurfaceLogger;
 }): (payload: { sub?: string }) => Promise<Set<string>> {
   const { authCacheService, iamUrl, hmacSecretKey, otel } = params;
 
@@ -174,7 +170,7 @@ export function createSurfaceRoles(params: {
   authCacheService: AuthCacheService;
   iamUrl: string;
   hmacSecretKey: string;
-  otel?: SurfaceLogger;
+  otel: SurfaceLogger;
 }): (payload: { sub?: string }) => Promise<Set<string>> {
   const { authCacheService, iamUrl, hmacSecretKey, otel } = params;
 

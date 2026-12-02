@@ -4,6 +4,8 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
+import { errorShape } from '../http/lifecycle';
+
 /**
  * Billing Cache Service
  * Redis-based caching for billing data (subscriptions, features, plans)
@@ -93,12 +95,12 @@ export function createBillingCacheService(
   const readMissed = (operation: string, error: unknown) =>
     logger.debug('Billing cache read missed', {
       operation,
-      error: error instanceof Error ? error.message : String(error)
+      ...errorShape(error)
     });
   const writeFailed = (operation: string, error: unknown) =>
     logger.warn('Billing cache operation failed', {
       operation,
-      error: error instanceof Error ? error.message : String(error)
+      ...errorShape(error)
     });
 
   return {

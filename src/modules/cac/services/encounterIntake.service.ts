@@ -103,6 +103,30 @@ export class EncounterIntakeService {
         }
       });
       this.em.assign(existing, { visitDate: command.visitDate });
+      for (const diagnosis of existing.diagnoses.getItems()) {
+        recordPhiAudit(this.em, {
+          organizationId,
+          actorId: recordedBy,
+          action: 'delete',
+          entityType: 'Diagnosis',
+          recordId: diagnosis.id,
+          previousValues: { icd10Code: diagnosis.icd10Code.deanon }
+        });
+      }
+      for (const charge of existing.charges.getItems()) {
+        recordPhiAudit(this.em, {
+          organizationId,
+          actorId: recordedBy,
+          action: 'delete',
+          entityType: 'Charge',
+          recordId: charge.id,
+          previousValues: {
+            procedureCode: charge.procedureCode.deanon,
+            units: charge.units,
+            amount: charge.amount
+          }
+        });
+      }
       this.em.remove([
         ...existing.charges.getItems(),
         ...existing.diagnoses.getItems()
@@ -131,18 +155,29 @@ export class EncounterIntakeService {
     const encounter = this.em.getReference(Encounter, id);
 
     command.diagnosisCodes.forEach((icd10Code, index) => {
+      const diagnosisId = randomUUID();
       this.em.persist(
         this.em.create(Diagnosis, {
+          id: diagnosisId,
           organizationId,
           encounter,
           icd10Code,
           lineNumber: index + 1
         })
       );
+      recordPhiAudit(this.em, {
+        organizationId,
+        actorId: recordedBy,
+        action: 'create',
+        entityType: 'Diagnosis',
+        recordId: diagnosisId
+      });
     });
     command.charges.forEach((charge, index) => {
+      const chargeId = randomUUID();
       this.em.persist(
         this.em.create(Charge, {
+          id: chargeId,
           organizationId,
           encounter,
           procedureCode: charge.procedureCode,
@@ -151,6 +186,13 @@ export class EncounterIntakeService {
           lineNumber: index + 1
         })
       );
+      recordPhiAudit(this.em, {
+        organizationId,
+        actorId: recordedBy,
+        action: 'create',
+        entityType: 'Charge',
+        recordId: chargeId
+      });
     });
     // flush on its own statement, so it runs inside the tenant wrapper.
     // The tenant filter hides other organizations' rows, so an id taken by

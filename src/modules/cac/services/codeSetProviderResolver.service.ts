@@ -81,4 +81,21 @@ export class CodeSetProviderResolver {
     }
     return new MockProcedureCodeProvider(this.otel);
   }
+
+  /**
+   * forCodeSet, with the given procedure codes read from the code set in
+   * one query up front, for callers that look up a whole claim's codes.
+   */
+  async forCodeSetPreloaded(
+    organizationId: string,
+    codeSetType: CodeSetProviderType,
+    codes: string[]
+  ): Promise<CodeSetProvider> {
+    if (codeSetType === CodeSetProviderType.CPT) {
+      const source = new EntityManagerCptCodeSource(this.em, organizationId);
+      await source.preload(codes);
+      return new CptCodeProvider(source, this.otel);
+    }
+    return new MockProcedureCodeProvider(this.otel);
+  }
 }

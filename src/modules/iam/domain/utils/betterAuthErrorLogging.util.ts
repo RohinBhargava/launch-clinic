@@ -3,7 +3,10 @@
  * File: betterAuthErrorLogging.util.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
-import { redactSensitiveText } from '@launch-clinic/monitoring';
+import {
+  redactSensitiveText,
+  safeErrorFields
+} from '@launch-clinic/monitoring';
 
 import type { Metrics } from '@launch-clinic/monitoring';
 import type { OpenTelemetryCollector } from '@forklaunch/core/http';
@@ -107,7 +110,18 @@ export const logBetterAuthApiError = (
       ...dbFields
     });
   } catch (loggingError) {
-    // Last resort — if structured logging itself fails, still leave a mark.
-    console.error('[IAM] Failed to log Better Auth API error', loggingError);
+    // Building the detailed record failed: log what is known without it.
+    // If the collector itself is broken, Node's warning channel is all
+    // that is left, and a logger must never throw into Better Auth.
+    try {
+      openTelemetryCollector.error('[IAM] Better Auth API error', {
+        ...safeErrorFields(error),
+        'logging.failure': safeErrorFields(loggingError)['error.message']
+      });
+    } catch {
+      process.emitWarning('IAM could not log a Better Auth API error', {
+        code: 'IAM_ERROR_LOGGING_FAILED'
+      });
+    }
   }
 };

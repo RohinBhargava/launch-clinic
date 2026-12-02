@@ -7,7 +7,7 @@ export type PhiAuditEntry = {
   organizationId: string;
   actorId: string;
   action: PhiAuditAction;
-  entityType: 'Patient' | 'Encounter' | 'Claim' | 'Denial';
+  entityType: 'Patient' | 'Encounter' | 'Diagnosis' | 'Charge' | 'Claim' | 'Denial';
   recordId: string;
   changedFields?: string[];
   previousValues?: Record<string, unknown>;

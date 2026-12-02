@@ -3,6 +3,8 @@
  * File: server.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
+import { reportError } from '@launch-clinic/monitoring';
+import { apiDocsEnabled } from '@launch-clinic/core';
 import { installGracefulShutdown, readinessHandler } from '@launch-clinic/core';
 
 import {
@@ -38,6 +40,8 @@ setupRls(orm, { logger: openTelemetryCollector });
 //! creates an instance of forklaunchExpress
 const app = forklaunchExpress(schemaValidator, openTelemetryCollector, {
   cors: 'environment',
+  // The API reference is served outside production only.
+  ...(apiDocsEnabled() ? {} : { openapi: false as const }),
   auth: {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     surfacePermissions: async (_payload, _req) => {
@@ -102,7 +106,10 @@ app.internal.get(
 
 const listening = app.listen(port, host, () => {
   openTelemetryCollector.info(
-    `🎉 Ecommerce Server is running at http://${host}:${port} 🎉.\nAn API reference can be accessed at http://${host}:${port}/api/${version}${docsPath}`,
+    `🎉 Ecommerce Server is running at http://${host}:${port} 🎉.` +
+      (apiDocsEnabled()
+        ? `\nAn API reference can be accessed at http://${host}:${port}/api/${version}${docsPath}`
+        : ''),
     {
       service: serviceMetadata.name,
       version: serviceMetadata.version,
@@ -117,5 +124,7 @@ installGracefulShutdown({
   service: 'ecommerce',
   logger: openTelemetryCollector,
   orm,
-  server: listening
+  server: listening,
+  report: (message, error, context) =>
+    reportError(openTelemetryCollector, message, error, context)
 });

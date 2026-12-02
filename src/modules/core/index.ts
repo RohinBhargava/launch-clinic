@@ -13,3 +13,4 @@ export * from './vendors';export * from './http/securityHeaders';
 export * from './http/lifecycle';
 export * from './http/demoRoutes';
 export * from './http/circuitBreaker';
+export * from './http/apiDocs';

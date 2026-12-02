@@ -3,7 +3,10 @@
  * File: surfacing.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
-import { outboundRequestHeaders } from '@launch-clinic/monitoring';
+import {
+  outboundRequestHeaders,
+  safeErrorFields
+} from '@launch-clinic/monitoring';
 import { CircuitBreaker } from '@launch-clinic/core';
 
 /** How long a request waits for IAM to answer who the caller is. */
@@ -107,7 +110,7 @@ function surfaceRemotely<T extends { name?: string; slug?: string }>(
         params.logger?.warn('IAM authorization lookup failed; denying', {
           organizationId: scope.organizationId,
           kind,
-          error: error instanceof Error ? error.message : String(error)
+          ...safeErrorFields(error)
         });
         return new Set<string>();
       }
@@ -156,7 +159,7 @@ export function createSurfaceRolesLocally(params: {
     } catch (error) {
       params.logger?.warn('IAM authorization lookup failed; denying', {
         organizationId: scope.organizationId,
-        error: error instanceof Error ? error.message : String(error)
+        ...safeErrorFields(error)
       });
       return new Set();
     }
@@ -184,7 +187,7 @@ export function createSurfacePermissionsLocally(params: {
     } catch (error) {
       params.logger?.warn('IAM authorization lookup failed; denying', {
         organizationId: scope.organizationId,
-        error: error instanceof Error ? error.message : String(error)
+        ...safeErrorFields(error)
       });
       return new Set();
     }

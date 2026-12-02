@@ -3,6 +3,8 @@
  * File: server.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
+import { reportError } from '@launch-clinic/monitoring';
+import { apiDocsEnabled } from '@launch-clinic/core';
 import { installGracefulShutdown, readinessHandler } from '@launch-clinic/core';
 
 import {
@@ -90,6 +92,8 @@ function fromIam(
 //! creates an instance of forklaunchExpress
 const app = forklaunchExpress(schemaValidator, openTelemetryCollector, {
   cors: 'environment',
+  // The API reference is served outside production only.
+  ...(apiDocsEnabled() ? {} : { openapi: false as const }),
   auth: {
     surfacePermissions: fromIam(createSurfacePermissions),
     surfaceRoles: fromIam(createSurfaceRoles)
@@ -145,7 +149,10 @@ app.internal.get(
 
 const listening = app.listen(port, host, () => {
   openTelemetryCollector.info(
-    `🎉 CAC Server is running at http://${host}:${port} 🎉.\nAn API reference can be accessed at http://${host}:${port}/api/${version}${docsPath}`,
+    `🎉 CAC Server is running at http://${host}:${port} 🎉.` +
+      (apiDocsEnabled()
+        ? `\nAn API reference can be accessed at http://${host}:${port}/api/${version}${docsPath}`
+        : ''),
     {
       service: serviceMetadata.name,
       version: serviceMetadata.version,
@@ -160,5 +167,7 @@ installGracefulShutdown({
   service: 'cac',
   logger: openTelemetryCollector,
   orm,
-  server: listening
+  server: listening,
+  report: (message, error, context) =>
+    reportError(openTelemetryCollector, message, error, context)
 });

@@ -11,3 +11,4 @@
 **/.forklaunch/compliance.json
 # Local run state of ./dev.sh (logs, process ids).
 /.dev/
+.forklaunch-bin/

@@ -1,7 +1,11 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import type { OpenTelemetryCollector } from '@forklaunch/core/http';
 import { getEnvVar } from '@forklaunch/common';
-import { type Metrics, recordSecurityEvent } from '@launch-clinic/monitoring';
+import {
+  type Metrics,
+  recordSecurityEvent,
+  safeErrorFields
+} from '@launch-clinic/monitoring';
 import { createAuthMiddleware, getIP, isAPIError } from 'better-auth/api';
 
 /** Paths whose failures are security events, and the event each one raises. */
@@ -237,7 +241,7 @@ export function createAuthSecurityHooks(
       } catch (error) {
         openTelemetryCollector.warn('[IAM] Could not record a security event', {
           path: ctx.path,
-          error: error instanceof Error ? error.message : String(error)
+          ...safeErrorFields(error)
         });
       }
     })

@@ -1,3 +1,4 @@
+import { outboundRequestHeaders } from '@launch-clinic/monitoring';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { PaypalClient } from '@forklaunch/implementation-ecommerce-paypal/services';
 import type Stripe from 'stripe';
@@ -124,6 +125,7 @@ export class IdempotentPaypalClient extends PaypalClient {
     const res = await fetch(`${this.apiBaseUrl}/v2/checkout/orders`, {
       method: 'POST',
       headers: {
+        ...outboundRequestHeaders(),
         Authorization: `Bearer ${accessToken}`,
         'Content-Type': 'application/json',
         'PayPal-Request-Id': key

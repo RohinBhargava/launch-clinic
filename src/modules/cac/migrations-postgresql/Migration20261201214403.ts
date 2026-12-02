@@ -43,14 +43,22 @@ async function openSealedColumnInBatches(
   }
 }
 
-// Seals every existing encounter date of service under its organization's
-// key (see Migration20261201214402). Idempotent.
+// Copies every existing encounter date of service into the new column as
+// ISO 8601 UTC text, a bounded page at a time, then seals it under its
+// organization's key (see Migration20261201214402). Idempotent.
 export class Migration20261201214403 extends Migration {
   override name = 'Migration20261201214403';
 
   override async up(): Promise<void> {
     const execute = (sql: string, params?: unknown[]) =>
       this.execute(sql, params);
+    for (;;) {
+      const copied = (await execute(
+        `update "encounter" set "visit_date_sealed" = to_char("visit_date" at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') where "id" in (select "id" from "encounter" where "visit_date_sealed" is null and "visit_date" is not null order by "id" limit ?) returning "id"`,
+        [SEALED_COLUMN_BATCH_SIZE]
+      )) as unknown[];
+      if (copied.length < SEALED_COLUMN_BATCH_SIZE) break;
+    }
     const reports = await reencryptEncryptedColumns({
       em: this.getEntityManager(),
       execute,
@@ -71,7 +79,7 @@ export class Migration20261201214403 extends Migration {
       (sql, params) => this.execute(sql, params),
       FieldEncryptor.fromEnv(),
       'encounter',
-      'visit_date'
+      'visit_date_sealed'
     );
   }
 }

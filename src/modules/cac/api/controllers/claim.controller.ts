@@ -82,7 +82,7 @@ export const buildClaim = handlers.post(
     try {
       const claim = await serviceFactory({
         context: { tenantId: organizationId }
-      }).buildClaim(organizationId, encounterId);
+      }).buildClaim(organizationId, encounterId, req.session.sub);
       if (!claim) {
         res.status(404).send(`Encounter '${encounterId}' not found`);
         return;

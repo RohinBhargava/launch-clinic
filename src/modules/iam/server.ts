@@ -3,6 +3,7 @@
  * File: server.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
+import { reportError } from '@launch-clinic/monitoring';
 import { installGracefulShutdown } from '@launch-clinic/core';
 import { healthRouter } from './api/routes/health.routes';
 
@@ -165,5 +166,7 @@ installGracefulShutdown({
   service: 'iam',
   logger: openTelemetryCollector,
   orm,
-  server: listening
+  server: listening,
+  report: (message, error, context) =>
+    reportError(openTelemetryCollector, message, error, context)
 });

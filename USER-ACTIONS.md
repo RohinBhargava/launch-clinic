@@ -35,7 +35,12 @@ item says what to do and what it unlocks.
    `ALERT_EMAIL=<on-call address> node scripts/apply-alerts.mjs --env <environment>`
    (optionally `ALERT_SLACK_WEBHOOK_URL`). This creates the notifier and the
    rules in `src/modules/monitoring/alerts.json`.
-7. **Staging before production, and approval for production.** Create a
+7. **Staging before production, and approval for production.** The
+   `Release` workflow deploys staging, then production behind the GitHub
+   `production` environment: in the repository settings create the
+   `staging` and `production` environments, add required reviewers to
+   `production`, and add a `FORKLAUNCH_TOKEN` secret (`forklaunch login
+   --token`). On the platform side, create a
    `staging` environment and require deployment approval on the production
    (and `demo`) environment so a second person signs off each deploy
    (`forklaunch environment --help`, approval config; see
@@ -108,13 +113,16 @@ item says what to do and what it unlocks.
 
 ## Deploy-time change to make
 
-- **Visit summaries as their own worker.** `src/modules/visits/worker.ts`
-  runs the summary worker on its own. To deploy it separately, change the
-  visits project in `.forklaunch/manifest.toml` to `type = "Worker"` with
-  `variant = "Database"` and `[projects.metadata] type = "database"` (as for
-  reminders), let the CLI regenerate the production process map so a
-  `visits-worker` entry exists, and set `SUMMARY_WORKER=separate` on the
-  visits service. Until then the web process runs the worker.
+- **Visit summaries as their own worker (framework limit).** The summary
+  worker has its own entrypoint (`src/modules/visits/worker.ts`,
+  `SUMMARY_WORKER=separate`), but ForkLaunch can only deploy a worker for a
+  module by making that module `type = "Worker"`, and the CLI then names the
+  module's web component `<module>-server` (as `reminders-server` today).
+  For visits that would rename the deployed `visits` service the web app, the
+  demo and the managed-instance template address. A manifest cannot declare a
+  second, separate component for the same module, so the web process keeps
+  running the summary worker until ForkLaunch supports one (or a worker entry
+  that keeps the service's name).
 - **Assistant migration contract step.** After every assistant instance runs
   this release, ship the follow-up that makes `assistant_record.organization_id`
   and `user_id` NOT NULL (`docs/runbooks/database-migrations.md`).

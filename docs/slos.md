@@ -1,5 +1,7 @@
 # Service level objectives
 
+The same objectives, machine-readable: `src/modules/monitoring/slos.json`.
+
 Measured per service over a rolling 30 days from the request metrics every
 service exports (`http_requests_total`, `http_errors_total`,
 `http_request_duration_ms`). The alerts in `src/modules/monitoring/alerts.json`

@@ -367,9 +367,15 @@ export async function startTestServer(): Promise<string> {
       surfacePermissions: createSurfacePermissions({
         authCacheService,
         iamUrl,
-        hmacSecretKey
+        hmacSecretKey,
+        otel: ci.resolve(tokens.OtelCollector)
       }),
-      surfaceRoles: createSurfaceRoles({ authCacheService, iamUrl, hmacSecretKey })
+      surfaceRoles: createSurfaceRoles({
+        authCacheService,
+        iamUrl,
+        hmacSecretKey,
+        otel: ci.resolve(tokens.OtelCollector)
+      })
     }
   });
 

@@ -16,6 +16,7 @@ import {
   type OrderEventRecord
 } from './persistence/entities/orderEvent.entity';
 import { ProcessedJob } from './persistence/entities/processedJob.entity';
+import { Order } from './persistence/entities/order.entity';
 import {
   recordJobOutcome,
   runJobInTraceContext
@@ -116,7 +117,15 @@ async function processOrderEvent(event: OrderEventRecord): Promise<void> {
           })
         );
         await innerEm.flush();
-        for (const item of event.items) {
+        // The job carries the order id; the items come from the order
+        // (events queued by an earlier release still carry their own).
+        const order = await innerEm.findOne(
+          Order,
+          { id: event.orderId },
+          { fields: ['items'] }
+        );
+        const items = order?.items ?? event.items;
+        for (const item of items) {
           await inventoryService.adjustStock(
             {
               variantId: item.variantId,
@@ -172,6 +181,7 @@ const processFailures: WorkerFailureHandler<OrderEventRecord> = async (
     const exhausted = !shouldRequeue(event.value, event.error);
     openTelemetryCollector.error('Order event processing failed', {
       queue: ORDER_EVENTS_QUEUE,
+      'correlation.id': event.value.traceContext?.correlationId,
       jobId: event.value.id,
       orderId: event.value.orderId,
       fromStatus: event.value.fromStatus,
@@ -190,14 +200,18 @@ const processFailures: WorkerFailureHandler<OrderEventRecord> = async (
     try {
       await keepDeadLetteredEvent(event.value);
     } catch (error) {
+      // The failed set could not be written: put the event back on the queue
+      // rather than lose it; the next pass tries to keep it again.
       openTelemetryCollector.error(
-        'Exhausted order event could not be kept for inspection',
+        'Exhausted order event could not be kept for inspection; re-queued',
         {
+          'correlation.id': event.value.traceContext?.correlationId,
           jobId: event.value.id,
           orderId: event.value.orderId,
           ...errorFields(error)
         }
       );
+      await orderEventProducerFactory().enqueueJob(event.value);
     }
   }
 };
@@ -218,6 +232,7 @@ async function keepDeadLetteredEvent(event: OrderEventRecord): Promise<void> {
   });
 }
 
+const orderEventProducerFactory = ci.scopedResolver(tokens.OrderEventProducer);
 const orderEventConsumerFactory = ci.resolve(tokens.OrderEventConsumer);
 const consumer = orderEventConsumerFactory(processOrderEvents, processFailures);
 

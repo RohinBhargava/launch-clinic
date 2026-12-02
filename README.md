@@ -258,5 +258,5 @@ schema must go back too (`docs/runbooks/rollback.md`).
 
 - `src/modules/README.md`: the package workspace (`pnpm` commands run there; `forklaunch` commands run here).
 - `apps/web/README.md`: the website.
-- `docs/runbooks/`: release, rollback, migrations, alerts and incident response; `docs/adr/`: design decisions; `docs/slos.md`: service level objectives.
+- `docs/runbooks/`: release, rollback, migrations, alerts and incident response; `docs/adr/`: design decisions; `docs/slos.md` and `src/modules/monitoring/slos.json`: service level objectives.
 - `USER-ACTIONS.md`: what the owner still has to do outside the code.

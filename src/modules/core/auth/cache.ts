@@ -4,6 +4,8 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
+import { errorShape } from '../http/lifecycle';
+
 /**
  * Auth Cache Service
  * Redis-based caching for authentication data (roles, permissions)
@@ -51,12 +53,12 @@ export function createAuthCacheService(
   const readMissed = (operation: string, error: unknown) =>
     logger.debug('Auth cache read missed', {
       operation,
-      error: error instanceof Error ? error.message : String(error)
+      ...errorShape(error)
     });
   const writeFailed = (operation: string, error: unknown) =>
     logger.warn('Auth cache operation failed', {
       operation,
-      error: error instanceof Error ? error.message : String(error)
+      ...errorShape(error)
     });
 
   return {

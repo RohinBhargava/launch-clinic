@@ -34,15 +34,22 @@ export class Migration20261201184904 extends Migration {
   override async down(): Promise<void> {
     // Back to plaintext MRNs, so the previous release can query them.
     const encryptor = FieldEncryptor.fromEnv();
-    const rows = (await this.execute(
-      `select "id", "organization_id", "mrn" from "patient" where "mrn_idx" is not null`
-    )) as Array<{ id: string; organization_id: string; mrn: string }>;
-    for (const row of rows) {
-      const opened = encryptor.open(row.mrn, row.organization_id);
-      await this.execute(
-        `update "patient" set "mrn" = ?, "mrn_idx" = null where "id" = ?`,
-        [opened.plaintext, row.id]
-      );
+    const BATCH = 500;
+    let after = '00000000-0000-0000-0000-000000000000';
+    for (;;) {
+      const rows = (await this.execute(
+        `select "id", "organization_id", "mrn" from "patient" where "mrn_idx" is not null and "id" > ? order by "id" limit ?`,
+        [after, BATCH]
+      )) as Array<{ id: string; organization_id: string; mrn: string }>;
+      for (const row of rows) {
+        const opened = encryptor.open(row.mrn, row.organization_id);
+        await this.execute(
+          `update "patient" set "mrn" = ?, "mrn_idx" = null where "id" = ?`,
+          [opened.plaintext, row.id]
+        );
+      }
+      if (rows.length < BATCH) break;
+      after = rows[rows.length - 1].id;
     }
   }
 }

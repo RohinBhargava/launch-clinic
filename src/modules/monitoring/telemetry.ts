@@ -6,6 +6,9 @@ import {
   type Attributes
 } from '@opentelemetry/api';
 import type { Metrics } from './metricsDefinitions';
+import { pseudonymousAddress } from './addresses';
+
+export { pseudonymousAddress };
 
 type Collector = OpenTelemetryCollector<Metrics>;
 
@@ -149,14 +152,18 @@ export function recordSecurityEvent(
   severity: SecurityEventSeverity,
   attributes: Record<string, string | number | boolean | undefined> = {}
 ): void {
+  const { 'client.address': clientAddress, ...rest } = attributes;
   const safe = Object.fromEntries(
-    Object.entries(attributes)
+    Object.entries({
+      ...rest,
+      ...(typeof clientAddress === 'string'
+        ? pseudonymousAddress(clientAddress)
+        : {})
+    })
       .filter(([, value]) => value !== undefined)
       .map(([key, value]) => [
         key,
-        typeof value === 'string' && key !== 'client.address'
-          ? redactSensitiveText(value)
-          : value
+        typeof value === 'string' ? redactSensitiveText(value) : value
       ])
   ) as Attributes;
   otel
@@ -166,6 +173,35 @@ export function recordSecurityEvent(
     'event.name': eventType,
     'security.severity': severity,
     ...safe
+  });
+}
+
+/**
+ * Reports an error that nothing else handled: one redacted log line (type,
+ * message, stack and context), the exception recorded on the active span (or
+ * on a span of its own) so it reaches the trace backend's error view, and the
+ * errors_reported_total counter the error alerts watch.
+ */
+export function reportError(
+  otel: Collector,
+  message: string,
+  error: unknown,
+  context: Record<string, string | number | boolean | undefined> = {}
+): void {
+  const fields = safeErrorFields(error);
+  otel.error(message, { ...context, ...fields });
+  const exception =
+    error instanceof Error ? error : new Error(String(fields['error.message']));
+  const active = trace.getActiveSpan();
+  if (active) {
+    active.recordException(exception);
+  } else {
+    const span = trace.getTracer('launch-clinic-errors').startSpan(message);
+    span.recordException(exception);
+    span.end();
+  }
+  otel.getMetric('errors_reported_total').add(1, {
+    'error.type': String(fields['error.type'] ?? 'Error')
   });
 }
 

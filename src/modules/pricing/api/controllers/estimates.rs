@@ -21,7 +21,10 @@ pub async fn create_estimate(
         .repository
         .fee(&request.visit_type)
         .await
-        .map_err(|_| EndpointError::Unavailable)?
+        .map_err(|error| {
+            tracing::warn!(error = %error, "request failed: storage unavailable");
+            EndpointError::Unavailable
+        })?
         .ok_or(EndpointError::InvalidRequest)?;
     estimate(&fee, request.duration_minutes, request.insured).ok_or(EndpointError::InvalidRequest)
 }
@@ -31,7 +34,10 @@ pub async fn list_fee_schedule(
     _session: AuthenticatedSession,
     (): (),
 ) -> Result<FeeSchedule, EndpointError> {
-    let fees = state.repository.fee_schedule().await.map_err(|_| EndpointError::Unavailable)?;
+    let fees = state.repository.fee_schedule().await.map_err(|error| {
+        tracing::warn!(error = %error, "request failed: storage unavailable");
+        EndpointError::Unavailable
+    })?;
     Ok(FeeSchedule { fees })
 }
 

@@ -192,7 +192,8 @@ export const transitionOrder = handlers.put(
       orderId: updated.id,
       fromStatus: before.status,
       toStatus: updated.status,
-      items: updated.items,
+      // A reference, not the data: the worker reads the order's items.
+      items: [],
       processed: false,
       retryCount: 0,
       retentionAnonymizedAt: null,

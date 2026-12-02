@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 type Logger = {
   info: (message: string, ...args: unknown[]) => void;
   error: (message: string, ...args: unknown[]) => void;
@@ -72,6 +73,26 @@ export function readinessHandler(options: {
 }
 
 /**
+ * What may be logged about an error without its message text (which can
+ * quote request data): its type, a fingerprint of the message to group
+ * repeats, and the code locations from its stack.
+ */
+export function errorShape(error: unknown): Record<string, string | undefined> {
+  const err = error instanceof Error ? error : new Error(String(error));
+  const frames = (err.stack ?? '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith('at '))
+    .slice(0, 30)
+    .join('\n');
+  return {
+    'error.type': err.name,
+    'error.fingerprint': createHash('sha256').update(err.message).digest('hex').slice(0, 16),
+    'error.stack': frames || undefined
+  };
+}
+
+/**
  * On SIGTERM/SIGINT: log, stop taking connections, let in-flight requests
  * finish (up to `graceMs`), close the database pool, and exit.
  */
@@ -81,7 +102,21 @@ export function installGracefulShutdown(options: {
   orm?: { close: (force?: boolean) => Promise<void> };
   server?: unknown;
   graceMs?: number;
+  /**
+   * Reports an error nothing else handled (for example monitoring's
+   * reportError, which also records it on a span and counts it). Without one,
+   * the error is logged without its message text.
+   */
+  report?: (
+    message: string,
+    error: unknown,
+    context: Record<string, string | number | boolean | undefined>
+  ) => void;
 }) {
+  const report =
+    options.report ??
+    ((message: string, error: unknown, context: Record<string, string | number | boolean | undefined>) =>
+      options.logger.error(message, { ...context, ...errorShape(error) }));
   const graceMs = options.graceMs ?? 10_000;
   let stopping = false;
   const stop = async (signal: string, exitCode = 0) => {
@@ -106,12 +141,7 @@ export function installGracefulShutdown(options: {
       options.logger.info('Shutdown complete', { service: options.service });
       process.exit(exitCode);
     } catch (error) {
-      options.logger.error('Shutdown failed', {
-        service: options.service,
-        'error.type': error instanceof Error ? error.name : typeof error,
-        'error.message': error instanceof Error ? error.message : String(error),
-        'error.stack': error instanceof Error ? error.stack : undefined
-      });
+      report('Shutdown failed', error, { service: options.service });
       process.exit(1);
     }
   };
@@ -119,20 +149,10 @@ export function installGracefulShutdown(options: {
   process.once('SIGINT', () => void stop('SIGINT'));
   // Errors nothing caught still reach the service log (and the error alerts).
   process.on('unhandledRejection', (reason) => {
-    options.logger.error('Unhandled promise rejection', {
-      service: options.service,
-      'error.type': reason instanceof Error ? reason.name : typeof reason,
-      'error.message': reason instanceof Error ? reason.message : String(reason),
-      'error.stack': reason instanceof Error ? reason.stack : undefined
-    });
+    report('Unhandled promise rejection', reason, { service: options.service });
   });
   process.on('uncaughtException', (error) => {
-    options.logger.error('Uncaught exception; exiting', {
-      service: options.service,
-      'error.type': error.name,
-      'error.message': error.message,
-      'error.stack': error.stack
-    });
+    report('Uncaught exception; exiting', error, { service: options.service });
     void stop('uncaughtException', 1);
   });
 }

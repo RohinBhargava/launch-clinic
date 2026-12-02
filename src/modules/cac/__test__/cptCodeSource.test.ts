@@ -34,10 +34,11 @@ describe('EntityManagerCptCodeSource', () => {
     const result = await source.lookup('69991');
 
     expect(result).toEqual({ code: '69991', description: 'Synthetic code' });
-    expect(em.findOne).toHaveBeenCalledWith(CptCode, {
-      code: '69991',
-      organizationId: 'org-1'
-    });
+    expect(em.findOne).toHaveBeenCalledWith(
+      CptCode,
+      { code: '69991', organizationId: 'org-1' },
+      { fields: ['code', 'description'] }
+    );
   });
 
   it('returns undefined when no row matches for that organization', async () => {
@@ -55,9 +56,26 @@ describe('EntityManagerCptCodeSource', () => {
 
     await source.lookup('69991');
 
-    expect(em.findOne).toHaveBeenCalledWith(CptCode, {
-      code: '69991',
-      organizationId: 'org-2'
-    });
+    expect(em.findOne).toHaveBeenCalledWith(
+      CptCode,
+      { code: '69991', organizationId: 'org-2' },
+      { fields: ['code', 'description'] }
+    );
+  });
+});
+
+describe('related records are loaded in one query, not one query per row', () => {
+  it('reads every procedure code of a claim in one query, then answers lookups from it', async () => {
+    const find = vi.fn(async () => [{ code: '99213', description: 'Office visit' }]);
+    const findOne = vi.fn();
+    const em = { find, findOne } as unknown as EntityManager;
+    const source = new EntityManagerCptCodeSource(em, 'org-1');
+
+    await source.preload(['99213', '99999', ' 99213 ']);
+    expect(await source.lookup('99213')).toEqual({ code: '99213', description: 'Office visit' });
+    expect(await source.lookup('99999')).toBeUndefined();
+
+    expect(find).toHaveBeenCalledTimes(1);
+    expect(findOne).not.toHaveBeenCalled();
   });
 });

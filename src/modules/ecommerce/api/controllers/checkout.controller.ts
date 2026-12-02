@@ -4,6 +4,8 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
+import { randomUUID } from 'node:crypto';
+
 import {
   enum_,
   handlers,
@@ -217,14 +219,15 @@ export const checkout = handlers.post(
       // below) — the same items are still there for the customer (or a
       // "retry checkout" call) to try again with, rather than forcing a
       // manual re-add of everything.
+      const reference = randomUUID();
       openTelemetryCollector.error(
         'Payment could not be initiated for order — order left pending, cart left intact',
-        { orderId: order.id, cartId: cart.id, ...errorFields(error) }
+        { reference, orderId: order.id, cartId: cart.id, ...errorFields(error) }
       );
       res
         .status(502)
         .send(
-          `Order ${order.id} was created but payment could not be initiated. Please retry checkout.`
+          `Payment could not be started. Please retry checkout (reference ${reference}).`
         );
       return;
     }

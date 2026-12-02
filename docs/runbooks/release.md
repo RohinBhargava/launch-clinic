@@ -1,7 +1,10 @@
 # Releasing
 
 Releases are versioned with semantic versions (`MAJOR.MINOR.PATCH`) and cut
-from `main` only.
+from `main` only. The `Release` workflow (`.github/workflows/release.yml`,
+run by hand with the version) does steps 2–4: it cuts the release, deploys it
+to `staging`, then waits for the `production` environment's required
+reviewers before deploying to production.
 
 1. Move the `Unreleased` section of `CHANGELOG.md` under the new version and
    merge that pull request.

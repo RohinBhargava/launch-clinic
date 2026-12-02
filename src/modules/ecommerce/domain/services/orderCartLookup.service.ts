@@ -76,10 +76,11 @@ export class OrderCartLookupService {
   }
 
   async findPendingOrderIdByCartId(cartId: string): Promise<string | null> {
-    const order = await this.em.findOne(Order, {
-      cartId,
-      status: OrderStatus.PENDING
-    });
+    const order = await this.em.findOne(
+      Order,
+      { cartId, status: OrderStatus.PENDING },
+      { fields: ['id'] }
+    );
     return order?.id ?? null;
   }
 }

@@ -22,7 +22,10 @@ pub struct PostgresRepository {
     pool: PgPool,
     context: TenantContext,
 }
-fn unavailable() -> AppError {
+/// The fee schedule could not be read: the cause is logged, the caller gets
+/// a generic storage error.
+fn unavailable(error: impl std::fmt::Display) -> AppError {
+    tracing::error!(error = %error, "fee schedule storage unavailable");
     AppError::Storage("Fee schedule storage unavailable".into())
 }
 
@@ -50,22 +53,21 @@ fn entry(
 
 impl PostgresRepository {
     pub async fn connect(config: DatabaseConfig) -> Result<Self> {
-        let context = TenantContext::new(config.tenant.to_string()).map_err(|_| unavailable())?;
-        let pool = connect_runtime_postgres(&config.url, config.policy)
-            .await
-            .map_err(|_| unavailable())?;
+        let context = TenantContext::new(config.tenant.to_string()).map_err(unavailable)?;
+        let pool =
+            connect_runtime_postgres(&config.url, config.policy).await.map_err(unavailable)?;
         let repository = Self { pool, context };
         // Migration ownership is explicit; startup never silently creates storage.
-        if repository.count().await.is_err() {
+        if let Err(error) = repository.count().await {
             repository.close().await;
-            return Err(unavailable());
+            return Err(unavailable(error));
         }
         Ok(repository)
     }
     /// The whole fee schedule, in a stable order.
     pub async fn fee_schedule(&self) -> Result<Vec<FeeScheduleEntry>> {
         let mut transaction =
-            begin_tenant_transaction(&self.pool, &self.context).await.map_err(|_| unavailable())?;
+            begin_tenant_transaction(&self.pool, &self.context).await.map_err(unavailable)?;
         let rows: Vec<Row> = sqlx::query_as(
             "SELECT id,tenant_id,visit_type,base_cents,per_quarter_hour_cents,insured_discount_percent \
              FROM fee_schedule WHERE tenant_id=$1 ORDER BY visit_type LIMIT 200",
@@ -73,14 +75,14 @@ impl PostgresRepository {
         .bind(self.context.id())
         .fetch_all(&mut *transaction)
         .await
-        .map_err(|_| unavailable())?;
-        transaction.commit().await.map_err(|_| unavailable())?;
+        .map_err(unavailable)?;
+        transaction.commit().await.map_err(unavailable)?;
         Ok(rows.into_iter().map(entry).collect())
     }
     /// The row for one visit type, or `None` when the schedule has no such type.
     pub async fn fee(&self, visit_type: &str) -> Result<Option<FeeScheduleEntry>> {
         let mut transaction =
-            begin_tenant_transaction(&self.pool, &self.context).await.map_err(|_| unavailable())?;
+            begin_tenant_transaction(&self.pool, &self.context).await.map_err(unavailable)?;
         let row: Option<Row> = sqlx::query_as(
             "SELECT id,tenant_id,visit_type,base_cents,per_quarter_hour_cents,insured_discount_percent \
              FROM fee_schedule WHERE tenant_id=$1 AND visit_type=$2",
@@ -89,21 +91,21 @@ impl PostgresRepository {
         .bind(visit_type)
         .fetch_optional(&mut *transaction)
         .await
-        .map_err(|_| unavailable())?;
-        transaction.commit().await.map_err(|_| unavailable())?;
+        .map_err(unavailable)?;
+        transaction.commit().await.map_err(unavailable)?;
         Ok(row.map(entry))
     }
     pub async fn count(&self) -> Result<usize> {
         let mut transaction =
-            begin_tenant_transaction(&self.pool, &self.context).await.map_err(|_| unavailable())?;
+            begin_tenant_transaction(&self.pool, &self.context).await.map_err(unavailable)?;
         let (count,): (i64,) =
             sqlx::query_as("SELECT count(*) FROM fee_schedule WHERE tenant_id=$1")
                 .bind(self.context.id())
                 .fetch_one(&mut *transaction)
                 .await
-                .map_err(|_| unavailable())?;
-        transaction.commit().await.map_err(|_| unavailable())?;
-        usize::try_from(count).map_err(|_| unavailable())
+                .map_err(unavailable)?;
+        transaction.commit().await.map_err(unavailable)?;
+        usize::try_from(count).map_err(unavailable)
     }
     pub async fn close(&self) {
         self.pool.close().await;

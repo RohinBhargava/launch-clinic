@@ -31,3 +31,8 @@ Pending contract steps:
   `Migration20261201100000`): delete rows with no clinic (written before
   messages were clinic-owned), then `alter column ... set not null` on both,
   and drop `.nullable()` from `AssistantRecord`.
+- `encounter.visit_date` → `visit_date_sealed` (expanded in cac
+  `Migration20261201214402`/`214403`): copy and seal any encounter whose
+  `visit_date_sealed` is null (rows the old release wrote during the rollout,
+  same batched copy as `214403`), then `alter column "visit_date_sealed" set
+  not null` and drop `visit_date`.

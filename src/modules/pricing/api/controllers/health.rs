@@ -12,7 +12,10 @@ use forklaunch_axum::native::EndpointError;
 use forklaunch_axum::native::State;
 
 pub async fn health(State(state): State<AppState>) -> Result<HealthResponse, EndpointError> {
-    state.health.report().await.map_err(|_| EndpointError::Unavailable)
+    state.health.report().await.map_err(|error| {
+        tracing::warn!(error = %error, "request failed: storage unavailable");
+        EndpointError::Unavailable
+    })
 }
 
 pub async fn liveness(State(state): State<AppState>) -> Result<LivenessResponse, EndpointError> {
@@ -20,7 +23,10 @@ pub async fn liveness(State(state): State<AppState>) -> Result<LivenessResponse,
 }
 
 pub async fn readiness(State(state): State<AppState>) -> Result<HealthResponse, EndpointError> {
-    state.health.report().await.map_err(|_| EndpointError::Unavailable)
+    state.health.report().await.map_err(|error| {
+        tracing::warn!(error = %error, "request failed: storage unavailable");
+        EndpointError::Unavailable
+    })
 }
 #[forklaunch_core::contract::api]
 pub mod contract {

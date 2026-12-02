@@ -16,13 +16,14 @@ import {
   DEMO_DISABLED_AUTH_PATHS,
   isDemoLocked
 } from './domain/utils/demoLock.util';
-import { PERMISSIONS, ROLES } from '@launch-clinic/core';
+import { PERMISSIONS, ROLES, SESSION_TOKEN_ALGORITHMS } from '@launch-clinic/core';
 import { Metrics } from '@launch-clinic/monitoring';
 import { randomUUID } from 'node:crypto';
 import { getEnvVar } from '@forklaunch/common';
 import { OpenTelemetryCollector } from '@forklaunch/core/http';
 import type { AnyMikroORM } from '@forklaunch/core/persistence';
 import { betterAuth, BetterAuthOptions } from 'better-auth';
+import { z } from 'zod';
 import { createAccessControl } from 'better-auth/plugins/access';
 import {
   adminAc,
@@ -86,9 +87,13 @@ const JWKS_ROTATION_DAYS = 30;
 const JWKS_GRACE_DAYS = 30;
 const DAY_SECONDS = 24 * 60 * 60;
 
+// Length limits on what a person can send for their profile.
+export const PROFILE_FIELD_LIMITS = { name: 100, phoneNumber: 32, domain: 253 } as const;
+
 const plugins = [
   jwt({
     jwks: {
+      keyPairConfig: { alg: SESSION_TOKEN_ALGORITHMS[0] },
       rotationInterval: JWKS_ROTATION_DAYS * DAY_SECONDS,
       gracePeriod: JWKS_GRACE_DAYS * DAY_SECONDS
     },
@@ -151,7 +156,8 @@ const plugins = [
         additionalFields: {
           domain: {
             type: 'string',
-            required: false
+            required: false,
+            validator: { input: z.string().max(PROFILE_FIELD_LIMITS.domain) }
           },
           subscription: {
             type: 'string',
@@ -171,20 +177,40 @@ const plugins = [
   })
 ];
 
-const userAdditionalFields = {
+export const userAdditionalFields = {
   firstName: {
     type: 'string',
-    required: true
+    required: true,
+    validator: { input: z.string().trim().min(1).max(PROFILE_FIELD_LIMITS.name) }
   },
   lastName: {
     type: 'string',
-    required: true
+    required: true,
+    validator: { input: z.string().trim().min(1).max(PROFILE_FIELD_LIMITS.name) }
   },
   phoneNumber: {
     type: 'string',
-    required: false
+    required: false,
+    validator: { input: z.string().max(PROFILE_FIELD_LIMITS.phoneNumber) }
   }
 } as const;
+
+/**
+ * Session cookies are never readable from scripts (HttpOnly), are only sent
+ * to this site (SameSite=Lax), and are HTTPS-only (Secure) in production and
+ * wherever the service is served over HTTPS.
+ */
+export function sessionCookiePolicy(baseURL: string, nodeEnv: string | undefined) {
+  const secure = nodeEnv === 'production' || baseURL.startsWith('https://');
+  return {
+    useSecureCookies: secure,
+    defaultCookieAttributes: {
+      httpOnly: true,
+      sameSite: 'lax' as const,
+      secure
+    }
+  };
+}
 
 export const betterAuthConfig = ({
   BETTER_AUTH_BASE_PATH,
@@ -278,14 +304,7 @@ export const betterAuthConfig = ({
       database: {
         generateId: false
       },
-      // Session cookies are never readable from scripts, only sent to this
-      // site, and HTTPS-only wherever the service is served over HTTPS.
-      useSecureCookies: baseURL.startsWith('https://'),
-      defaultCookieAttributes: {
-        httpOnly: true,
-        sameSite: 'lax',
-        secure: baseURL.startsWith('https://')
-      }
+      ...sessionCookiePolicy(baseURL, getEnvVar('NODE_ENV'))
     },
     // Better Auth owns /api/auth/* and handles its own failures, so nothing it
     // throws passes through the middleware that logs everything else. Without

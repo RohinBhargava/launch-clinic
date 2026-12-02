@@ -117,6 +117,44 @@ describe('cac-base end-to-end (real Postgres + Redis via testcontainers)', () =>
       expect(scrubbed.body).toEqual({ status: 'ready', denials: [] });
     });
 
+    it('building a claim is audited per record, with who and when', async () => {
+      const em = forkPostgresEm(setup);
+      const encounterId = await seedEncounter(em, {
+        mrn: 'E2E-AUDIT-BUILD-001',
+        icd10Code: 'J06.9',
+        procedureCode: 'PROC-001'
+      });
+      const built = await call(baseUrl, '/claim/build', {
+        method: 'POST',
+        body: { encounterId },
+        token: jwt
+      });
+      expect(built.status).toBe(200);
+      const claimId = (built.body as { id: string }).id;
+      const rows = (await forkPostgresEm(setup)
+        .getConnection()
+        .execute(
+          `select "action", "entity_type", "record_id", "actor_id", "occurred_at" from "phi_audit_event" where "record_id" in (?, ?)`,
+          [claimId, encounterId]
+        )) as Array<{
+        action: string;
+        entity_type: string;
+        record_id: string;
+        actor_id: string;
+        occurred_at: Date;
+      }>;
+      expect(rows).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ action: 'create', entity_type: 'Claim', record_id: claimId }),
+          expect.objectContaining({ action: 'read', entity_type: 'Encounter', record_id: encounterId })
+        ])
+      );
+      for (const row of rows) {
+        expect(row.actor_id).toBeTruthy();
+        expect(row.occurred_at).toBeTruthy();
+      }
+    });
+
     it('a mismatched diagnosis and procedure gets flagged', async () => {
       const em = forkPostgresEm(setup);
       const encounterId = await seedEncounter(em, {
@@ -1212,7 +1250,18 @@ describe('cac-base end-to-end (real Postgres + Redis via testcontainers)', () =>
   describe('schema', () => {
     it('the migrations match the entities, so a scaffolded app gets the same constraints', async () => {
       const diff = await setup.orm!.schema.getUpdateSchemaSQL({ wrap: false });
-      expect(diff.trim()).toBe('');
+      // The only difference allowed is the pending contract step of the
+      // visit-date expand/contract change (docs/runbooks/database-migrations.md):
+      // the old column is still there and the sealed one is not yet NOT NULL.
+      const pendingContractStep = [
+        'alter table "encounter" drop column "visit_date";',
+        'alter table "encounter" alter column "visit_date_sealed" set not null;'
+      ];
+      const statements = diff
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean);
+      expect(statements.sort()).toEqual([...pendingContractStep].sort());
     });
   });
 

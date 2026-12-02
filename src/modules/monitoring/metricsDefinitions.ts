@@ -39,5 +39,8 @@ export const metrics = metricsDefinitions({
   worker_dead_letter_jobs: 'gauge',
 
   // Security-relevant events (labels: event_type, severity).
-  security_events_total: 'counter'
+  security_events_total: 'counter',
+
+  // Errors nothing else handled, reported through reportError (label: error.type).
+  errors_reported_total: 'counter'
 });

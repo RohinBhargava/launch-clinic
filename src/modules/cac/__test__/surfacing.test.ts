@@ -37,7 +37,18 @@ function fakeAuthCacheService(
   };
 }
 
-const params = { iamUrl: 'http://iam.local', hmacSecretKey: 'secret' };
+const silentCollector = {
+  error: () => undefined,
+  warn: () => undefined,
+  info: () => undefined,
+  debug: () => undefined,
+  getMetric: () => ({ add: () => undefined, record: () => undefined })
+} as unknown as Parameters<typeof createSurfacePermissions>[0]['otel'];
+const params = {
+  iamUrl: 'http://iam.local',
+  hmacSecretKey: 'secret',
+  otel: silentCollector
+};
 
 describe('createSurfacePermissions', () => {
   beforeEach(() => {
@@ -146,7 +157,8 @@ describe('a failing IAM is cut off and callers are denied, not left waiting', ()
     const surface = createSurfacePermissions({
       authCacheService,
       iamUrl,
-      hmacSecretKey: 'test-secret'
+      hmacSecretKey: 'test-secret',
+      otel: silentCollector
     });
     for (let attempt = 0; attempt < 6; attempt += 1) {
       expect(await surface({ sub: 'user-1' })).toEqual(new Set());
