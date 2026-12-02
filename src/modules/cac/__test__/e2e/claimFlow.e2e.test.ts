@@ -651,23 +651,32 @@ describe('cac-base end-to-end (real Postgres + Redis via testcontainers)', () =>
       ];
       expect(scrubbed.body).toEqual({ status: 'denied', denials: expected });
 
-      // The same detail is stored, so the worklist shows it later.
+      // The same detail is stored: the worklist lists each finding without
+      // its text or code, and opening one shows them.
       const listed = await call(baseUrl, `/denial?claimId=${claimId}`, {
         token: jwt
       });
       const stored = listed.body as Array<Record<string, unknown>>;
       expect(stored).toHaveLength(3);
-      for (const finding of expected) {
-        expect(stored).toContainEqual(expect.objectContaining(finding));
+      for (const row of stored) {
+        expect(row).not.toHaveProperty('message');
+        expect(row).not.toHaveProperty('code');
       }
-      const single = await call(baseUrl, `/denial/${stored[0].id as string}`, {
-        token: jwt
-      });
-      expect(single.body).toEqual(stored[0]);
+      const opened: Array<Record<string, unknown>> = [];
+      for (const row of stored) {
+        const single = await call(baseUrl, `/denial/${row.id as string}`, {
+          token: jwt
+        });
+        expect(single.body).toEqual(expect.objectContaining(row));
+        opened.push(single.body as Record<string, unknown>);
+      }
+      for (const finding of expected) {
+        expect(opened).toContainEqual(expect.objectContaining(finding));
+      }
 
       // Findings name codes and line positions only: nothing that
       // identifies the patient the claim is for.
-      for (const denial of stored) {
+      for (const denial of opened) {
         expect(denial.message).not.toContain(mrn);
         expect(denial.message).not.toMatch(/Test|Patient|1990/);
       }

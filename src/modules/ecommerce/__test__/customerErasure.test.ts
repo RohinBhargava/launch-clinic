@@ -31,6 +31,21 @@ describe('erasing a customer also removes the copies derived from their orders',
     await em.flush();
   }
 
+  async function givenOrderEvent(em: EntityManager, orderId: string) {
+    const { OrderEventRecord } = await import('../persistence/entities');
+    em.persist(
+      em.create(OrderEventRecord, {
+        orderId,
+        fromStatus: 'pending',
+        toStatus: 'paid',
+        items: [],
+        processed: false,
+        retryCount: 3
+      } as never)
+    );
+    await em.flush();
+  }
+
   it('deletes the payments recorded against the erased orders, and only those', async () => {
     const { CustomerErasureService } = await import(
       '../domain/services/customerErasure.service'
@@ -42,13 +57,18 @@ describe('erasing a customer also removes the copies derived from their orders',
     await givenPayment(em, erasedOrder);
     await givenPayment(em, erasedOrder);
     await givenPayment(em, otherOrder);
+    await givenOrderEvent(em, erasedOrder);
+    await givenOrderEvent(em, otherOrder);
 
     const result = await new CustomerErasureService(em).eraseDerivedCopies([
       erasedOrder
     ]);
 
-    expect(result.paymentsDeleted).toBe(2);
+    expect(result).toEqual({ paymentsDeleted: 2, orderEventsDeleted: 1 });
+    const { OrderEventRecord } = await import('../persistence/entities');
     const fresh = setup.orm!.em.fork() as unknown as EntityManager;
+    expect(await fresh.count(OrderEventRecord, { orderId: erasedOrder } as never)).toBe(0);
+    expect(await fresh.count(OrderEventRecord, { orderId: otherOrder } as never)).toBe(1);
     expect(await fresh.count(Payment, { orderId: erasedOrder } as never)).toBe(0);
     expect(await fresh.count(Payment, { orderId: otherOrder } as never)).toBe(1);
   });
@@ -60,6 +80,6 @@ describe('erasing a customer also removes the copies derived from their orders',
     const em = setup.orm!.em.fork() as unknown as EntityManager;
     expect(
       await new CustomerErasureService(em).eraseDerivedCopies([])
-    ).toEqual({ paymentsDeleted: 0 });
+    ).toEqual({ paymentsDeleted: 0, orderEventsDeleted: 0 });
   });
 });

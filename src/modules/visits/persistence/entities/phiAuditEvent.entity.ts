@@ -1,4 +1,8 @@
-import { defineComplianceEntity, fp } from '@forklaunch/core/persistence';
+import {
+  defineComplianceEntity,
+  fp,
+  RetentionDuration
+} from '@forklaunch/core/persistence';
 import type { InferEntity } from '@mikro-orm/core';
 import { sqlBaseProperties } from '@launch-clinic/core';
 
@@ -7,9 +11,16 @@ import { sqlBaseProperties } from '@launch-clinic/core';
 // which record (entity type and its random id) and when. It holds no health
 // data and nothing that names a person: the values a change replaced are kept
 // in PhiRecordHistory (erasable), and this row keeps only their keyed digest.
-// The database refuses every update and delete, erasure included.
+// The database refuses every delete, erasure included, and every update but
+// one: after six years (HIPAA documentation retention) retention marks the
+// row anonymized and clears the legacy previous_values copy; who did what to
+// which record, and when, is kept.
 export const PhiAuditEvent = defineComplianceEntity({
   name: 'PhiAuditEvent',
+  retention: {
+    duration: RetentionDuration.years(6),
+    action: 'anonymize'
+  },
   indexes: [
     { properties: ['organizationId', 'occurredAt'] },
     { properties: ['organizationId', 'recordId', 'occurredAt'] }
@@ -20,7 +31,19 @@ export const PhiAuditEvent = defineComplianceEntity({
       timing: 'before',
       events: ['update', 'delete'],
       forEach: 'row',
-      body: `raise exception 'phi_audit_event rows cannot be changed or deleted';`
+      body: `if tg_op = 'DELETE' then
+    raise exception 'phi_audit_event rows cannot be deleted';
+  end if;
+  if new.previous_values is null
+    and new.retention_anonymized_at is not null
+    and old.retention_anonymized_at is null
+    and (new.id, new.created_at, new.organization_id, new.actor_id, new.action, new.recipient, new.entity_type, new.record_id, new.occurred_at, new.changed_fields::text, new.previous_values_digest)
+      is not distinct from
+      (old.id, old.created_at, old.organization_id, old.actor_id, old.action, old.recipient, old.entity_type, old.record_id, old.occurred_at, old.changed_fields::text, old.previous_values_digest)
+  then
+    return new;
+  end if;
+  raise exception 'phi_audit_event rows cannot be changed';`
     }
   ],
   properties: {

@@ -5,6 +5,7 @@
  */
 
 import { bindRuntimeAuth } from '@launch-clinic/core';
+import { recordRef } from '@launch-clinic/monitoring';
 import { userContract } from '../contracts/user.contract';
 import { handlers, schemaValidator } from '@launch-clinic/core';
 import { ci, tokens } from '../../bootstrapper';
@@ -23,7 +24,9 @@ export const surfaceRoles = handlers.get(
     secretKeys: { default: HMAC_SECRET_KEY }
   }),
   async (req, res) => {
-    openTelemetryCollector.debug('Surfacing user roles', req.params);
+    openTelemetryCollector.debug('Surfacing user roles', {
+      userRef: recordRef(req.params.id)
+    });
 
     res.status(200).json([]);
   }
@@ -36,7 +39,9 @@ export const surfacePermissions = handlers.get(
     secretKeys: { default: HMAC_SECRET_KEY }
   }),
   async (req, res) => {
-    openTelemetryCollector.debug('Surfacing user permissions', req.params);
+    openTelemetryCollector.debug('Surfacing user permissions', {
+      userRef: recordRef(req.params.id)
+    });
 
     res.status(200).json([]);
   }

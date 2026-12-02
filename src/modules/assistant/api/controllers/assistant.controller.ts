@@ -5,6 +5,7 @@
  */
 
 import { handlers, bindRuntimeAuth, schemaValidator } from '@launch-clinic/core';
+import { errorTypeName, releaseLabel } from '../../domain/utils/clientErrorLabels.util';
 import { redactSensitiveText } from '@launch-clinic/monitoring';
 import { assistantContract } from '../contracts/assistant.contract';
 import { ci, tokens } from '../../bootstrapper';
@@ -87,12 +88,12 @@ export const reportClientError = handlers.post(
     openTelemetryCollector.error('Web app error', {
       'event.name': 'client_error',
       'client.error.kind': report.kind,
-      'error.type': report.name,
+      'error.type': errorTypeName(report.name),
       'error.fingerprint': report.fingerprint,
       'error.stack': stackFrames(report.stack),
       'client.component_stack': stackFrames(report.componentStack),
       'client.route': redactSensitiveText(report.route),
-      'service.version': report.release
+      'service.version': releaseLabel(report.release)
     });
     res.status(202).send('recorded');
   }

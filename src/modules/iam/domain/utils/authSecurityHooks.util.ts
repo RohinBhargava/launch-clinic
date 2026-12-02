@@ -28,6 +28,12 @@ const SUCCESS_EVENTS: Record<string, string> = {
   '/reset-password': 'auth.password_reset',
   '/two-factor/enable': 'auth.two_factor_enabled',
   '/two-factor/disable': 'auth.two_factor_disabled',
+  // Changes to the account's own personal data: which fields, never values.
+  '/update-user': 'auth.profile_updated',
+  '/change-email': 'auth.email_change_requested',
+  '/verify-email': 'auth.email_verified',
+  '/delete-user': 'auth.account_deletion_requested',
+  '/delete-user/callback': 'auth.account_deleted',
   // Role and membership changes: who changed whose access, and when.
   '/organization/update-member-role': 'auth.member_role_changed',
   '/organization/add-member': 'auth.member_added',
@@ -123,6 +129,10 @@ export function securityEventFor(ctx: HookContext):
         : value;
     }
   }
+  const changedFields =
+    path === '/update-user' && ctx.body && typeof ctx.body === 'object'
+      ? Object.keys(ctx.body as Record<string, unknown>).sort().join(',')
+      : undefined;
   return {
     type,
     severity: path.startsWith('/organization/') ? 'medium' : 'low',
@@ -134,6 +144,7 @@ export function securityEventFor(ctx: HookContext):
         ctx.context.session?.user?.id ?? ctx.context.newSession?.user?.id,
       'client.address': clientIp,
       'event.time': new Date().toISOString(),
+      'auth.changed_fields': changedFields,
       ...target
     }
   };

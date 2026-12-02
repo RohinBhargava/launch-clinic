@@ -198,12 +198,17 @@ export class BaseVisitsService implements VisitsService {
 
   // Every load of a visit record, for any purpose, is an audited read of the
   // visit and of the patient it carries; the next flush writes the rows.
-  private async requireVisit(id: string): Promise<Visit> {
-    const visit = await this.entityManager.findOne(
+  // With `fields`, only those columns load (the patient stays a reference);
+  // without, the whole visit and its patient load for a full response.
+  private async requireVisit(
+    id: string,
+    fields?: readonly (keyof Visit & string)[]
+  ): Promise<Visit> {
+    const visit = (await this.entityManager.findOne(
       Visit,
       { id },
-      { populate: ['patient'] }
-    );
+      fields ? { fields: fields as never } : { populate: ['patient'] }
+    )) as Visit | null;
     if (!visit) throw new ClinicError(404, 'Visit not found');
     this.audit(visit, 'read');
     this.auditPatientRead(visit.patient.id, visit.organizationId);
@@ -376,7 +381,7 @@ export class BaseVisitsService implements VisitsService {
   cancelVisit = async (id: string): Promise<VisitResponseDto> => {
     const visit = await this.requireVisit(id);
     if (visit.status !== VisitStatus.SCHEDULED)
-      throw new ClinicError(409, `A ${visit.status} visit cannot be cancelled.`);
+      throw new ClinicError(409, 'Only a scheduled visit can be cancelled.');
     const previousStatus = visit.status;
     this.entityManager.assign(visit, { status: VisitStatus.CANCELLED });
     this.audit(visit, 'update', {
@@ -516,11 +521,18 @@ export class BaseVisitsService implements VisitsService {
     id: string,
     authorization: string
   ): Promise<ClaimCheckResponseDto> => {
-    const visit = await this.requireVisit(id);
+    const visit = await this.requireVisit(id, [
+      'id',
+      'organizationId',
+      'status',
+      'scheduledAt',
+      'codes',
+      'patient'
+    ]);
     if (visit.status !== VisitStatus.COMPLETED)
       throw new ClinicError(
         409,
-        `A ${visit.status} visit has no claim to check. Complete it first.`
+        'Only a completed visit has a claim to check. Complete it first.'
       );
     const codes = storedCodes(visit);
     this.audit(visit, 'read');
@@ -567,7 +579,14 @@ export class BaseVisitsService implements VisitsService {
     data: EstimateVisitRequestDto,
     authorization: string
   ): Promise<VisitEstimateResponseDto> => {
-    const visit = await this.requireVisit(id);
+    const visit = await this.requireVisit(id, [
+      'id',
+      'organizationId',
+      'visitType',
+      'durationMinutes',
+      'estimateCents',
+      'patient'
+    ]);
     let estimate;
     try {
       estimate = await this.clients.pricing.estimate(
@@ -657,11 +676,9 @@ export class BaseVisitsService implements VisitsService {
       await this.settleSummaryFailure(jobId, lease, new Error('attempts exhausted'), true);
       return false;
     }
-    const visit = await this.entityManager.findOne(
-      Visit,
-      { id: job.visitId },
-      { populate: ['patient'] }
-    );
+    const visit = await this.entityManager.findOne(Visit, {
+      id: job.visitId
+    });
     if (!visit) {
       await this.settleSummaryFailure(jobId, lease, new Error('visit not found'), true);
       return false;

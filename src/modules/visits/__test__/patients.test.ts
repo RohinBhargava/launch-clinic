@@ -464,7 +464,22 @@ describe('Patients Routes E2E Tests', () => {
       ).rejects.toThrow(/cannot be changed/);
       await expect(
         setup.orm!.em.getConnection().execute('delete from phi_audit_event')
-      ).rejects.toThrow(/cannot be changed or deleted/);
+      ).rejects.toThrow(/cannot be deleted/);
+      // Retention may mark a row anonymized, once, changing nothing it records.
+      await setup.orm!.em
+        .getConnection()
+        .execute(
+          'update phi_audit_event set retention_anonymized_at = now() where record_id = ?',
+          [created.body.id]
+        );
+      await expect(
+        setup.orm!.em
+          .getConnection()
+          .execute(
+            'update phi_audit_event set retention_anonymized_at = now() where record_id = ?',
+            [created.body.id]
+          )
+      ).rejects.toThrow(/cannot be changed/);
     });
   });
 });

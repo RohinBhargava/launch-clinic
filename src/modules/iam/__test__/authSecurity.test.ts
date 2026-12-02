@@ -49,6 +49,19 @@ describe('auth security events', () => {
     ).toBeUndefined();
   });
 
+  it('records a profile update by the fields it changed, never their values', () => {
+    const event = securityEventFor({
+      path: '/update-user',
+      body: { name: 'Ada Lovelace', image: 'https://example.com/a.png' },
+      headers,
+      context: { returned: { status: true }, options, session: { user: { id: 'u1' } } }
+    });
+    expect(event?.type).toBe('auth.profile_updated');
+    expect(event?.attributes['auth.actor_user_id']).toBe('u1');
+    expect(event?.attributes['auth.changed_fields']).toBe('image,name');
+    expect(JSON.stringify(event)).not.toContain('Lovelace');
+  });
+
   it('fingerprints are stable, keyed and short', () => {
     expect(accountFingerprint('a@b.co', 'k1')).toBe(accountFingerprint(' A@B.CO ', 'k1'));
     expect(accountFingerprint('a@b.co', 'k1')).not.toBe(accountFingerprint('a@b.co', 'k2'));

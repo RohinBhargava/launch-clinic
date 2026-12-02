@@ -35,18 +35,22 @@ export const eraseUserData = handlers.delete(
       );
     }
 
-    const { paymentsDeleted } = await derived.eraseDerivedCopies(orderIds);
+    const { paymentsDeleted, orderEventsDeleted } =
+      await derived.eraseDerivedCopies(orderIds);
+    const derivedDeleted = paymentsDeleted + orderEventsDeleted;
 
-    if (result.recordsDeleted === 0 && paymentsDeleted === 0) {
+    if (result.recordsDeleted === 0 && derivedDeleted === 0) {
       res.status(404).send('User not found or no PII data to erase');
       return;
     }
 
     res.status(200).json({
-      entitiesAffected: paymentsDeleted
-        ? [...result.entitiesAffected, 'Payment']
-        : result.entitiesAffected,
-      recordsDeleted: result.recordsDeleted + paymentsDeleted
+      entitiesAffected: [
+        ...result.entitiesAffected,
+        ...(paymentsDeleted ? ['Payment'] : []),
+        ...(orderEventsDeleted ? ['OrderEventRecord'] : [])
+      ],
+      recordsDeleted: result.recordsDeleted + derivedDeleted
     });
   }
 );

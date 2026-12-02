@@ -23,7 +23,7 @@ export const Invitation = defineComplianceEntity({
     role: fp.string().nullable().compliance('none'),
     status: fp.string().default('pending').compliance('none'),
     inviterId: fp.string().compliance('none'),
-    teamId: fp.string().nullable().compliance('none'),
+    teamId: fp.string().nullable().index().compliance('none'),
     expiresAt: fp.datetime().compliance('none')
   },
   // Invitations expire after 48 hours; the record of who was invited is
