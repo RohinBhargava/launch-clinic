@@ -15,4 +15,4 @@ export { Team } from './team.entity';
 export { TeamMember } from './teamMember.entity';
 export { TwoFactor } from './twoFactor.entity';
 export { User } from './user.entity';
-export { Verification } from './verification.entity';
+export { Verification } from './verification.entity';export { HmacNonce } from './hmacNonce.entity';

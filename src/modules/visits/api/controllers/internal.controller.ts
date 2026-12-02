@@ -17,6 +17,8 @@ const serviceFactory = ci.scopedResolver(tokens.InternalService);
 const demoServiceFactory = ci.scopedResolver(tokens.DemoService);
 
 const HMAC_SECRET_KEY = ci.resolve(tokens.HMAC_SECRET_KEY);
+// Replay nonces are shared by every instance (Redis).
+const HMAC_NONCE_STORE = ci.resolve(tokens.HmacNonceStore);
 // Set by a person, to start the demo seed by hand (scripts/demo-seed.mjs).
 const DEMO_SEED_SECRET = ci.resolve(tokens.DEMO_SEED_SECRET);
 // Set by the platform on a service that has a schedule.
@@ -119,7 +121,8 @@ export const getReminderContact = handlers.get(
   schemaValidator,
   internalContract.getReminderContact.path,
   bindRuntimeAuth(internalContract.getReminderContact.details, {
-    secretKeys: { default: HMAC_SECRET_KEY }
+    secretKeys: { default: HMAC_SECRET_KEY },
+    nonceStore: HMAC_NONCE_STORE
   }),
   async (req, res) => {
     const contact = await serviceFactory({
@@ -137,7 +140,8 @@ export const markReminderSent = handlers.post(
   schemaValidator,
   internalContract.markReminderSent.path,
   bindRuntimeAuth(internalContract.markReminderSent.details, {
-    secretKeys: { default: HMAC_SECRET_KEY }
+    secretKeys: { default: HMAC_SECRET_KEY },
+    nonceStore: HMAC_NONCE_STORE
   }),
   async (req, res) => {
     const sent = await serviceFactory({
@@ -155,7 +159,8 @@ export const listFailedSummaryJobs = handlers.get(
   schemaValidator,
   internalContract.listFailedSummaryJobs.path,
   bindRuntimeAuth(internalContract.listFailedSummaryJobs.details, {
-    secretKeys: { default: HMAC_SECRET_KEY }
+    secretKeys: { default: HMAC_SECRET_KEY },
+    nonceStore: HMAC_NONCE_STORE
   }),
   async (req, res) => {
     res
@@ -172,7 +177,8 @@ export const requeueSummaryJob = handlers.post(
   schemaValidator,
   internalContract.requeueSummaryJob.path,
   bindRuntimeAuth(internalContract.requeueSummaryJob.details, {
-    secretKeys: { default: HMAC_SECRET_KEY }
+    secretKeys: { default: HMAC_SECRET_KEY },
+    nonceStore: HMAC_NONCE_STORE
   }),
   async (req, res) => {
     res

@@ -12,6 +12,8 @@ import { ci, tokens } from '../../bootstrapper';
 
 const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
 const HMAC_SECRET_KEY = ci.resolve(tokens.HMAC_SECRET_KEY);
+// Replay nonces are shared by every IAM instance (in the database).
+const HMAC_NONCE_STORE = ci.resolve(tokens.HmacNonceStore);
 const serviceFactory = ci.scopedResolver(tokens.SurfacingService);
 
 // User-only endpoints cannot choose a session or organization securely.
@@ -21,7 +23,8 @@ export const surfaceRoles = handlers.get(
   schemaValidator,
   userContract.surfaceRoles.path,
   bindRuntimeAuth(userContract.surfaceRoles.details, {
-    secretKeys: { default: HMAC_SECRET_KEY }
+    secretKeys: { default: HMAC_SECRET_KEY },
+    nonceStore: HMAC_NONCE_STORE
   }),
   async (req, res) => {
     openTelemetryCollector.debug('Surfacing user roles', {
@@ -36,7 +39,8 @@ export const surfacePermissions = handlers.get(
   schemaValidator,
   userContract.surfacePermissions.path,
   bindRuntimeAuth(userContract.surfacePermissions.details, {
-    secretKeys: { default: HMAC_SECRET_KEY }
+    secretKeys: { default: HMAC_SECRET_KEY },
+    nonceStore: HMAC_NONCE_STORE
   }),
   async (req, res) => {
     openTelemetryCollector.debug('Surfacing user permissions', {
@@ -51,7 +55,8 @@ export const surfaceScopedRoles = handlers.get(
   schemaValidator,
   userContract.surfaceScopedRoles.path,
   bindRuntimeAuth(userContract.surfaceScopedRoles.details, {
-    secretKeys: { default: HMAC_SECRET_KEY }
+    secretKeys: { default: HMAC_SECRET_KEY },
+    nonceStore: HMAC_NONCE_STORE
   }),
   async (req, res) => {
     const role = await serviceFactory().surfaceRole({
@@ -67,7 +72,8 @@ export const surfaceScopedPermissions = handlers.get(
   schemaValidator,
   userContract.surfaceScopedPermissions.path,
   bindRuntimeAuth(userContract.surfaceScopedPermissions.details, {
-    secretKeys: { default: HMAC_SECRET_KEY }
+    secretKeys: { default: HMAC_SECRET_KEY },
+    nonceStore: HMAC_NONCE_STORE
   }),
   async (req, res) => {
     const permissions = await serviceFactory().surfacePermissions({

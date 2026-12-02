@@ -25,7 +25,9 @@ import {
   SmsClient,
   createEmailClient,
   createModelGatewayClient,
-  createSmsClient
+  createSmsClient,
+  type HmacNonceStore,
+  ttlCacheHmacNonceStore
 } from '@forklaunch/core/http';
 import {
   ComplianceDataService,
@@ -256,6 +258,15 @@ const runtimeDependencies = environmentConfig.chain({
           })
         }
       )
+  },
+  // Nonces of signed internal requests, shared by every copy of the service
+  // (Redis SET NX with a TTL), so a captured request cannot be replayed on
+  // another one.
+  HmacNonceStore: {
+    lifetime: Lifetime.Singleton,
+    type: type<HmacNonceStore>(),
+    factory: ({ TtlCache }) =>
+      ttlCacheHmacNonceStore(TtlCache, 'hmac-nonce:visits:')
   },
   EntityMgr: {
     lifetime: Lifetime.Scoped,

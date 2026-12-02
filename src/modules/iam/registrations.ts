@@ -20,7 +20,12 @@ import {
   type
 } from '@launch-clinic/core';
 import { effectiveLogLevel, Metrics, metrics, withRequestContext } from '@launch-clinic/monitoring';
-import { OpenTelemetryCollector, SessionObject } from '@forklaunch/core/http';
+import {
+  type HmacNonceStore,
+  OpenTelemetryCollector,
+  SessionObject
+} from '@forklaunch/core/http';
+import { sqlHmacNonceStore } from './domain/utils/hmacNonceStore.util';
 import {
   ComplianceDataService,
   createConfigInjector,
@@ -130,6 +135,17 @@ const runtimeDependencies = environmentConfig.chain({
         metrics
       )
       )
+  },
+  // Nonces of signed internal requests, shared by every IAM instance (in the
+  // database: IAM has no Redis).
+  HmacNonceStore: {
+    lifetime: Lifetime.Singleton,
+    type: type<HmacNonceStore>(),
+    factory: ({ Orm }) =>
+      sqlHmacNonceStore(() => {
+        const connection = Orm.em.fork().getConnection();
+        return (sql, params) => connection.execute(sql, params as never[]);
+      })
   },
   EntityManager: {
     lifetime: Lifetime.Scoped,

@@ -7,7 +7,7 @@
 import { createAuthCacheService, type AuthCacheService, function_, number, optional, SchemaValidator, string, type } from "@launch-clinic/core";
 import { effectiveLogLevel, metrics, withRequestContext } from "@launch-clinic/monitoring";
 import { RedisTtlCache } from "@forklaunch/infrastructure-redis";
-import { type EmailClient, OpenTelemetryCollector, SmsClient, createEmailClient, createSmsClient } from "@forklaunch/core/http";
+import { type EmailClient, type HmacNonceStore, OpenTelemetryCollector, SmsClient, createEmailClient, createSmsClient, ttlCacheHmacNonceStore } from "@forklaunch/core/http";
 import {
   ComplianceDataService,
   createConfigInjector,
@@ -187,6 +187,15 @@ const runtimeDependencies = environmentConfig.chain({
       }, {
         encryptor: new FieldEncryptor(ENCRYPTION_KEY, { previousKeys: parseEncryptionKeyList(LEGACY_ENCRYPTION_KEYS) }),
       }),
+  },
+  // Nonces of signed internal requests, shared by every copy of the service
+  // (Redis SET NX with a TTL), so a captured request cannot be replayed on
+  // another one.
+  HmacNonceStore: {
+    lifetime: Lifetime.Singleton,
+    type: type<HmacNonceStore>(),
+    factory: ({ TtlCache }) =>
+      ttlCacheHmacNonceStore(TtlCache, 'hmac-nonce:reminders:')
   },
   EntityMgr: {
     lifetime: Lifetime.Scoped,
