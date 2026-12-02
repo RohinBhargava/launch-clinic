@@ -1,22 +1,14 @@
-import {
-  defineComplianceEntity,
-  fp,
-  RetentionDuration
-} from '@forklaunch/core/persistence';
+import { defineComplianceEntity, fp } from '@forklaunch/core/persistence';
 import type { InferEntity } from '@mikro-orm/core';
 import { sqlBaseProperties } from '@launch-clinic/core';
 
 // One read or change of a patient's or visit's health record: who, what,
-// which record, when, and for a change the values it replaced. The database
-// refuses to delete a row or change what it records. After six years (HIPAA
-// documentation retention) only the copy of the replaced health values is
-// cleared; who did what to which record, and when, is kept.
+// which record and when. It holds no health data itself: the values a change
+// replaced are kept in PhiRecordHistory, and this row keeps their keyed
+// digest (HMAC-SHA256), so an altered history row no longer matches its audit event. The
+// database refuses every update and delete.
 export const PhiAuditEvent = defineComplianceEntity({
   name: 'PhiAuditEvent',
-  retention: {
-    duration: RetentionDuration.years(6),
-    action: 'anonymize'
-  },
   indexes: [{ properties: ['organizationId', 'recordId', 'occurredAt'] }],
   triggers: [
     {
@@ -24,18 +16,7 @@ export const PhiAuditEvent = defineComplianceEntity({
       timing: 'before',
       events: ['update', 'delete'],
       forEach: 'row',
-      body: `if tg_op = 'DELETE' then
-    raise exception 'phi_audit_event rows cannot be deleted';
-  end if;
-  if new.previous_values is null
-    and new.retention_anonymized_at is not null
-    and (new.id, new.created_at, new.organization_id, new.actor_id, new.action, new.entity_type, new.record_id, new.occurred_at, new.changed_fields::text)
-      is not distinct from
-      (old.id, old.created_at, old.organization_id, old.actor_id, old.action, old.entity_type, old.record_id, old.occurred_at, old.changed_fields::text)
-  then
-    return new;
-  end if;
-  raise exception 'phi_audit_event rows cannot be changed';`
+      body: `raise exception 'phi_audit_event rows cannot be changed or deleted';`
     }
   ],
   properties: {
@@ -48,11 +29,8 @@ export const PhiAuditEvent = defineComplianceEntity({
     recordId: fp.string().compliance('none'),
     occurredAt: fp.datetime().compliance('none'),
     changedFields: fp.json<string[]>().nullable().compliance('none'),
-    // The protected values a change replaced, encrypted like the record.
-    previousValues: fp
-      .json<Record<string, unknown>>()
-      .nullable()
-      .compliance('phi')
+    // HMAC-SHA256 of the replaced values kept in PhiRecordHistory for this event.
+    previousValuesDigest: fp.string().nullable().compliance('none')
   }
 });
 

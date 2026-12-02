@@ -127,6 +127,17 @@ describe('Reminders Routes E2E Tests', () => {
       expect(jobs.status).toBe(200);
       expect(jobs.body).toHaveLength(1);
     });
+
+    it('queues one reminder per visit even when requests race', async () => {
+      const answers = await Promise.all(
+        Array.from({ length: 6 }, () => request('POST', mockRemindersData))
+      );
+      expect(answers.every((answer) => answer.status === 200)).toBe(true);
+      expect(answers.filter((answer) => answer.body.queued)).toHaveLength(1);
+
+      const jobs = await request('GET');
+      expect(jobs.body).toHaveLength(1);
+    });
   });
 
   describe('the worker delivering a reminder', () => {
@@ -244,7 +255,7 @@ describe('Reminders Routes E2E Tests', () => {
     it('gives a channel back when its message could not be sent', async () => {
       const { service } = await delivery(
         mockReminderContact,
-        'http://127.0.0.1:9'
+        'http://127.0.0.1:59999'
       );
       const released: string[] = [];
       await expect(
@@ -268,7 +279,7 @@ describe('Reminders Routes E2E Tests', () => {
     it('fails the job, for a retry, when neither message can be sent', async () => {
       const { service, visits } = await delivery(
         mockReminderContact,
-        'http://127.0.0.1:9'
+        'http://127.0.0.1:59999'
       );
       await expect(service.deliver(job)).rejects.toThrow(/could not be sent/);
       expect(visits.markReminderSent).not.toHaveBeenCalled();

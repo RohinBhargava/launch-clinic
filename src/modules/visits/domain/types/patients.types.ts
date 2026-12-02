@@ -11,7 +11,8 @@ import {
   ListPatientsQuerySchema,
   PatientResponseSchema,
   PatientSummarySchema,
-  SetReminderPreferencesRequestSchema
+  SetReminderPreferencesRequestSchema,
+  ReminderPreferencesResponseSchema
 } from '../schemas/patients.schema';
 
 export type CreatePatientRequestDto = Schema<
@@ -32,5 +33,10 @@ export type ListPatientsQueryDto = Schema<
 >;
 export type SetReminderPreferencesRequestDto = Schema<
   typeof SetReminderPreferencesRequestSchema,
+  SchemaValidator
+>;
+
+export type ReminderPreferencesResponseDto = Schema<
+  typeof ReminderPreferencesResponseSchema,
   SchemaValidator
 >;

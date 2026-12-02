@@ -74,10 +74,11 @@ const VISITS_TOOLS = {
 export const toolSources = (
   options: { fetch?: typeof fetch } = {}
 ): ToolSource[] => [
+  // Every source's results pass through the same minimum-necessary filter
+  // (tools/minimumNecessary.ts).
   // The agent's own tools, in ./tools. Connectors to external APIs live there too.
-  localTools('assistant', [currentTime]),
+  minimumNecessary(localTools('assistant', [currentTime])),
   // Routes of the visits service, called as the signed-in user (VISITS_URL).
-  // Results lose what the assistant does not need (tools/minimumNecessary.ts).
   minimumNecessary(
     askBeforeActing(
       serviceTools('visits', { fetch: tracedFetch(options.fetch) }),
@@ -85,7 +86,7 @@ export const toolSources = (
     )
   ),
   // Cited sources for clinical questions (EVIDENCE_MCP_URL, EVIDENCE_MCP_TOKEN).
-  evidenceEngine()
+  minimumNecessary(evidenceEngine())
 ];
 
 /**

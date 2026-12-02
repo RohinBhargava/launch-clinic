@@ -5,6 +5,8 @@
  */
 
 import {
+  FailedSummaryJobDto,
+  RequeueSummaryJobResponseDto,
   ReminderContactResponseDto,
   ReminderSentResponseDto,
   ReminderSweepResponseDto
@@ -18,4 +20,11 @@ export interface InternalService {
     visitId: string
   ) => Promise<ReminderContactResponseDto | null>;
   markReminderSent: (visitId: string) => Promise<ReminderSentResponseDto | null>;
+  /** Summary jobs that failed for good, newest first, kept for inspection. */
+  listFailedSummaryJobs: (organizationId: string) => Promise<FailedSummaryJobDto[]>;
+  /** Puts a failed summary job back in the queue with fresh attempts. */
+  requeueSummaryJob: (
+    organizationId: string,
+    id: string
+  ) => Promise<RequeueSummaryJobResponseDto>;
 }

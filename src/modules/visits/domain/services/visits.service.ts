@@ -354,9 +354,7 @@ export class BaseVisitsService implements VisitsService {
       }
       throw error;
     }
-    recordBusinessEvent(this.openTelemetryCollector, 'visit_booked', {
-      visit_type: visit.visitType
-    });
+    recordBusinessEvent(this.openTelemetryCollector, 'visit_booked');
     this.openTelemetryCollector.info('Visit scheduled', { id: visit.id });
     return toVisitDto(visit);
   };
@@ -446,9 +444,7 @@ export class BaseVisitsService implements VisitsService {
     });
     await this.flushChange();
     if (previousStatus !== VisitStatus.COMPLETED)
-      recordBusinessEvent(this.openTelemetryCollector, 'visit_completed', {
-        visit_type: visit.visitType
-      });
+      recordBusinessEvent(this.openTelemetryCollector, 'visit_completed');
 
     // A person chooses the codes: entered with the request or, failing that,
     // written out in the note. The coding service says which are real codes
@@ -660,9 +656,11 @@ export class BaseVisitsService implements VisitsService {
     await this.entityManager.flush();
     assertRecipientApproved('forklaunch-model-gateway', 'phi');
     const note = visit.clinicianNote?.deanon;
-    let summary: string | null | undefined;
+    // A job run again after a stall reuses the answer an earlier run kept,
+    // so the model is asked at most once per job.
+    let summary: string | null | undefined = job.result?.deanon ?? null;
     let failure: unknown;
-    try {
+    if (!summary) try {
       // The managed model gateway: no provider key in this service, and for a
       // health app only models covered by the platform's agreement.
       const reply = await this.clients.models().chat.completions.create({
@@ -685,6 +683,10 @@ export class BaseVisitsService implements VisitsService {
       summary = reply.choices[0]?.message.content?.trim();
       // An empty answer is the gateway failing, like a 502.
       if (!summary) failure = Object.assign(new Error('empty summary'), { status: 502 });
+      else {
+        this.entityManager.assign(job, { result: summary });
+        await this.entityManager.flush();
+      }
     } catch (error) {
       failure = error;
     }

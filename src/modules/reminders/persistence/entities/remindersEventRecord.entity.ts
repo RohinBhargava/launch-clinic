@@ -45,7 +45,16 @@ export const RemindersEventRecord = defineComplianceEntity({
       }>()
       .nullable()
       .compliance('none')
-  }
+  },
+  // One waiting job per visit: concurrent sweeps or requeues cannot queue a
+  // second reminder for a visit whose reminder is still waiting.
+  uniques: [
+    {
+      name: 'reminders_event_record_waiting_visit_unique',
+      expression:
+        'create unique index "reminders_event_record_waiting_visit_unique" on "reminders_event_record" ("visit_id") where "processed" = false and "dead_lettered_at" is null'
+    }
+  ]
 });
 
 export type RemindersEventRecord = InferEntity<typeof RemindersEventRecord>;

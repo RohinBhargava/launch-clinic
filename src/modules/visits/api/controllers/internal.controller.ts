@@ -4,7 +4,9 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { bindRuntimeAuth, handlers, schemaValidator } from '@launch-clinic/core';
+import { bindRuntimeAuth, handlers, schemaValidator,
+  demoRoutesEnabled
+} from '@launch-clinic/core';
 import { internalContract } from '../contracts/internal.contract';
 import { ci, tokens } from '../../bootstrapper';
 import { isScheduledCall } from '../../domain/utils/scheduledCall.util';
@@ -82,6 +84,10 @@ export const seedDemo = handlers.post(
   internalContract.seedDemo.path,
   internalContract.seedDemo.details,
   async (req, res) => {
+    if (!demoRoutesEnabled()) {
+      res.status(404).send('Not found');
+      return;
+    }
     if (!isSignedDemoCall(req)) {
       res.status(401).send('Not a signed call');
       return;
@@ -96,6 +102,10 @@ export const resetDemo = handlers.post(
   internalContract.resetDemo.path,
   internalContract.resetDemo.details,
   async (req, res) => {
+    if (!demoRoutesEnabled()) {
+      res.status(404).send('Not found');
+      return;
+    }
     if (!isSignedDemoCall(req)) {
       res.status(401).send('Not a signed call');
       return;
@@ -138,5 +148,39 @@ export const markReminderSent = handlers.post(
       return;
     }
     res.status(200).json(sent);
+  }
+);
+
+export const listFailedSummaryJobs = handlers.get(
+  schemaValidator,
+  internalContract.listFailedSummaryJobs.path,
+  bindRuntimeAuth(internalContract.listFailedSummaryJobs.details, {
+    secretKeys: { default: HMAC_SECRET_KEY }
+  }),
+  async (req, res) => {
+    res
+      .status(200)
+      .json(
+        await serviceFactory({
+          context: { tenantId: req.query.organizationId }
+        }).listFailedSummaryJobs(req.query.organizationId)
+      );
+  }
+);
+
+export const requeueSummaryJob = handlers.post(
+  schemaValidator,
+  internalContract.requeueSummaryJob.path,
+  bindRuntimeAuth(internalContract.requeueSummaryJob.details, {
+    secretKeys: { default: HMAC_SECRET_KEY }
+  }),
+  async (req, res) => {
+    res
+      .status(200)
+      .json(
+        await serviceFactory({
+          context: { tenantId: req.body.organizationId }
+        }).requeueSummaryJob(req.body.organizationId, req.params.id)
+      );
   }
 );

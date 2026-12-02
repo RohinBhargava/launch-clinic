@@ -574,6 +574,51 @@ describe('Visits Routes E2E Tests', () => {
       expect(read.body.summary.length).toBeGreaterThan(0);
       expect(await runSummaryWorker()).toBe(0);
     });
+
+    it('a summary job run twice asks the model once', async () => {
+      const visit = await createVisit();
+      await call('POST', `/visits/${visit.id}/summary`, { authorization });
+      const { ci, tokens } = await import('../bootstrapper');
+      const { VisitSummaryJob } = await import('../persistence/entities');
+      const { SummaryJobStatus } = await import('../domain/enum/summaryJobStatus.enum');
+      const em = setup.orm!.em.fork();
+      const job = await em.findOneOrFail(VisitSummaryJob, { visitId: visit.id });
+      const claim = () =>
+        setup.orm!.em
+          .fork()
+          .nativeUpdate(VisitSummaryJob, { id: job.id }, { status: SummaryJobStatus.RUNNING, attempts: 1 });
+      const service = (calls: { count: number }, fail: boolean) => {
+        const visits = ci.scopedResolver(tokens.VisitsService)({
+          context: { tenantId: CLINIC_A, actorId: 'test-user' }
+        }) as unknown as { clients: Record<string, unknown>; generateSummary: (id: string) => Promise<boolean> };
+        visits.clients = {
+          ...visits.clients,
+          models: () => ({
+            chat: {
+              completions: {
+                create: async () => {
+                  calls.count += 1;
+                  if (fail) throw new Error('the model must not be asked again');
+                  return { choices: [{ message: { content: 'You were seen today. Rest and drink fluids.' } }] };
+                }
+              }
+            }
+          })
+        };
+        return visits;
+      };
+
+      await claim();
+      const first = { count: 0 };
+      expect(await service(first, false).generateSummary(job.id)).toBe(true);
+      expect(first.count).toBe(1);
+
+      // The same job reclaimed after a stall, its answer already kept.
+      await claim();
+      const second = { count: 0 };
+      expect(await service(second, true).generateSummary(job.id)).toBe(true);
+      expect(second.count).toBe(0);
+    });
   });
 
   describe('retries and concurrent changes', () => {
@@ -611,7 +656,7 @@ describe('Visits Routes E2E Tests', () => {
   });
 
   describe('health-record audit and minimum necessary', () => {
-    it('keeps the replaced clinical note in the audit trail, encrypted', async () => {
+    it('keeps the replaced clinical note in the record history, encrypted, matched by its audit event', async () => {
       stubs.checkCodes.mockResolvedValue([]);
       const visit = await createVisit(-1);
       for (const clinicianNote of ['First note.', 'Second note.'])
@@ -619,32 +664,41 @@ describe('Visits Routes E2E Tests', () => {
           authorization,
           body: { clinicianNote, diagnosisCodes: [] }
         });
-      const rows = await setup.orm!.em
-        .getConnection()
-        .execute(
-          "select action, changed_fields, previous_values from phi_audit_event where record_id = ? and action = 'update' order by occurred_at",
-          [visit.id]
-        );
-      const noteChanges = rows.filter((row: { changed_fields: string[] }) =>
+      const connection = setup.orm!.em.getConnection();
+      const audit = await connection.execute(
+        "select id, changed_fields, previous_values_digest from phi_audit_event where record_id = ? and action = 'update' order by occurred_at",
+        [visit.id]
+      );
+      const noteChanges = audit.filter((row: { changed_fields: string[] }) =>
         row.changed_fields.includes('clinicianNote')
       );
       expect(noteChanges).toHaveLength(2);
-      expect(noteChanges[1].previous_values).toMatch(/^v4:/);
-      expect(JSON.stringify(rows)).not.toContain('First note.');
+      const history = await connection.execute(
+        'select audit_event_id, previous_values from phi_record_history where record_id = ?',
+        [visit.id]
+      );
+      const second = history.find(
+        (row: { audit_event_id: string }) => row.audit_event_id === noteChanges[1].id
+      );
+      expect(second.previous_values).toMatch(/^v4:/);
+      expect(JSON.stringify([audit, history])).not.toContain('First note.');
 
       const { wrapEmWithTenantContext } =
         await import('@forklaunch/core/persistence');
-      const { PhiAuditEvent } = await import('../persistence/entities');
+      const { PhiRecordHistory } = await import('../persistence/entities');
+      const { previousValuesDigest } = await import('../domain/utils/phiAudit.util');
       const em = wrapEmWithTenantContext(setup.orm!.em.fork(), CLINIC_A);
-      const events = await em.find(
-        PhiAuditEvent,
-        { recordId: visit.id, action: 'update' },
-        { orderBy: { occurredAt: 'ASC' } }
+      const row = await em.findOneOrFail(PhiRecordHistory, {
+        auditEventId: noteChanges[1].id
+      });
+      const values = row.previousValues.deanon;
+      expect(values).toMatchObject({ clinicianNote: 'First note.' });
+      expect(previousValuesDigest(row.auditEventId, values)).toBe(
+        noteChanges[1].previous_values_digest
       );
-      const previous = events
-        .map((event) => event.previousValues?.deanon)
-        .filter((values) => values && 'clinicianNote' in values);
-      expect(previous[1]).toMatchObject({ clinicianNote: 'First note.' });
+      expect(
+        previousValuesDigest(row.auditEventId, { ...values, clinicianNote: 'Edited.' })
+      ).not.toBe(noteChanges[1].previous_values_digest);
     });
 
     it('a viewer sees the visit without its health details', async () => {

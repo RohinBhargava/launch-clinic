@@ -8,3 +8,4 @@ export * from './patient.entity';
 export * from './visit.entity';
 export * from './phiAuditEvent.entity';
 export * from './visitSummaryJob.entity';
+export * from './phiRecordHistory.entity';

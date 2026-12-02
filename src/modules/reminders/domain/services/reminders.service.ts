@@ -3,6 +3,7 @@
  * File: reminders.service.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
+import { UniqueConstraintViolationException } from '@mikro-orm/core';
 
 import { OpenTelemetryCollector } from '@forklaunch/core/http';
 import { WorkerProducer } from '@forklaunch/interfaces-worker/interfaces';
@@ -60,7 +61,17 @@ export class BaseRemindersService implements RemindersService {
       createdAt: new Date(),
       updatedAt: new Date()
     };
-    await this.workerProducer.enqueueJob(event);
+    try {
+      await this.workerProducer.enqueueJob(event);
+    } catch (error) {
+      if (error instanceof UniqueConstraintViolationException) {
+        // Another request queued this visit's reminder between the check
+        // above and this insert; the database keeps one waiting job per visit.
+        this.entityManager.clear();
+        return { visitId: data.visitId, queued: false };
+      }
+      throw error;
+    }
     this.openTelemetryCollector.info('Reminder queued', {
       visitId: data.visitId,
       jobId: event.id,
@@ -94,16 +105,22 @@ export class BaseRemindersService implements RemindersService {
   requeueReminderJob = async (
     id: string
   ): Promise<RequeueReminderJobResponseDto> => {
-    const requeued = await this.entityManager.nativeUpdate(
-      RemindersEventRecordEntity,
-      { id, processed: false, deadLetteredAt: { $ne: null } },
-      {
-        deadLetteredAt: null,
-        nextAttemptAt: null,
-        retryCount: 0,
-        lastError: null
-      }
-    );
+    let requeued = 0;
+    try {
+      requeued = await this.entityManager.nativeUpdate(
+        RemindersEventRecordEntity,
+        { id, processed: false, deadLetteredAt: { $ne: null } },
+        {
+          deadLetteredAt: null,
+          nextAttemptAt: null,
+          retryCount: 0,
+          lastError: null
+        }
+      );
+    } catch (error) {
+      // The visit already has a waiting reminder: that one will go out.
+      if (!(error instanceof UniqueConstraintViolationException)) throw error;
+    }
     if (requeued > 0)
       this.openTelemetryCollector.info('Dead-lettered reminder requeued', {
         jobId: id

@@ -10,6 +10,7 @@ import {
   ListPatientsQuerySchema,
   PatientListResponseSchema,
   PatientResponseSchema,
+  ReminderPreferencesResponseSchema,
   SetReminderPreferencesRequestSchema
 } from '../../domain/schemas/patients.schema';
 import { failures, staffRead, staffWrite } from './session.contract';
@@ -88,7 +89,7 @@ export const patientsContract = {
       auth: staffWrite,
       params: { id: uuid },
       body: SetReminderPreferencesRequestSchema,
-      responses: { 200: PatientResponseSchema, ...failures }
+      responses: { 200: ReminderPreferencesResponseSchema, ...failures }
     }
   }
 } as const;

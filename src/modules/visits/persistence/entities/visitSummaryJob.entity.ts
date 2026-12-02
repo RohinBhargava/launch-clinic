@@ -31,7 +31,10 @@ export const VisitSummaryJob = defineComplianceEntity({
     // W3C trace context of the request that queued it, so the job's spans
     // join that trace.
     traceParent: fp.string().nullable().compliance('none'),
-    traceState: fp.string().nullable().compliance('none')
+    traceState: fp.string().nullable().compliance('none'),
+    // The model's answer, kept as soon as it arrives: a job run again after a
+    // stall reuses it instead of asking the model a second time.
+    result: fp.string().nullable().compliance('phi')
   }
 });
 

@@ -25,32 +25,30 @@ export async function clinicPatientExists(
 
 /**
  * The copies of a patient's health data that live outside the patient and
- * visit rows: queued summary jobs for their visits, and the replaced health
- * values kept in the audit trail (who did what, and when, is kept; the
- * values are cleared the way retention clears them).
+ * visit rows: queued summary jobs for their visits, and the version history
+ * of their records (PhiRecordHistory). The audit trail itself (who did what
+ * to which record, and when) holds no health data and is never changed.
  */
 export async function eraseDerivedCopies(
   em: EntityManager,
   patientId: string,
   organizationId: string
-): Promise<{ summaryJobs: number; auditCopies: number }> {
+): Promise<{ summaryJobs: number; historyRows: number }> {
   const connection = (em as unknown as Execute).getConnection();
   const visitIds = `select id::text from "visit" where patient_id = ? and organization_id = ?`;
   const jobs = await connection.execute<{ affectedRows?: number }>(
     `delete from "visit_summary_job" where organization_id = ? and visit_id in (${visitIds})`,
     [organizationId, patientId, organizationId]
   );
-  const audit = await connection.execute<{ affectedRows?: number }>(
-    `update "phi_audit_event"
-        set previous_values = null, retention_anonymized_at = now()
+  const history = await connection.execute<{ affectedRows?: number }>(
+    `delete from "phi_record_history"
       where organization_id = ?
-        and previous_values is not null
         and (record_id = ? or record_id in (${visitIds}))`,
     [organizationId, patientId, patientId, organizationId]
   );
   return {
     summaryJobs: jobs?.affectedRows ?? 0,
-    auditCopies: audit?.affectedRows ?? 0
+    historyRows: history?.affectedRows ?? 0
   };
 }
 

@@ -79,8 +79,41 @@ describe('assistant tools pass only the fields the task needs', () => {
     ]);
   });
 
-  it('leaves tools with their own narrow results alone', async () => {
-    const [, getClinic] = await minimumNecessary(source(visit)).list({} as never);
-    expect(await getClinic.handler({}, {} as never)).toEqual(visit);
+  it('keeps the clinic profile to its own fields', async () => {
+    const [, getClinic] = await minimumNecessary(source({ ...visit, name: 'Maple', timezone: 'UTC', configured: true })).list({} as never);
+    expect(await getClinic.handler({}, {} as never)).toEqual({
+      name: 'Maple',
+      timezone: 'UTC',
+      configured: true
+    });
+  });
+
+  it('passes nothing back from a tool the allowlist does not name', async () => {
+    const unknown: ToolSource = {
+      kind: 'local',
+      name: 'assistant',
+      list: async () => [
+        {
+          name: 'new_tool',
+          description: 'A tool added later',
+          inputSchema: { type: 'object' },
+          annotations: { readOnlyHint: true },
+          handler: async () => ({ patientName: 'Ada Lovelace' })
+        }
+      ]
+    };
+    const [tool] = await minimumNecessary(unknown).list({} as never);
+    expect(await tool.handler({}, {} as never)).toEqual({});
+  });
+
+  it('every tool source the assistant uses goes through the filter', async () => {
+    const { toolSources } = await import('../agent.config');
+    const { ALLOWED_FIELDS } = await import('../tools/minimumNecessary');
+    const sources = toolSources();
+    const unfiltered = sources.filter(
+      (candidate) => !candidate.list.toString().includes('keepOnly')
+    );
+    expect(unfiltered).toEqual([]);
+    expect(Object.keys(ALLOWED_FIELDS)).toContain('current_time');
   });
 });

@@ -9,6 +9,7 @@ import { reminderEmail, reminderText } from '../utils/reminderMessage.util';
 import type { VisitsClient } from '../utils/visitsClient.util';
 import {
   isRetryable,
+  provablyNotSent,
   PermanentJobError,
   ReminderChannelsFailedError
 } from '../utils/boundedWorkerConsumer';
@@ -134,10 +135,10 @@ export class ReminderDeliveryService {
         try {
           await send();
         } catch (error) {
-          // A send that timed out may still have gone out: the channel stays
-          // claimed so a retry cannot send it twice. Any other failure frees
-          // it for the next attempt.
-          if (!(error instanceof Error && error.name === 'TimeoutError')) {
+          // Only a failure that proves nothing went out frees the channel
+          // for a retry; after a 5xx, a timeout or a dropped connection the
+          // message may have been delivered, so the channel stays claimed.
+          if (provablyNotSent(error)) {
             await hooks.releaseChannel?.(channel);
           }
           throw error;

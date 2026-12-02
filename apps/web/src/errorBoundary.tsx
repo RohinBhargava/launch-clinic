@@ -43,16 +43,17 @@ export class ErrorBoundary extends React.Component<Props, State> {
   }
 }
 
-const ID_PATTERNS: Array<[RegExp, string]> = [
-  [/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[email]'],
-  [/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, '[id]'],
-  [/\d{3,}/g, '[n]'],
-];
+/** The screens a report may name; anything else in the address is never sent. */
+const KNOWN_SCREENS = new Set(['', 'account', 'visits', 'patients', 'shop', 'assistant']);
 
-/** The screen the error happened on, with record ids and numbers removed. */
-function screenName(): string {
-  const path = window.location.hash.split('?')[0] || '/';
-  return ID_PATTERNS.reduce((current, [pattern, replacement]) => current.replace(pattern, replacement), path).slice(0, 200);
+/**
+ * The screen the error happened on, as one of the app's known screen names.
+ * The address bar can hold anything a person typed, so nothing from it is
+ * sent except a match against that list.
+ */
+export function screenName(hash: string = window.location.hash): string {
+  const first = hash.replace(/^#?\/?/, '').split(/[/?]/)[0] ?? '';
+  return KNOWN_SCREENS.has(first) ? `/${first}` : '/other';
 }
 
 /**

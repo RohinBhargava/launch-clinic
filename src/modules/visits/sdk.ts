@@ -28,7 +28,9 @@ import {
   seedDemo,
   resetDemo,
   getReminderContact,
-  markReminderSent
+  markReminderSent,
+  listFailedSummaryJobs,
+  requeueSummaryJob
 } from './api/controllers';
 //! defines the sdk type for deep linking with types
 export type VisitsSdk = {
@@ -60,6 +62,8 @@ export type VisitsSdk = {
     resetDemo: typeof resetDemo;
     getReminderContact: typeof getReminderContact;
     markReminderSent: typeof markReminderSent;
+    listFailedSummaryJobs: typeof listFailedSummaryJobs;
+    requeueSummaryJob: typeof requeueSummaryJob;
   };
   compliance: {
     eraseUserData: typeof eraseUserData;
@@ -95,7 +99,9 @@ export const visitsSdkClient = {
     seedDemo,
     resetDemo,
     getReminderContact,
-    markReminderSent
+    markReminderSent,
+    listFailedSummaryJobs,
+    requeueSummaryJob
   },
   compliance: {
     eraseUserData,

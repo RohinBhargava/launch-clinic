@@ -35,7 +35,7 @@ export const Patient = defineComplianceEntity({
     // Appointment reminders are optional processing: sent only on the
     // channels the patient agreed to, recorded with when and how the choice
     // was given.
-    emailReminders: fp.boolean().default(true).compliance('none'),
+    emailReminders: fp.boolean().default(false).compliance('none'),
     smsReminders: fp.boolean().default(false).compliance('none'),
     remindersConsentAt: fp.datetime().nullable().compliance('none'),
     remindersConsentSource: fp.string().nullable().compliance('none')

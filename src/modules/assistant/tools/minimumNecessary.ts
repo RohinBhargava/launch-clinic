@@ -23,13 +23,16 @@ const VISIT_FIELDS = [
   'summaryStatus'
 ] as const;
 
+/** Every field of the result: for tools whose results carry no record data. */
+export const ALL_FIELDS = '*' as const;
+
 /**
- * The fields each visits tool may pass back to the model, by tool name: an
- * allowlist, so a field added to a visits response later stays out until it
- * is named here. Tools not listed return their own narrow shapes (clinic
- * name and time zone, an estimate, a queued reminder) and pass through.
+ * The fields each tool may pass back to the model, by tool name, for every
+ * tool source the assistant uses: an allowlist, so a field added to a
+ * response later stays out until it is named here, and a tool not named here
+ * passes nothing back.
  */
-export const ALLOWED_FIELDS: Record<string, readonly string[]> = {
+export const ALLOWED_FIELDS: Record<string, readonly string[] | typeof ALL_FIELDS> = {
   visits__patients_list_patients: PATIENT_FIELDS,
   visits__patients_get_patient: PATIENT_FIELDS,
   visits__patients_create_patient: PATIENT_FIELDS,
@@ -39,7 +42,17 @@ export const ALLOWED_FIELDS: Record<string, readonly string[]> = {
   visits__visits_cancel_visit: VISIT_FIELDS,
   visits__visits_complete_visit: VISIT_FIELDS,
   // The summary is what this tool was asked to produce.
-  visits__visits_summarize_visit: [...VISIT_FIELDS, 'summary']
+  visits__visits_summarize_visit: [...VISIT_FIELDS, 'summary'],
+  visits__visits_estimate_visit: ['visitId', 'estimateCents', 'lines'],
+  visits__visits_send_visit_reminder: ['visitId', 'queued', 'channels'],
+  visits__clinic_profile_get_clinic: ['name', 'timezone', 'configured'],
+  // The assistant's own clock.
+  current_time: ['now'],
+  // Published literature from the evidence engine: no clinic records.
+  evidence__search_evidence: ALL_FIELDS,
+  evidence__verify_claims: ALL_FIELDS,
+  evidence__get_article: ALL_FIELDS,
+  evidence__get_passages: ALL_FIELDS
 };
 
 /** Keeps only the allowed fields of an object, or of each object in a list. */
@@ -53,18 +66,21 @@ export function keepOnly(value: unknown, fields: ReadonlySet<string>): unknown {
   );
 }
 
-/** Wraps a tool source so each listed tool's results keep only their allowed fields. */
+/**
+ * Wraps a tool source so every tool's results keep only their allowed
+ * fields. A tool with no entry passes nothing back to the model.
+ */
 export function minimumNecessary(
   source: ToolSource,
-  allowed: Record<string, readonly string[]> = ALLOWED_FIELDS
+  allowed: Record<string, readonly string[] | typeof ALL_FIELDS> = ALLOWED_FIELDS
 ): ToolSource {
   return {
     ...source,
     list: async (context, options) =>
       (await source.list(context, options)).map((tool) => {
         const fields = allowed[tool.name];
-        if (!fields) return tool;
-        const keep = new Set(fields);
+        if (fields === ALL_FIELDS) return tool;
+        const keep = new Set(fields ?? []);
         return {
           ...tool,
           handler: async (input, toolContext) =>

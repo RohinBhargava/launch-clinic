@@ -1,5 +1,6 @@
 import {
   isRetryable,
+  provablyNotSent,
   PermanentJobError,
   ReminderChannelsFailedError
 } from '../domain/utils/boundedWorkerConsumer';
@@ -54,5 +55,31 @@ describe('every outbound send has a timeout', () => {
     await expect(withDeadline(never, 20, 'SMS gateway')).rejects.toMatchObject({
       name: 'TimeoutError'
     });
+  });
+});
+
+describe('a channel is sent again only when it provably did not go out', () => {
+  it('frees the channel when the connection was never made or the gateway refused', () => {
+    expect(
+      provablyNotSent(Object.assign(new Error('connect'), { code: 'ECONNREFUSED' }))
+    ).toBe(true);
+    expect(
+      provablyNotSent(
+        Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENOTFOUND' } })
+      )
+    ).toBe(true);
+    expect(provablyNotSent({ status: 429 })).toBe(true);
+    expect(provablyNotSent({ status: 422 })).toBe(true);
+  });
+
+  it('keeps the channel claimed when the message may have been delivered', () => {
+    expect(provablyNotSent({ status: 500 })).toBe(false);
+    expect(provablyNotSent({ status: 503 })).toBe(false);
+    expect(
+      provablyNotSent(Object.assign(new Error('timed out'), { name: 'TimeoutError' }))
+    ).toBe(false);
+    expect(
+      provablyNotSent(Object.assign(new Error('reset'), { code: 'ECONNRESET' }))
+    ).toBe(false);
   });
 });

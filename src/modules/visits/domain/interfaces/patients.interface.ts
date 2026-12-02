@@ -9,6 +9,7 @@ import {
   CreatePatientRequestDto,
   ListPatientsQueryDto,
   PatientResponseDto,
+  ReminderPreferencesResponseDto,
   PatientSummaryDto,
   SetReminderPreferencesRequestDto
 } from '../types/patients.types';
@@ -24,5 +25,5 @@ export interface PatientsService {
   setReminderPreferences: (
     id: string,
     data: SetReminderPreferencesRequestDto
-  ) => Promise<PatientResponseDto | null>;
+  ) => Promise<ReminderPreferencesResponseDto | null>;
 }

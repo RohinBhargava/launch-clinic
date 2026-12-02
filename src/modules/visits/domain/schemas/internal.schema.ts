@@ -4,7 +4,15 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { boolean, enum_, number, string, uuid } from '@forklaunch/validator/zod';
+import {
+  array,
+  boolean,
+  enum_,
+  number,
+  optional,
+  string,
+  uuid
+} from '@forklaunch/validator/zod';
 import { VisitStatus } from '../enum/visitStatus.enum';
 
 export const ReminderSweepResponseSchema = {
@@ -56,4 +64,20 @@ export const DemoRunResponseSchema = {
   visits: DemoPartSchema,
   shop: DemoPartSchema,
   codes: DemoPartSchema
+};
+
+// A visit summary job that ran out of attempts or failed for good, kept for
+// inspection: ids and the error type, never the visit's text.
+export const FailedSummaryJobSchema = {
+  id: uuid,
+  visitId: string,
+  attempts: number,
+  lastError: optional(string),
+  failedAt: string
+};
+export const FailedSummaryJobListSchema = array(FailedSummaryJobSchema);
+
+export const RequeueSummaryJobResponseSchema = {
+  id: uuid,
+  requeued: boolean
 };

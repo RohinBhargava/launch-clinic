@@ -13,12 +13,15 @@ import { InternalService } from '../interfaces/internal.interface';
 import {
   ReminderContactResponseDto,
   ReminderSentResponseDto,
-  ReminderSweepResponseDto
+  ReminderSweepResponseDto,
+  FailedSummaryJobDto,
+  RequeueSummaryJobResponseDto
 } from '../types/internal.types';
 import { loadClinic } from '../utils/clinic.util';
 import { firstNameOf } from '../utils/reminderMessage.util';
 import type { ReminderQueueClient } from '../utils/reminderQueueClient.util';
-import { Visit } from '../../persistence/entities';
+import { Visit, VisitSummaryJob } from '../../persistence/entities';
+import { SummaryJobStatus } from '../enum/summaryJobStatus.enum';
 import { recordPhiAudit } from '../utils/phiAudit.util';
 
 /** The audit trail's actor for reads made by the reminders worker. */
@@ -206,4 +209,47 @@ export class BaseInternalService implements InternalService {
     await this.entityManager.flush();
     return { visitId: visit.id, reminderSentAt: reminderSentAt.toISOString() };
   };
+
+  listFailedSummaryJobs = async (
+    organizationId: string
+  ): Promise<FailedSummaryJobDto[]> => {
+    const jobs = await this.entityManager.find(
+      VisitSummaryJob,
+      { organizationId, status: SummaryJobStatus.FAILED },
+      {
+        fields: ['id', 'visitId', 'attempts', 'lastError', 'updatedAt'],
+        orderBy: { updatedAt: 'DESC', id: 'DESC' },
+        limit: FAILED_JOB_LIST_LIMIT
+      }
+    );
+    return jobs.map((job) => ({
+      id: job.id,
+      visitId: job.visitId,
+      attempts: job.attempts,
+      lastError: job.lastError ?? undefined,
+      failedAt: job.updatedAt.toISOString()
+    }));
+  };
+
+  requeueSummaryJob = async (
+    organizationId: string,
+    id: string
+  ): Promise<RequeueSummaryJobResponseDto> => {
+    const requeued = await this.entityManager.nativeUpdate(
+      VisitSummaryJob,
+      { id, organizationId, status: SummaryJobStatus.FAILED },
+      {
+        status: SummaryJobStatus.PENDING,
+        attempts: 0,
+        nextAttemptAt: null,
+        lastError: null
+      }
+    );
+    if (requeued > 0)
+      this.openTelemetryCollector.info('Failed summary job requeued', { jobId: id });
+    return { id, requeued: requeued > 0 };
+  };
 }
+
+/** At most this many failed summary jobs are listed at once. */
+export const FAILED_JOB_LIST_LIMIT = 100;

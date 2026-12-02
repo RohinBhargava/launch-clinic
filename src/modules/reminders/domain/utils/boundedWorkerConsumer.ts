@@ -96,6 +96,35 @@ export function isRetryable(error: unknown): boolean {
   return status !== undefined && TRANSIENT_STATUS.has(status);
 }
 
+/** Connection failures that happen before a request reaches the gateway. */
+const NEVER_CONNECTED_CODES = new Set([
+  'ECONNREFUSED',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'UND_ERR_CONNECT_TIMEOUT'
+]);
+
+/**
+ * True only when a failed send cannot have delivered anything: the
+ * connection was never made, or the gateway answered with a 4xx refusal
+ * (including 429). A 5xx, a timeout or a dropped connection may have
+ * delivered the message, so those are not safe to send again.
+ */
+export function provablyNotSent(error: unknown): boolean {
+  if (error instanceof Error) {
+    const code = (error as { code?: unknown }).code;
+    const cause = (error as { cause?: { code?: unknown } }).cause;
+    if (typeof code === 'string' && NEVER_CONNECTED_CODES.has(code)) return true;
+    if (
+      typeof cause?.code === 'string' &&
+      NEVER_CONNECTED_CODES.has(cause.code)
+    )
+      return true;
+  }
+  const status = statusOf(error);
+  return status !== undefined && status >= 400 && status < 500;
+}
+
 /** Every channel of a reminder failed; retryable when any cause is. */
 export class ReminderChannelsFailedError extends Error {
   constructor(

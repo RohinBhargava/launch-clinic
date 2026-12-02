@@ -74,3 +74,13 @@ export const PatientResponseSchema = {
   remindersConsentSource: optional(string),
   createdAt: string
 };
+
+// The answer to a change of reminder choices: the choices and when and how
+// they were given, nothing else from the record.
+export const ReminderPreferencesResponseSchema = {
+  patientId: string,
+  emailReminders: boolean,
+  smsReminders: boolean,
+  remindersConsentAt: string,
+  remindersConsentSource: string
+};

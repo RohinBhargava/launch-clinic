@@ -349,6 +349,55 @@ impl ::std::fmt::Display for InternalGetReminderContactResponseStatus {
     ::serde::Deserialize
 )]
 #[serde(deny_unknown_fields)]
+pub struct InternalListFailedSummaryJobsQuery {
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "organizationId")]
+    pub organization_id: Option<InternalListFailedSummaryJobsQueryField0>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub struct InternalListFailedSummaryJobsResponseItem {
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "attempts")]
+    pub attempts: f64,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "failedAt")]
+    pub failed_at: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "id")]
+    pub id: String,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_field",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    #[serde(rename = "lastError")]
+    pub last_error: Option<String>,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "visitId")]
+    pub visit_id: String,
+    #[serde(flatten)]
+    pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+#[serde(deny_unknown_fields)]
 pub struct InternalMarkReminderSentParams {
     #[serde(deserialize_with = "deserialize_required_field")]
     #[serde(rename = "id")]
@@ -384,6 +433,53 @@ pub struct InternalMarkReminderSentResponse {
     #[serde(deserialize_with = "deserialize_required_field")]
     #[serde(rename = "visitId")]
     pub visit_id: String,
+    #[serde(flatten)]
+    pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+#[serde(deny_unknown_fields)]
+pub struct InternalRequeueSummaryJobParams {
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "id")]
+    pub id: InternalRequeueSummaryJobParamsField0,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub struct InternalRequeueSummaryJobRequestBody {
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "organizationId")]
+    pub organization_id: String,
+    #[serde(flatten)]
+    pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub struct InternalRequeueSummaryJobResponse {
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "id")]
+    pub id: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "requeued")]
+    pub requeued: bool,
     #[serde(flatten)]
     pub additional_properties: BTreeMap<String, ::serde_json::Value>,
 }
@@ -1248,70 +1344,20 @@ pub struct PatientsSetReminderPreferencesRequestBody {
 )]
 pub struct PatientsSetReminderPreferencesResponse {
     #[serde(deserialize_with = "deserialize_required_field")]
-    #[serde(rename = "createdAt")]
-    pub created_at: String,
-    #[serde(
-        default,
-        deserialize_with = "deserialize_optional_field",
-        skip_serializing_if = "::std::option::Option::is_none"
-    )]
-    #[serde(rename = "dateOfBirth")]
-    pub date_of_birth: Option<String>,
-    #[serde(
-        default,
-        deserialize_with = "deserialize_optional_field",
-        skip_serializing_if = "::std::option::Option::is_none"
-    )]
-    #[serde(rename = "email")]
-    pub email: Option<String>,
-    #[serde(
-        default,
-        deserialize_with = "deserialize_optional_field",
-        skip_serializing_if = "::std::option::Option::is_none"
-    )]
     #[serde(rename = "emailReminders")]
-    pub email_reminders: Option<bool>,
+    pub email_reminders: bool,
     #[serde(deserialize_with = "deserialize_required_field")]
-    #[serde(rename = "id")]
-    pub id: String,
+    #[serde(rename = "patientId")]
+    pub patient_id: String,
     #[serde(deserialize_with = "deserialize_required_field")]
-    #[serde(rename = "name")]
-    pub name: String,
-    #[serde(
-        default,
-        deserialize_with = "deserialize_optional_field",
-        skip_serializing_if = "::std::option::Option::is_none"
-    )]
-    #[serde(rename = "notes")]
-    pub notes: Option<String>,
-    #[serde(
-        default,
-        deserialize_with = "deserialize_optional_field",
-        skip_serializing_if = "::std::option::Option::is_none"
-    )]
-    #[serde(rename = "phone")]
-    pub phone: Option<String>,
-    #[serde(
-        default,
-        deserialize_with = "deserialize_optional_field",
-        skip_serializing_if = "::std::option::Option::is_none"
-    )]
     #[serde(rename = "remindersConsentAt")]
-    pub reminders_consent_at: Option<String>,
-    #[serde(
-        default,
-        deserialize_with = "deserialize_optional_field",
-        skip_serializing_if = "::std::option::Option::is_none"
-    )]
+    pub reminders_consent_at: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
     #[serde(rename = "remindersConsentSource")]
-    pub reminders_consent_source: Option<String>,
-    #[serde(
-        default,
-        deserialize_with = "deserialize_optional_field",
-        skip_serializing_if = "::std::option::Option::is_none"
-    )]
+    pub reminders_consent_source: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
     #[serde(rename = "smsReminders")]
-    pub sms_reminders: Option<bool>,
+    pub sms_reminders: bool,
     #[serde(flatten)]
     pub additional_properties: BTreeMap<String, ::serde_json::Value>,
 }
@@ -3310,7 +3356,9 @@ pub type ComplianceEraseUserDataParamsField0 = String;
 pub type ComplianceExportUserDataParamsField0 = String;
 pub type InternalGetReminderContactParamsField0 = String;
 pub type InternalGetReminderContactQueryField0 = String;
+pub type InternalListFailedSummaryJobsQueryField0 = String;
 pub type InternalMarkReminderSentParamsField0 = String;
+pub type InternalRequeueSummaryJobParamsField0 = String;
 pub type PatientsCreatePatientHeadersField0 = String;
 pub type PatientsGetPatientParamsField0 = String;
 pub type PatientsListPatientsQueryField0 = String;
@@ -4019,6 +4067,68 @@ impl<T> fmt::Debug for InternalMarkReminderSentRequest<T> {
 #[derive(Debug, Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize)]
 pub enum InternalMarkReminderSentResponses {
     Status200(Box<InternalMarkReminderSentResponse>),
+    Status400(String),
+    Status401(String),
+    Status403(String),
+    Status404(String),
+    Status500(String),
+}
+#[derive(Default, Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize)]
+pub struct InternalListFailedSummaryJobsRequest {
+    pub params: BTreeMap<String, String>,
+    pub query: InternalListFailedSummaryJobsQuery,
+    pub headers: BTreeMap<String, String>,
+}
+impl fmt::Debug for InternalListFailedSummaryJobsRequest {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("InternalListFailedSummaryJobsRequest")
+            .field("params", &"<redacted>")
+            .field("query", &"<redacted>")
+            .field("headers", &"<redacted>")
+            .finish_non_exhaustive()
+    }
+}
+#[derive(Debug, Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize)]
+pub enum InternalListFailedSummaryJobsResponses {
+    Status200(Vec<InternalListFailedSummaryJobsResponseItem>),
+    Status400(String),
+    Status401(String),
+    Status403(String),
+    Status404(String),
+    Status500(String),
+}
+#[derive(Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize)]
+pub struct InternalRequeueSummaryJobRequest<T = InternalRequeueSummaryJobRequestBody> {
+    pub params: InternalRequeueSummaryJobParams,
+    pub query: BTreeMap<String, String>,
+    pub headers: BTreeMap<String, String>,
+    pub body: Option<T>,
+}
+impl<T> Default for InternalRequeueSummaryJobRequest<T> {
+    fn default() -> Self {
+        Self {
+            params: Default::default(),
+            query: Default::default(),
+            headers: Default::default(),
+            body: None,
+        }
+    }
+}
+impl<T> fmt::Debug for InternalRequeueSummaryJobRequest<T> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("InternalRequeueSummaryJobRequest")
+            .field("params", &"<redacted>")
+            .field("query", &"<redacted>")
+            .field("headers", &"<redacted>")
+            .field("has_body", &self.body.is_some())
+            .finish_non_exhaustive()
+    }
+}
+#[derive(Debug, Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize)]
+pub enum InternalRequeueSummaryJobResponses {
+    Status200(Box<InternalRequeueSummaryJobResponse>),
     Status400(String),
     Status401(String),
     Status403(String),

@@ -6,7 +6,8 @@ export const SERVICE_CALL_TIMEOUT_MS = 20_000;
 /**
  * The fetch the assistant calls other services with: every request carries
  * the request id and W3C trace context of the request it serves, and gives
- * up after SERVICE_CALL_TIMEOUT_MS unless the caller set its own signal.
+ * up after SERVICE_CALL_TIMEOUT_MS, or sooner if the caller's own signal
+ * (the request being cancelled) fires first.
  */
 export function tracedFetch(base: typeof fetch = globalThis.fetch): typeof fetch {
   return (input, init = {}) => {
@@ -17,7 +18,9 @@ export function tracedFetch(base: typeof fetch = globalThis.fetch): typeof fetch
     return base(input, {
       ...init,
       headers,
-      signal: init.signal ?? AbortSignal.timeout(SERVICE_CALL_TIMEOUT_MS)
+      signal: init.signal
+        ? AbortSignal.any([init.signal, AbortSignal.timeout(SERVICE_CALL_TIMEOUT_MS)])
+        : AbortSignal.timeout(SERVICE_CALL_TIMEOUT_MS)
     });
   };
 }

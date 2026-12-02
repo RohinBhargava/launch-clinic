@@ -73,6 +73,28 @@ describe('demo seed and reset', () => {
     await cleanupTestDatabase();
   });
 
+  it('is closed in production unless the deployment is the locked public demo', async () => {
+    const saved = { NODE_ENV: process.env.NODE_ENV, DEMO_LOCKED: process.env.DEMO_LOCKED };
+    try {
+      process.env.NODE_ENV = 'production';
+      delete process.env.DEMO_LOCKED;
+      for (const path of [SEED, RESET]) {
+        expect(
+          (await call('POST', path, { headers: signed(path, DEMO_SEED_SECRET) })).status
+        ).toBe(404);
+      }
+      expect(stubs.seed).not.toHaveBeenCalled();
+      process.env.DEMO_LOCKED = 'true';
+      expect(
+        (await call('POST', SEED, { headers: signed(SEED, DEMO_SEED_SECRET) })).status
+      ).not.toBe(404);
+    } finally {
+      process.env.NODE_ENV = saved.NODE_ENV;
+      if (saved.DEMO_LOCKED === undefined) delete process.env.DEMO_LOCKED;
+      else process.env.DEMO_LOCKED = saved.DEMO_LOCKED;
+    }
+  });
+
   it('refuses a call that is unsigned, wrongly signed, stale or a user session', async () => {
     for (const path of [SEED, RESET]) {
       expect((await call('POST', path)).status).toBe(401);

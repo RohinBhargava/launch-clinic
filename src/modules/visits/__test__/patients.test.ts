@@ -369,6 +369,13 @@ describe('Patients Routes E2E Tests', () => {
         remindersConsentSource: 'asked at the front desk'
       });
       expect(changed.body.remindersConsentAt).toBeDefined();
+      expect(Object.keys(changed.body).sort()).toEqual([
+        'emailReminders',
+        'patientId',
+        'remindersConsentAt',
+        'remindersConsentSource',
+        'smsReminders'
+      ]);
     });
 
     it('records who created and who read a patient, and the rows cannot be changed or deleted', async () => {
@@ -401,7 +408,7 @@ describe('Patients Routes E2E Tests', () => {
       ).rejects.toThrow(/cannot be changed/);
       await expect(
         setup.orm!.em.getConnection().execute('delete from phi_audit_event')
-      ).rejects.toThrow(/cannot be deleted/);
+      ).rejects.toThrow(/cannot be changed or deleted/);
     });
   });
 });

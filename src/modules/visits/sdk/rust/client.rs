@@ -2025,7 +2025,7 @@ impl Client {
             200 if _content_type == "application/json" => {
                 let body = runtime::decode_json_response(
                         response,
-                        schemas::PATIENTS_CREATE_PATIENT_STATUS201_BODY,
+                        schemas::PATIENTS_SET_REMINDER_PREFERENCES_STATUS200_BODY,
                         None,
                     )
                     .await?;
@@ -2576,6 +2576,213 @@ impl Client {
                     )
                     .await?;
                 Ok(InternalMarkReminderSentResponses::Status500(body))
+            }
+            _ => Err(SdkError::Contract("undeclared response status or content type")),
+        }
+    }
+    /// Construct a transport request.
+    pub fn internal_list_failed_summary_jobs_request(
+        &self,
+        input: InternalListFailedSummaryJobsRequest,
+    ) -> Result<SdkRequest, serde_json::Error> {
+        let path = runtime::path_with_params(
+            "/internal/summary-jobs/failed",
+            &input.params,
+        );
+        Ok(SdkRequest {
+            method: "GET",
+            url: format!("{}{}", self.runtime.base_url(), path),
+            query: runtime::request_fields(&input.query)?,
+            headers: input.headers,
+            body: None,
+            body_bytes: None,
+            multipart: None,
+            content_type: "application/json",
+        })
+    }
+    pub async fn internal_list_failed_summary_jobs(
+        &self,
+        input: InternalListFailedSummaryJobsRequest,
+    ) -> Result<InternalListFailedSummaryJobsResponses, SdkError> {
+        let request = self
+            .internal_list_failed_summary_jobs_request(input)
+            .map_err(SdkError::Encode)?;
+        let response = self.runtime.execute(request).await?;
+        let status = response.status().as_u16();
+        let _content_type = runtime::response_content_type(&response)?;
+        match status {
+            200 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
+                        response,
+                        schemas::INTERNAL_LIST_FAILED_SUMMARY_JOBS_STATUS200_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(InternalListFailedSummaryJobsResponses::Status200(body))
+            }
+            400 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(InternalListFailedSummaryJobsResponses::Status400(body))
+            }
+            401 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(InternalListFailedSummaryJobsResponses::Status401(body))
+            }
+            403 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(InternalListFailedSummaryJobsResponses::Status403(body))
+            }
+            404 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(InternalListFailedSummaryJobsResponses::Status404(body))
+            }
+            500 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(InternalListFailedSummaryJobsResponses::Status500(body))
+            }
+            _ => Err(SdkError::Contract("undeclared response status or content type")),
+        }
+    }
+    /// Serialize a schema-typed body before constructing the transport request.
+    pub fn internal_requeue_summary_job_request(
+        &self,
+        input: InternalRequeueSummaryJobRequest,
+    ) -> Result<SdkRequest, serde_json::Error> {
+        self.internal_requeue_summary_job_raw_request(InternalRequeueSummaryJobRequest::<
+            String,
+        > {
+            params: input.params,
+            query: input.query,
+            headers: input.headers,
+            body: input.body.map(|body| serde_json::to_string(&body)).transpose()?,
+        })
+    }
+    /// Execute a schema-typed request. Raw encoded bytes require the explicit `_raw` method.
+    pub async fn internal_requeue_summary_job(
+        &self,
+        input: InternalRequeueSummaryJobRequest,
+    ) -> Result<InternalRequeueSummaryJobResponses, SdkError> {
+        let input = InternalRequeueSummaryJobRequest::<String> {
+            params: input.params,
+            query: input.query,
+            headers: input.headers,
+            body: input
+                .body
+                .map(|body| serde_json::to_string(&body))
+                .transpose()
+                .map_err(SdkError::Encode)?,
+        };
+        self.internal_requeue_summary_job_raw(input).await
+    }
+    /// Construct a transport request from explicitly encoded wire data.
+    pub fn internal_requeue_summary_job_raw_request(
+        &self,
+        input: InternalRequeueSummaryJobRequest<String>,
+    ) -> Result<SdkRequest, serde_json::Error> {
+        let path = runtime::path_with_params(
+            "/internal/summary-jobs/{id}/requeue",
+            &runtime::request_fields(&input.params)?,
+        );
+        Ok(SdkRequest {
+            method: "POST",
+            url: format!("{}{}", self.runtime.base_url(), path),
+            query: input.query,
+            headers: input.headers,
+            body: input.body,
+            body_bytes: None,
+            multipart: None,
+            content_type: "application/json",
+        })
+    }
+    pub async fn internal_requeue_summary_job_raw(
+        &self,
+        input: InternalRequeueSummaryJobRequest<String>,
+    ) -> Result<InternalRequeueSummaryJobResponses, SdkError> {
+        let request = self
+            .internal_requeue_summary_job_raw_request(input)
+            .map_err(SdkError::Encode)?;
+        let response = self.runtime.execute(request).await?;
+        let status = response.status().as_u16();
+        let _content_type = runtime::response_content_type(&response)?;
+        match status {
+            200 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
+                        response,
+                        schemas::INTERNAL_REQUEUE_SUMMARY_JOB_STATUS200_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(InternalRequeueSummaryJobResponses::Status200(body))
+            }
+            400 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(InternalRequeueSummaryJobResponses::Status400(body))
+            }
+            401 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(InternalRequeueSummaryJobResponses::Status401(body))
+            }
+            403 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(InternalRequeueSummaryJobResponses::Status403(body))
+            }
+            404 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(InternalRequeueSummaryJobResponses::Status404(body))
+            }
+            500 if _content_type == "text/plain" => {
+                let body = runtime::decode_text_response(
+                        response,
+                        schemas::HEALTH_READINESS_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(InternalRequeueSummaryJobResponses::Status500(body))
             }
             _ => Err(SdkError::Contract("undeclared response status or content type")),
         }

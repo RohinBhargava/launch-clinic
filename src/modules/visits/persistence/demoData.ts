@@ -5,6 +5,9 @@ import { Clinic, Patient, Visit } from './entities';
 import type { SeedClinic } from './seed.data';
 import { recordPhiAudit } from '../domain/utils/phiAudit.util';
 
+/** Rows a demo reset reads and removes at a time. */
+const RESET_BATCH = 200;
+
 /** The actor recorded for changes the demo seed and nightly reset make. */
 export const DEMO_RESET_ACTOR = 'service:demo-data';
 
@@ -90,29 +93,38 @@ export async function applyDemoData(
       });
 
     if (options.restore) {
-      // Visits first: each one points at a patient. Each removal is audited
-      // with the record id before it goes.
-      const removedVisits = await clinicEm.find(
-        Visit,
-        { organizationId, id: { $nin: visitIds } },
-        { fields: ['id'] }
-      );
-      for (const visit of removedVisits) audit('delete', 'Visit', visit.id);
-      const removedPatients = await clinicEm.find(
-        Patient,
-        { organizationId, id: { $nin: patientIds } },
-        { fields: ['id'] }
-      );
-      for (const patient of removedPatients) audit('delete', 'Patient', patient.id);
-      await clinicEm.flush();
-      result.visitsRemoved += await clinicEm.nativeDelete(Visit, {
-        organizationId,
-        id: { $nin: visitIds }
-      });
-      result.patientsRemoved += await clinicEm.nativeDelete(Patient, {
-        organizationId,
-        id: { $nin: patientIds }
-      });
+      // Visits first: each one points at a patient. Rows are removed a page
+      // at a time, each audited with its record id before it goes.
+      for (;;) {
+        const page = await clinicEm.find(
+          Visit,
+          { organizationId, id: { $nin: visitIds } },
+          { fields: ['id'], limit: RESET_BATCH, orderBy: { id: 'asc' } }
+        );
+        if (page.length === 0) break;
+        for (const visit of page) audit('delete', 'Visit', visit.id);
+        await clinicEm.flush();
+        result.visitsRemoved += await clinicEm.nativeDelete(Visit, {
+          organizationId,
+          id: { $in: page.map((visit) => visit.id) }
+        });
+        if (page.length < RESET_BATCH) break;
+      }
+      for (;;) {
+        const page = await clinicEm.find(
+          Patient,
+          { organizationId, id: { $nin: patientIds } },
+          { fields: ['id'], limit: RESET_BATCH, orderBy: { id: 'asc' } }
+        );
+        if (page.length === 0) break;
+        for (const patient of page) audit('delete', 'Patient', patient.id);
+        await clinicEm.flush();
+        result.patientsRemoved += await clinicEm.nativeDelete(Patient, {
+          organizationId,
+          id: { $in: page.map((patient) => patient.id) }
+        });
+        if (page.length < RESET_BATCH) break;
+      }
     }
 
     // The clinic may have saved its own name and time zone already.

@@ -247,6 +247,45 @@ describe('Internal Routes E2E Tests', () => {
       expect(after.body.alreadySent).toBe(true);
     });
 
+    it('summary jobs that failed for good are kept for inspection and can be requeued', async () => {
+      const visit = await seedVisit(CLINIC_A, 5);
+      const { VisitSummaryJob } = await import('../persistence/entities');
+      const { SummaryJobStatus } = await import('../domain/enum/summaryJobStatus.enum');
+      const em = setup.orm!.em.fork();
+      const job = em.create(VisitSummaryJob, {
+        organizationId: CLINIC_A,
+        visitId: visit.id,
+        requestedBy: 'test-user',
+        status: SummaryJobStatus.FAILED,
+        attempts: 3,
+        lastError: 'Error 502'
+      });
+      await em.persist(job).flush();
+
+      const listPath = '/internal/summary-jobs/failed';
+      const failed = await call('GET', `${listPath}?organizationId=${CLINIC_A}`, {
+        authorization: hmac('GET', listPath)
+      });
+      expect(failed.status).toBe(200);
+      expect(failed.body).toEqual([
+        expect.objectContaining({ id: job.id, visitId: visit.id, attempts: 3, lastError: 'Error 502' })
+      ]);
+      const otherClinic = await call('GET', `${listPath}?organizationId=${CLINIC_B}`, {
+        authorization: hmac('GET', listPath)
+      });
+      expect(otherClinic.body).toEqual([]);
+
+      const requeuePath = `/internal/summary-jobs/${job.id}/requeue`;
+      const body = { organizationId: CLINIC_A };
+      const requeued = await call('POST', requeuePath, {
+        authorization: hmac('POST', requeuePath, body),
+        body
+      });
+      expect(requeued.body).toEqual({ id: job.id, requeued: true });
+      const row = await setup.orm!.em.fork().findOneOrFail(VisitSummaryJob, { id: job.id });
+      expect(row).toMatchObject({ status: SummaryJobStatus.PENDING, attempts: 0 });
+    });
+
     it("does not find a visit under another clinic's id", async () => {
       const visit = await seedVisit(CLINIC_A, 5);
       const path = `/internal/visits/${visit.id}/reminder-contact`;

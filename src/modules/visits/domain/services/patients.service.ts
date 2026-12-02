@@ -14,7 +14,8 @@ import {
   ListPatientsQueryDto,
   PatientResponseDto,
   PatientSummaryDto,
-  SetReminderPreferencesRequestDto
+  SetReminderPreferencesRequestDto,
+  ReminderPreferencesResponseDto
 } from '../types/patients.types';
 import { ClinicError } from '../utils/clinicError.util';
 import { Patient } from '../../persistence/entities';
@@ -229,7 +230,7 @@ export class BasePatientsService implements PatientsService {
   setReminderPreferences = async (
     id: string,
     data: SetReminderPreferencesRequestDto
-  ): Promise<PatientResponseDto | null> => {
+  ): Promise<ReminderPreferencesResponseDto | null> => {
     const patient = await this.entityManager.findOne(Patient, { id });
     if (!patient) return null;
     const previous = {
@@ -271,6 +272,12 @@ export class BasePatientsService implements PatientsService {
         sms_reminders: patient.smsReminders
       }
     );
-    return toPatientDto(patient);
+    return {
+      patientId: patient.id,
+      emailReminders: patient.emailReminders,
+      smsReminders: patient.smsReminders,
+      remindersConsentAt: (patient.remindersConsentAt ?? new Date()).toISOString(),
+      remindersConsentSource: patient.remindersConsentSource ?? data.source.trim()
+    };
   };
 }
