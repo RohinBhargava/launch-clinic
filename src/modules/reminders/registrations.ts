@@ -5,6 +5,7 @@
  */
 
 import { createAuthCacheService, type AuthCacheService, function_, number, optional, SchemaValidator, string, type } from "@launch-clinic/core";
+import { keepInDemoSink } from "@launch-clinic/core";
 import { metrics } from "@launch-clinic/monitoring";
 import { RedisTtlCache } from "@forklaunch/infrastructure-redis";
 import { type EmailClient, OpenTelemetryCollector, SmsClient, createEmailClient, createSmsClient } from "@forklaunch/core/http";
@@ -207,23 +208,30 @@ const runtimeDependencies = environmentConfig.chain({
   SmsClient: {
     lifetime: Lifetime.Singleton,
     type: SmsClient,
-    factory: ({ PLATFORM_GATEWAY_URL, INSTANCE_ID, INSTANCE_HMAC_KEY }) =>
-      createSmsClient({
-        gatewayUrl: PLATFORM_GATEWAY_URL,
-        instanceId: INSTANCE_ID,
-        hmacKey: INSTANCE_HMAC_KEY,
-        deferRefusal: true
-      })
+    // On the locked public demo every message stops at the demo sink.
+    factory: ({ PLATFORM_GATEWAY_URL, INSTANCE_ID, INSTANCE_HMAC_KEY, OtelCollector }) =>
+      keepInDemoSink(
+        createSmsClient({
+          gatewayUrl: PLATFORM_GATEWAY_URL,
+          instanceId: INSTANCE_ID,
+          hmacKey: INSTANCE_HMAC_KEY,
+          deferRefusal: true
+        }),
+        { channel: 'sms', log: (message, meta) => OtelCollector.info(message, meta) }
+      )
   },
   EmailClient: {
     lifetime: Lifetime.Scoped,
     type: type<EmailClient>(),
-    factory: ({ PLATFORM_GATEWAY_URL, INSTANCE_ID, INSTANCE_HMAC_KEY }) =>
-      createEmailClient({
-        gatewayUrl: PLATFORM_GATEWAY_URL,
-        instanceId: INSTANCE_ID,
-        hmacKey: INSTANCE_HMAC_KEY
-      })
+    factory: ({ PLATFORM_GATEWAY_URL, INSTANCE_ID, INSTANCE_HMAC_KEY, OtelCollector }) =>
+      keepInDemoSink(
+        createEmailClient({
+          gatewayUrl: PLATFORM_GATEWAY_URL,
+          instanceId: INSTANCE_ID,
+          hmacKey: INSTANCE_HMAC_KEY
+        }),
+        { channel: 'email', log: (message, meta) => OtelCollector.info(message, meta) }
+      )
   },
   VisitsClient: {
     lifetime: Lifetime.Singleton,

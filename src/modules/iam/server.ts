@@ -20,6 +20,10 @@ import { discoveryRouter } from './api/routes/discovery.routes';
 import { userRouter } from './api/routes/user.routes';
 import { complianceRouter } from './api/routes/compliance.routes';
 import { demoRouter } from './api/routes/demo.routes';
+import {
+  demoSandboxInternalRouter,
+  demoSandboxRouter
+} from './api/routes/demoSandbox.routes';
 import { BetterAuth } from './auth';
 import { ci, tokens } from './bootstrapper';
 import { iamSdkClient } from './sdk';
@@ -212,6 +216,8 @@ app.use(discoveryRouter);
 app.use(userRouter);
 app.use(complianceRouter);
 app.use(demoRouter);
+app.use(demoSandboxRouter);
+app.use(demoSandboxInternalRouter);
 
 //! register the sdk client
 app.registerSdks(iamSdkClient);

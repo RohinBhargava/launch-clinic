@@ -45,6 +45,10 @@ import { CatalogPageSchema } from '../../domain/schemas/catalog.schema';
 import { CartMapper } from '../../domain/mappers/cart.mappers';
 import { ci, tokens } from '../../bootstrapper';
 import { loadCatalogPage } from './product.controller';
+import {
+  isSandboxShopper,
+  SANDBOX_CHECKOUT_OFF
+} from '../../domain/utils/demoSandboxCheckout.util';
 
 const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
 const cartServiceFactory = ci.scopedResolver(tokens.CartService);
@@ -314,7 +318,11 @@ export const shopPaymentsStatus = handlers.get(
       401: string
     }
   },
-  async (_req, res) => {
+  async (req, res) => {
+    if (isSandboxShopper(req)) {
+      res.status(200).json({ ready: false, reason: SANDBOX_CHECKOUT_OFF });
+      return;
+    }
     res.status(200).json(await paymentsStatus());
   }
 );
@@ -332,6 +340,10 @@ export const shopPaymentsOnboardingLink = handlers.post(
     responses: { 200: { url: string }, 400: string, 401: string, 502: string }
   },
   async (req, res) => {
+    if (isSandboxShopper(req)) {
+      res.status(400).send(SANDBOX_CHECKOUT_OFF);
+      return;
+    }
     const page = returnPage(req);
     if (!page) {
       res.status(400).send('returnUrl must be a page on this website.');
@@ -417,6 +429,10 @@ export const shopCheckout = handlers.post(
     const page = returnPage(req);
     if (!page) {
       res.status(400).send('returnUrl must be a page on this website.');
+      return;
+    }
+    if (isSandboxShopper(req)) {
+      res.status(409).send(SANDBOX_CHECKOUT_OFF);
       return;
     }
     const status = await paymentsStatus();

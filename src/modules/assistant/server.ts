@@ -9,6 +9,7 @@ import { createSurfacePermissions, createSurfaceRoles } from '@launch-clinic/iam
 import { assistantRouter } from './api/routes/assistant.routes';
 import { agentRouter } from './api/routes/agent.routes';
 import { complianceRouter } from './api/routes/compliance.routes';
+import { demoSandboxRouter } from './api/routes/demoSandbox.routes';
 import { setupRls, setupTenantFilter } from '@forklaunch/core/persistence';
 import { ci, tokens } from './bootstrapper';
 import { assistantSdkClient } from './sdk';
@@ -72,6 +73,7 @@ async function startServer() {
   app.use(assistantRouter);
   app.use(agentRouter);
   app.use(complianceRouter);
+  app.use(demoSandboxRouter);
 
   //! mounts the sdk to the app
   app.registerSdks(assistantSdkClient);

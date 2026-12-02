@@ -8,6 +8,7 @@ import { forklaunchExpress, SchemaValidator } from '@launch-clinic/core';
 import { createSurfacePermissions, createSurfaceRoles } from '@launch-clinic/iam';
 import { remindersRouter } from './api/routes/reminders.routes';
 import { complianceRouter } from './api/routes/compliance.routes';
+import { demoSandboxRouter } from './api/routes/demoSandbox.routes';
 import { setupRls, setupTenantFilter } from '@forklaunch/core/persistence';
 import { ci, tokens } from './bootstrapper';
 import { remindersSdkClient } from './sdk';
@@ -72,6 +73,7 @@ async function startServer() {
   app.use(remindersRouter);
   app.use(platformEventsRouter);
   app.use(complianceRouter);
+  app.use(demoSandboxRouter);
 
   //! mounts the sdk to the app
   app.registerSdks(remindersSdkClient);

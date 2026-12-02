@@ -15,3 +15,4 @@ export { Team } from './team.entity';
 export { TeamMember } from './teamMember.entity';
 export { User } from './user.entity';
 export { Verification } from './verification.entity';
+export { DemoSandbox } from './demoSandbox.entity';

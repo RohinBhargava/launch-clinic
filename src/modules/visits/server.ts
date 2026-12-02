@@ -6,6 +6,7 @@
 import { forklaunchExpress, SchemaValidator } from '@launch-clinic/core';
 import { clinicProfileRouter } from './api/routes/clinicProfile.routes';
 import { internalRouter } from './api/routes/internal.routes';
+import { demoSandboxRouter } from './api/routes/demoSandbox.routes';
 import { patientsRouter } from './api/routes/patients.routes';
 import {
   createSurfacePermissions,
@@ -84,6 +85,7 @@ async function startServer() {
   app.use(patientsRouter);
   app.use(internalRouter);
   app.use(clinicProfileRouter);
+  app.use(demoSandboxRouter);
   //! mounts the sdk to the app
   app.registerSdks(visitsSdkClient);
   //! starts the server

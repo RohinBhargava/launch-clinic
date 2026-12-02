@@ -22,6 +22,7 @@ import { variantRouter } from './api/routes/variant.routes';
 import { webhookRouter } from './api/routes/webhook.routes';
 import { shopRouter } from './api/routes/shop.routes';
 import { demoRouter } from './api/routes/demo.routes';
+import { demoSandboxRouter } from './api/routes/demoSandbox.routes';
 import { ci, tokens } from './bootstrapper';
 import { platformEventsRouter } from './api/routes/platformEvents.routes';
 
@@ -66,6 +67,7 @@ app.use(paymentRouter);
 app.use(webhookRouter);
 app.use(shopRouter);
 app.use(demoRouter);
+app.use(demoSandboxRouter);
 
 //! starts the server
 // hyper-express returns a Promise from listen; nothing awaits startup here.

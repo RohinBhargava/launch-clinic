@@ -20,6 +20,7 @@ import { codeSetRouter } from './api/routes/codeSet.routes';
 import { codeValidationRouter } from './api/routes/codeValidation.routes';
 import { complianceRouter } from './api/routes/compliance.routes';
 import { demoRouter } from './api/routes/demo.routes';
+import { demoSandboxRouter } from './api/routes/demoSandbox.routes';
 import { denialRouter } from './api/routes/denial.routes';
 import { encounterRouter } from './api/routes/encounter.routes';
 import { ci, tokens } from './bootstrapper';
@@ -98,6 +99,7 @@ app.use(complianceRouter);
 app.use(demoRouter);
 app.use(denialRouter);
 app.use(encounterRouter);
+app.use(demoSandboxRouter);
 
 //! registers the sdk client
 app.registerSdks(cacSdkClient);

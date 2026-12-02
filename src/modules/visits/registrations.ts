@@ -12,6 +12,7 @@ import {
   string,
   type
 } from '@launch-clinic/core';
+import { keepInDemoSink } from '@launch-clinic/core';
 import { BaseClinicProfileService } from './domain/services/clinicProfile.service';
 import { DemoService } from './domain/services/demo.service';
 import { BaseInternalService } from './domain/services/internal.service';
@@ -278,23 +279,30 @@ const runtimeDependencies = environmentConfig.chain({
   EmailClient: {
     lifetime: Lifetime.Scoped,
     type: type<EmailClient>(),
-    factory: ({ PLATFORM_GATEWAY_URL, INSTANCE_ID, INSTANCE_HMAC_KEY }) =>
-      createEmailClient({
-        gatewayUrl: PLATFORM_GATEWAY_URL,
-        instanceId: INSTANCE_ID,
-        hmacKey: INSTANCE_HMAC_KEY
-      })
+    // On the locked public demo every message stops at the demo sink.
+    factory: ({ PLATFORM_GATEWAY_URL, INSTANCE_ID, INSTANCE_HMAC_KEY, OtelCollector }) =>
+      keepInDemoSink(
+        createEmailClient({
+          gatewayUrl: PLATFORM_GATEWAY_URL,
+          instanceId: INSTANCE_ID,
+          hmacKey: INSTANCE_HMAC_KEY
+        }),
+        { channel: 'email', log: (message, meta) => OtelCollector.info(message, meta) }
+      )
   },
   SmsClient: {
     lifetime: Lifetime.Singleton,
     type: SmsClient,
-    factory: ({ PLATFORM_GATEWAY_URL, INSTANCE_ID, INSTANCE_HMAC_KEY }) =>
-      createSmsClient({
-        gatewayUrl: PLATFORM_GATEWAY_URL,
-        instanceId: INSTANCE_ID,
-        hmacKey: INSTANCE_HMAC_KEY,
-        deferRefusal: true
-      })
+    factory: ({ PLATFORM_GATEWAY_URL, INSTANCE_ID, INSTANCE_HMAC_KEY, OtelCollector }) =>
+      keepInDemoSink(
+        createSmsClient({
+          gatewayUrl: PLATFORM_GATEWAY_URL,
+          instanceId: INSTANCE_ID,
+          hmacKey: INSTANCE_HMAC_KEY,
+          deferRefusal: true
+        }),
+        { channel: 'sms', log: (message, meta) => OtelCollector.info(message, meta) }
+      )
   },
   ModelGatewayClient: {
     lifetime: Lifetime.Scoped,
