@@ -84,7 +84,7 @@ function CodedVisit({ id, timeZone, onClose }: { id: string; timeZone?: string; 
           </div>
           {visit.data.clinicianNote && (
             <div className="line">
-              <span className="muted">Note</span>
+              <span className="muted label">Note</span>
               <span>{visit.data.clinicianNote}</span>
             </div>
           )}
