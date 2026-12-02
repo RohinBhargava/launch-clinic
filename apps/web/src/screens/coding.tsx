@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { visitsApi, type ClaimCheck, type Visit } from '../api';
 import { Empty, Failed, Loading, Note, Pill, dateTimeOf, useAction, useLoad, visitTypes } from '../ui';
-import { PageHead, WhatThisShows } from '../shell';
+import { PageHead } from '../shell';
 
 /* Medical coding: finished visits, the codes entered for them, and the claim
    check. Codes are entered when a visit is completed on the Visits screen. */
@@ -70,9 +70,14 @@ function CodedVisit({ id, timeZone, onClose }: { id: string; timeZone?: string; 
     <aside className="panel detail" aria-label="Codes for this visit">
       <div className="panel-head">
         <span>{visit.data ? visit.data.patientName : 'Visit'}</span>
-        <button type="button" className="btn" onClick={onClose}>
-          Close
-        </button>
+        <span className="btn-pair">
+          <NavLink className="btn" to={`/visits/${id}`}>
+            Open the visit
+          </NavLink>
+          <button type="button" className="btn" onClick={onClose}>
+            Close
+          </button>
+        </span>
       </div>
       {visit.loading && !visit.data && <Loading>Loading the visit…</Loading>}
       {visit.error && !visit.data && <Failed message={visit.error} retry={visit.reload} />}
@@ -107,16 +112,15 @@ export function Coding() {
   return (
     <div className="screen">
       <PageHead
+        shows="coding"
         title="Coding"
-        lede="Finished visits and their codes. Check a claim before it would go out. Nothing is sent anywhere."
+        lede="Finished visits and their codes. Check each claim before billing. Nothing is sent to an insurer."
         actions={
           <NavLink className="btn" to="/visits">
-            Code a visit
+            Finish a visit
           </NavLink>
         }
       />
-      <WhatThisShows screen="coding" />
-
       <div className={open ? 'split-view has-side' : 'split-view'}>
         <div className="table-card">
           <div className="table">
@@ -136,8 +140,8 @@ export function Coding() {
                   </NavLink>
                 }
               >
-                No finished visits yet. Open a visit on the Visits screen, write a short note and its codes (try J06.9 and
-                PROC-001), then press Complete visit. It shows up here.
+                No finished visits yet. Open a visit, write a short note and its codes (try J06.9 and PROC-001), then press
+                Finish visit. It shows up here.
               </Empty>
             )}
             {rows.map(visit => (
@@ -151,7 +155,7 @@ export function Coding() {
                 <span className="mono">{dateTimeOf(visit.scheduledAt, timeZone)}</span>
                 <span className="clip">{visit.patientName}</span>
                 <span className="muted">{visitTypes[visit.visitType] ?? visit.visitType}</span>
-                <span className="row-end muted small">{visit.id === open ? 'Open' : 'See codes'}</span>
+                <span className="row-end muted small">{visit.id === open ? 'Showing' : 'Check claim'}</span>
               </button>
             ))}
           </div>

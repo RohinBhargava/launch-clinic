@@ -23,6 +23,6 @@ export const demoRoles: DemoRole[] = [
     email: 'floating.nurse@example.com',
     who: 'Floating nurse',
     where: 'Both clinics',
-    sees: 'Works at both. Switches clinics from the menu, and the two never mix.',
+    sees: 'Works at both. Switches clinics with one press at the top, and the two never mix.',
   },
 ];

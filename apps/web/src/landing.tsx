@@ -11,7 +11,7 @@ type Feature = { name: string; plain: string; asked: string; screen: string; to:
 const features: Feature[] = [
   {
     name: 'Private fields',
-    plain: 'Birthdays, phones and emails are stored locked up and load hidden. Every time someone shows one, it is written down.',
+    plain: 'Birthdays, phones and emails are stored locked and stay hidden until someone presses Show. Every look is logged.',
     asked: 'Store each patient’s date of birth.',
     screen: 'Patients',
     to: '/patients',
@@ -19,7 +19,7 @@ const features: Feature[] = [
   },
   {
     name: 'A wall between clinics',
-    plain: 'Two clinics share one app. Neither can see the other’s patients, and code that forgets which clinic it is for will not build.',
+    plain: 'Two clinics share one app, and neither can see the other’s patients. In a new ForkLaunch app, code that forgets which clinic it is for fails the automatic checks unless a developer marks it as on purpose.',
     asked: 'Add a patients table.',
     screen: 'Patients',
     to: '/patients',
@@ -27,7 +27,7 @@ const features: Feature[] = [
   },
   {
     name: 'Prices from a Rust service',
-    plain: 'Visit estimates come from a separate service written in Rust, called through a typed client nobody wrote by hand.',
+    plain: 'A visit’s price comes from a separate service written in Rust, called through a typed client nobody wrote by hand.',
     asked: 'Write the pricing service in Rust.',
     screen: 'Visits',
     to: '/visits',
@@ -35,7 +35,7 @@ const features: Feature[] = [
   },
   {
     name: 'Reminders with no keys',
-    plain: 'Emails, texts and AI all go through ForkLaunch. There is no vendor key anywhere in this app.',
+    plain: 'Reminder emails and AI go through ForkLaunch, so the app holds no email or AI company key. Text reminders are coming.',
     asked: 'Text patients a reminder the day before.',
     screen: 'Visits',
     to: '/visits',
@@ -51,7 +51,7 @@ const features: Feature[] = [
   },
   {
     name: 'Medical coding',
-    plain: 'Enter a visit’s codes and see which are real, then check the claim for codes that cannot be billed together.',
+    plain: 'Finish a visit with its codes and see what each one means, then check the claim for codes that cannot be billed together.',
     asked: 'Add medical coding to visits.',
     screen: 'Coding',
     to: '/coding',
@@ -67,7 +67,7 @@ const features: Feature[] = [
   },
   {
     name: 'Answers with sources',
-    plain: 'Medical questions get real sources, and each claim is checked against them. A research tool, not medical advice.',
+    plain: 'Ask the assistant a medical question and it searches published research and lists the sources it used. A research tool, not medical advice.',
     asked: 'Connect the Evidence Engine to the assistant.',
     screen: 'Assistant',
     to: '/assistant',
@@ -98,7 +98,7 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
             your own.
           </p>
           <div className="hero-actions">
-            <NavLink className="btn btn-primary btn-big" to={signedIn ? '/visits' : '/account'}>
+            <NavLink className="btn btn-primary btn-big" to={signedIn ? '/today' : '/account'}>
               {signedIn ? 'Open the app' : 'Sign in to the demo'}
               <Icon name="arrow" size={16} />
             </NavLink>
@@ -177,7 +177,7 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
 
       <section className="closing" aria-labelledby="closing-title">
         <h2 id="closing-title">You tell your coding agent what you want. ForkLaunch makes it safe to ship.</h2>
-        <NavLink className="btn btn-primary btn-big" to={signedIn ? '/visits' : '/account'}>
+        <NavLink className="btn btn-primary btn-big" to={signedIn ? '/today' : '/account'}>
           {signedIn ? 'Open the app' : 'Sign in to the demo'}
         </NavLink>
       </section>

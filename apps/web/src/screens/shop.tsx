@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { messageOf, shopApi, type Cart, type Order, type Variant } from '../api';
 import { Empty, Failed, Loading, Note, Pill, dayOf, money, useLoad } from '../ui';
-import { PageHead, WhatThisShows } from '../shell';
+import { PageHead } from '../shell';
 
 /* Products, the signed-in person's cart, paying and their orders, from the
    ecommerce module. Paying happens on Stripe's own page: "Pay" asks the
@@ -89,11 +89,14 @@ export function Shop() {
     return map;
   }, [catalog.data]);
 
-  const change = async (label: string, action: () => Promise<Cart>) => {
+  const [done, setDone] = useState('');
+  const change = async (label: string, action: () => Promise<Cart>, message?: string) => {
     setBusy(label);
     setCartError('');
+    setDone('');
     try {
       setChanged(await action());
+      if (message) setDone(message);
     } catch (error) {
       setCartError(messageOf(error));
     } finally {
@@ -107,10 +110,10 @@ export function Shop() {
   return (
     <div className="screen">
       <PageHead
+        shows="shop"
         title="Shop"
         lede="Things the clinic sells. You pay on Stripe’s page and pick up at the front desk. Test mode: no real money moves."
       />
-      <WhatThisShows screen="shop" />
 
       <div className="split-view has-side">
         <div>
@@ -145,9 +148,9 @@ export function Shop() {
                         type="button"
                         className="btn"
                         disabled={Boolean(busy) || soldOut}
-                        onClick={() => change(variant.id, () => shopApi.addItem(variant.id, 1))}
+                        onClick={() => change(variant.id, () => shopApi.addItem(variant.id, 1), `Added ${product.title} to your cart.`)}
                       >
-                        {soldOut ? 'Sold out' : busy === variant.id ? 'Adding…' : 'Add'}
+                        {soldOut ? 'Sold out' : busy === variant.id ? 'Adding…' : 'Add to cart'}
                       </button>
                     )}
                   </div>
@@ -164,7 +167,7 @@ export function Shop() {
           </div>
           {saved.loading && !cart && <Loading>Loading your cart…</Loading>}
           {saved.error && !cart && <Failed message={saved.error} retry={saved.reload} />}
-          {cart && lines.length === 0 && <Empty>Your cart is empty. Press Add on anything to put it here.</Empty>}
+          {cart && lines.length === 0 && <Empty>Your cart is empty. Press Add to cart on anything to put it here.</Empty>}
           {lines.map(line => (
             <div className="line" key={line.variantId}>
               <span className="clip">
@@ -179,7 +182,7 @@ export function Shop() {
                 className="btn"
                 disabled={Boolean(busy)}
                 aria-label={`Remove ${line.found?.product ?? 'item'}`}
-                onClick={() => change(`remove-${line.variantId}`, () => shopApi.removeItem(line.variantId))}
+                onClick={() => change(`remove-${line.variantId}`, () => shopApi.removeItem(line.variantId), `Removed ${line.found?.product ?? 'the item'}.`)}
               >
                 {busy === `remove-${line.variantId}` ? 'Removing…' : 'Remove'}
               </button>
@@ -193,7 +196,7 @@ export function Shop() {
                 <span className="mono">{money(subtotal)}</span>
               </div>
               <div className="row-actions">
-                <button type="button" className="btn" disabled={Boolean(busy)} onClick={() => change('clear', () => shopApi.clearCart())}>
+                <button type="button" className="btn" disabled={Boolean(busy)} onClick={() => change('clear', () => shopApi.clearCart(), 'Your cart is empty now.')}>
                   {busy === 'clear' ? 'Emptying…' : 'Empty cart'}
                 </button>
                 <button
@@ -202,7 +205,7 @@ export function Shop() {
                   disabled={Boolean(busy) || !payments.data?.ready}
                   onClick={() => go('pay', () => shopApi.checkout())}
                 >
-                  {busy === 'pay' ? 'Opening Stripe…' : 'Pay'}
+                  {busy === 'pay' ? 'Opening Stripe…' : 'Pay on Stripe'}
                 </button>
               </div>
               <div className="fine">Tax is added on the next page. Pick up at the front desk.</div>
@@ -212,6 +215,7 @@ export function Shop() {
             <Note tone="ok">{settling ? 'Thanks. Checking your payment…' : 'Payment received. Your order is below.'}</Note>
           )}
           {cameBack === 'cancelled' && <Note tone="bad">You left before paying. Nothing was charged, and your cart is still here.</Note>}
+          {done && <Note tone="ok">{done}</Note>}
           {cartError && <Note tone="bad">{cartError}</Note>}
           {payments.data && !payments.data.ready && (
             <div className="fine">

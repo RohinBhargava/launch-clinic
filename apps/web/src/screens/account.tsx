@@ -5,7 +5,7 @@ import { demoLocked } from '../config';
 import { forgetToken, messageOf, visitsApi } from '../api';
 import { createClinic, signOut, switchClinic, type useClinics } from '../clinic';
 import { DemoFoot, Failed, Loading, Note, Pill, useAction, useLoad } from '../ui';
-import { PageHead, WhatThisShows } from '../shell';
+import { PageHead } from '../shell';
 import { demoRoles } from '../demo';
 
 // Where to go once a sign-in succeeds. The page frame changes at that moment
@@ -60,7 +60,7 @@ function SignIn() {
             : result.error.message || 'We couldn’t create that account. Try again.',
         );
       else {
-        goAfterSignIn = from && from !== '/account' ? from : '/visits';
+        goAfterSignIn = from && from !== '/account' ? from : '/today';
         setForm({ ...form, password: '' });
       }
     } catch {
@@ -227,7 +227,7 @@ function SignedIn({ clinics }: { clinics: Clinics }) {
   const [error, setError] = useState('');
   const user = clinics.user!;
 
-  // Just signed in: go where they were headed (Visits by default).
+  // Just signed in: go where they were headed (Today by default).
   useEffect(() => {
     if (!goAfterSignIn) return;
     const to = goAfterSignIn;
@@ -251,6 +251,7 @@ function SignedIn({ clinics }: { clinics: Clinics }) {
   return (
     <div className="screen">
       <PageHead
+        shows="account"
         title="Account"
         lede={`Signed in as ${user.email}. ${clinics.active ? '' : 'Pick a clinic below to start.'}`}
         actions={
@@ -259,7 +260,6 @@ function SignedIn({ clinics }: { clinics: Clinics }) {
           </button>
         }
       />
-      <WhatThisShows screen="account" />
 
       <div className="two-up">
       <div className="panel">
@@ -285,7 +285,7 @@ function SignedIn({ clinics }: { clinics: Clinics }) {
                 type="button"
                 className="btn"
                 disabled={Boolean(busy)}
-                onClick={() => act(clinic.id, () => switchClinic(clinic.id), () => navigate('/visits'))}
+                onClick={() => act(clinic.id, () => switchClinic(clinic.id), () => navigate('/today'))}
               >
                 {busy === clinic.id ? 'Opening…' : 'Open'}
               </button>
@@ -299,7 +299,7 @@ function SignedIn({ clinics }: { clinics: Clinics }) {
               event.preventDefault();
               void act('create', () => createClinic(name.trim()), () => {
                 setName('');
-                navigate('/visits');
+                navigate('/today');
               });
             }}
           >

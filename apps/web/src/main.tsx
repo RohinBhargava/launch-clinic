@@ -6,10 +6,12 @@ import { Landing } from './landing';
 import { switchClinic, useClinics } from './clinic';
 import { messageOf } from './api';
 import { DemoFoot, Loading, Note } from './ui';
-import { AppShell, ClinicsContext, PublicShell, type Clinics } from './shell';
+import { ClinicsContext, PublicShell, type Clinics } from './shell';
+import { AppShell } from './frame';
+import { Today } from './screens/today';
 import { Account } from './screens/account';
-import { Visits } from './screens/visits';
-import { Patients } from './screens/patients';
+import { VisitPage, Visits } from './screens/visits';
+import { PatientPage, Patients } from './screens/patients';
 import { Shop } from './screens/shop';
 import { Coding } from './screens/coding';
 import { Assistant } from './screens/assistant';
@@ -24,8 +26,8 @@ function PickClinic({ clinics }: { clinics: Clinics }) {
       <div className="page-head-copy">
         <h1>Which clinic are you at?</h1>
         <p className="lede-small">
-          You work at more than one clinic. Each screen shows one clinic at a time, and you can switch any time from the
-          clinic box in the menu.
+          You work at more than one clinic. Each screen shows one clinic at a time, and you can switch any time with the
+          clinic buttons at the top.
         </p>
       </div>
       {clinics.clinicsPending && <Loading>Loading your clinics…</Loading>}
@@ -101,8 +103,11 @@ function Routed({ clinics }: { clinics: Clinics }) {
     <Routes>
       <Route path="/" element={<Landing signedIn={signedIn} />} />
       <Route path="/account" element={<Account clinics={clinics} />} />
+      <Route path="/today" element={<Screen clinics={clinics}><Today /></Screen>} />
       <Route path="/patients" element={<Screen clinics={clinics}><Patients /></Screen>} />
+      <Route path="/patients/:id" element={<Screen clinics={clinics}><PatientPage /></Screen>} />
       <Route path="/visits" element={<Screen clinics={clinics}><Visits /></Screen>} />
+      <Route path="/visits/:id" element={<Screen clinics={clinics}><VisitPage /></Screen>} />
       <Route path="/shop" element={<Screen clinics={clinics}><Shop /></Screen>} />
       <Route path="/coding" element={<Screen clinics={clinics}><Coding /></Screen>} />
       <Route path="/assistant" element={<Screen clinics={clinics}><Assistant /></Screen>} />
@@ -112,8 +117,8 @@ function Routed({ clinics }: { clinics: Clinics }) {
           <div className="screen narrow">
             <h1>Page not found</h1>
             <p className="lede-small">That page is not part of {productName}.</p>
-            <NavLink className="btn btn-primary" to={signedIn ? '/visits' : '/'}>
-              {signedIn ? 'Go to Visits' : 'Go home'}
+            <NavLink className="btn btn-primary" to={signedIn ? '/today' : '/'}>
+              {signedIn ? 'Go to Today' : 'Go home'}
             </NavLink>
           </div>
         }

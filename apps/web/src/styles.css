@@ -324,12 +324,13 @@ button.choice.on { border-color: var(--btn); background: var(--accent-soft); }
 .choice-title { font-family: var(--display); font-weight: 600; font-size: 15.5px; color: var(--ink); }
 
 /* ---- signed-in frame -------------------------------------------------------------- */
+/* A quiet sidebar (every screen), a top bar with what people reach for, and Today as home. */
 .app {
   display: grid;
-  grid-template-columns: 248px minmax(0, 1fr);
+  grid-template-columns: 212px minmax(0, 1fr);
   min-height: 100vh;
   /* The sidebar's colour runs the full height of the page, even past the sticky sidebar itself. */
-  background: linear-gradient(90deg, var(--surface) 0 247px, var(--line) 247px 248px, var(--paper) 248px);
+  background: linear-gradient(90deg, var(--sunk) 0 211px, var(--line) 211px 212px, var(--paper) 212px);
 }
 .sidebar {
   position: sticky;
@@ -337,36 +338,156 @@ button.choice.on { border-color: var(--btn); background: var(--accent-soft); }
   height: 100vh;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 18px 14px;
-  background: var(--surface);
+  gap: 18px;
+  padding: 16px 12px;
   overflow-y: auto;
 }
-.sidebar-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px; }
-.clinic-box { display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
-.clinic-box-label { font-size: 12px; font-weight: 500; color: var(--muted); }
-.clinic-box-name { font-family: var(--display); font-weight: 600; color: var(--ink); }
-.clinic-box select { font-weight: 500; min-height: 38px; }
-.clinic-box-error { font-size: 12.5px; color: var(--bad); }
-.side-nav { display: flex; flex-direction: column; gap: 2px; }
+.sidebar .brand { padding: 0 4px; }
+.sidebar .brand-badge { width: 30px; height: 30px; }
+.sidebar .brand-words strong { font-size: 15px; }
+.side-nav { display: flex; flex-direction: column; gap: 1px; }
 .side-link {
   display: flex;
   align-items: center;
-  gap: 11px;
-  min-height: 40px;
-  padding: 8px 10px;
+  gap: 10px;
+  min-height: 36px;
+  padding: 7px 10px;
   border-radius: 8px;
   color: var(--muted);
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 500;
 }
-.side-link:hover { color: var(--ink); background: var(--sunk); }
-.side-link.active { color: var(--ink); background: var(--sunk); font-weight: 600; }
+.side-link:hover { color: var(--ink); background: var(--surface); }
+.side-link.active { color: var(--ink); background: var(--surface); font-weight: 600; box-shadow: var(--shadow-1); }
 .side-link.active .icon { color: var(--accent-ink); }
 .sidebar-foot { margin-top: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px 4px 0; border-top: 1px solid var(--line); }
-.who { display: flex; flex-direction: column; font-size: 13.5px; color: var(--text); min-width: 0; }
+.who { display: flex; flex-direction: column; font-size: 13px; color: var(--text); min-width: 0; }
 
-.app-main { padding: 28px 40px 0; min-width: 0; max-width: 1240px; width: 100%; }
+.app-col { min-width: 0; display: flex; flex-direction: column; }
+.app-top {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 40px;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+.app-top-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.phone-only { display: none; }
+.badge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--btn-ink); color: var(--btn); font-size: 12px; font-weight: 700; }
+.clinic-one { display: flex; align-items: baseline; gap: 8px; color: var(--ink); }
+.clinic-switch { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.segmented { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--sunk); max-width: 100%; }
+button.seg { min-height: 32px; padding: 5px 12px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font-size: 14px; white-space: normal; text-align: left; }
+button.seg:hover:not(:disabled) { background: var(--surface); color: var(--ink); }
+button.seg.on { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: var(--shadow-1); }
+.clinic-switch-error { font-size: 12.5px; color: var(--bad); }
+
+.app-main { padding: 24px 40px 0; min-width: 0; max-width: 1240px; width: 100%; }
+
+/* ---- assistant panel and guided tour ------------------------------------------------- */
+.drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  width: min(440px, 100vw);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  background: var(--surface);
+  border-left: 1px solid var(--line-strong);
+  box-shadow: -24px 0 56px -30px rgba(0, 0, 0, 0.45);
+}
+.drawer-head { display: flex; align-items: center; justify-content: space-between; }
+.drawer-head h2 { font-size: 20px; }
+.drawer .chat-log { flex: 1; max-height: none; min-height: 0; }
+.tour {
+  position: fixed;
+  left: 228px;
+  bottom: 20px;
+  /* Above the assistant panel, which a tour step opens. */
+  z-index: 40;
+  width: min(380px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px 16px;
+  background: var(--surface);
+  border: 1px solid var(--btn);
+  border-radius: 12px;
+  box-shadow: var(--shadow-2);
+}
+.tour-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tour h2 { font-size: 18px; }
+.tour-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+
+/* ---- Today ------------------------------------------------------------------------- */
+.today-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); gap: 16px; align-items: start; }
+.today-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.panel-head h2 { font-size: 17px; }
+.day-list { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.day-row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto auto;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+}
+.day-row.next { background: var(--accent-soft); border-color: var(--btn); }
+.day-row-who { display: flex; flex-direction: column; min-width: 0; }
+.day-row-link { font-weight: 600; color: var(--ink); }
+.day-row-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.search { position: relative; display: flex; flex-direction: row; align-items: center; }
+.search .icon { position: absolute; left: 11px; color: var(--muted); }
+.search .icon ~ input { padding-left: 34px; }
+.results { list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.result { display: flex; justify-content: space-between; gap: 8px; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); }
+.result:hover { background: var(--sunk); }
+.waiting, button.waiting {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--text);
+  text-align: left;
+  white-space: normal;
+  font-weight: 400;
+}
+.waiting:hover, button.waiting:hover:not(:disabled) { background: var(--sunk); }
+.waiting > span:last-child { display: flex; flex-direction: column; }
+.waiting strong { color: var(--ink); }
+.waiting-count { font-family: var(--display); font-size: 22px; font-weight: 600; color: var(--accent-ink); text-align: center; }
+
+/* ---- a visit's page ------------------------------------------------------------------- */
+.steps { display: flex; flex-direction: column; gap: 12px; }
+.step { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; box-shadow: var(--shadow-1); }
+.step-title { display: flex; align-items: center; gap: 10px; font-size: 17px; }
+.step-n { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--sunk); color: var(--ink); font-family: var(--body); font-size: 13px; font-weight: 600; flex: none; }
+.step.done .step-n { background: var(--ok-soft); color: var(--ok); }
+.step-body { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; padding-left: 36px; }
+.danger-zone { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border: 1px dashed var(--line-strong); border-radius: 12px; }
+.field-value { color: var(--ink); overflow-wrap: anywhere; }
+a.link-line:hover { background: var(--sunk); }
+.crumbs a { color: var(--muted); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+.crumbs a:hover { color: var(--ink); }
+a.tr.row-btn { color: var(--text); background: var(--surface); border-bottom: 1px solid var(--line); min-height: 46px; }
+a.tr.row-btn:hover { background: var(--sunk); }
 
 /* ---- page title and the "What this shows" panel -------------------------------------- */
 .screen { display: flex; flex-direction: column; gap: 18px; padding-bottom: 8px; }
@@ -500,29 +621,41 @@ button.row-btn:focus-visible { outline-offset: -2px; border-radius: 0; }
   .sign-in { grid-template-columns: minmax(0, 1fr); padding-top: 24px; }
   .two-up { grid-template-columns: minmax(0, 1fr); }
 
-  /* The sidebar becomes a top bar: brand and theme, the clinic box, then every screen in one scrolling row. */
-  .app { display: block; background: var(--paper); }
+  .today-grid { grid-template-columns: minmax(0, 1fr); }
+
+  /* Phones: the top bar keeps the clinic, the tour and the assistant; every screen moves to a tab bar at the bottom. */
+  /* The tab bar comes last and sticks to the bottom of the screen while you scroll. */
+  .app { display: flex; flex-direction: column; background: var(--paper); }
+  .app-col { flex: 1; }
   .sidebar {
+    order: 2;
     position: sticky;
-    top: 0;
+    top: auto;
+    bottom: 0;
     z-index: 20;
     height: auto;
-    gap: 10px;
-    padding: 10px 16px 0;
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
+    background: var(--surface);
+    border-top: 1px solid var(--line);
     overflow: visible;
   }
-  .sidebar-top { padding: 0; }
-  .clinic-box { flex-direction: row; align-items: center; padding: 6px 6px 6px 12px; gap: 10px; }
-  .clinic-box-label { flex: none; }
-  .clinic-box select, .clinic-box-name { flex: 1; min-width: 0; }
-  .clinic-box-error { flex-basis: 100%; }
-  .side-nav { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; margin: 0 -8px; padding: 0 0 6px; }
-  .side-link { flex-direction: column; justify-content: center; gap: 3px; min-width: 0; min-height: 52px; padding: 6px 2px; font-size: 12px; text-align: center; }
+  .sidebar .brand, .sidebar-foot { display: none; }
+  .side-nav { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0; }
+  .side-link { flex-direction: column; justify-content: center; gap: 2px; min-width: 0; min-height: 52px; padding: 6px 1px; font-size: 11px; text-align: center; }
+  .side-link.active { box-shadow: none; background: var(--accent-soft); }
   .side-link span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-  .sidebar-foot { display: none; }
-  .app-main { padding: 20px 16px 0; }
+  .app-top { padding: 8px 16px; gap: 8px; }
+  .phone-only { display: inline-flex; }
+  .app-top-actions { gap: 4px; }
+  .app-top-actions .btn-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .app-top-actions .btn { padding: 7px 10px; }
+  .clinic-switch, .clinic-one { order: 3; flex-basis: 100%; }
+  .segmented { display: flex; width: 100%; }
+  button.seg { flex: 1; justify-content: center; text-align: center; }
+  .app-main { padding: 18px 16px 0; }
+  .tour { left: 16px; bottom: 76px; }
+  .app-main .demo-foot { margin-bottom: 0; }
+  .step-body { padding-left: 0; }
 }
 @media (max-width: 640px) {
   body { font-size: 15px; }
@@ -539,7 +672,6 @@ button.row-btn:focus-visible { outline-offset: -2px; border-radius: 0; }
   .page-head { align-items: flex-start; }
   .shows-toggle { order: 2; margin-left: auto; }
   .shows-feature { order: 3; flex-basis: 100%; }
-  .side-link { font-size: 11.5px; }
   .page-actions { width: 100%; }
   .tr { grid-template-columns: 52px minmax(0, 1.3fr) 110px; gap: 8px; padding: 10px 12px; }
   .tr > :nth-child(3), .tr > :nth-child(4) { display: none; }
@@ -552,6 +684,10 @@ button.row-btn:focus-visible { outline-offset: -2px; border-radius: 0; }
   .chat-log { max-height: none; }
   .pair { grid-template-columns: 1fr; }
   .bubble { max-width: 94%; }
+  .day-row { grid-template-columns: 46px minmax(0, 1fr) auto; gap: 4px 10px; }
+  .day-row-status { grid-column: 2; grid-row: 2; justify-self: start; }
+  .day-row > .btn { grid-column: 3; grid-row: 1 / span 2; }
+  .day-row > .mono { grid-row: 1 / span 2; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
