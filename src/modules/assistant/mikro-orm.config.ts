@@ -4,6 +4,7 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
+import { databaseTls } from '@launch-clinic/core';
 import { createConfigInjector, getEnvVar, Lifetime } from '@forklaunch/core/services';
 import { FieldEncryptor, parseEncryptionKeyList, registerEncryptor } from '@forklaunch/core/persistence';
 
@@ -103,10 +104,11 @@ const mikroOrmOptionsConfig = defineConfig({
     // DB_SSL=true enables TLS with FULL certificate verification — never
     // disable rejectUnauthorized; RDS trust comes from the CA bundle baked
     // into the image via NODE_EXTRA_CA_CERTS
-    ssl:
-      getEnvVar('DB_SSL') != null
-        ? getEnvVar('DB_SSL') === 'true'
-        : validConfigInjector.resolve(tokens.NODE_ENV) !== 'development',
+    // TLS with full certificate verification in production; see databaseTls
+    ssl: databaseTls({
+      NODE_ENV: validConfigInjector.resolve(tokens.NODE_ENV),
+      DB_SSL: getEnvVar('DB_SSL')
+    }),
     // Waiting for a free connection fails after 5 s instead of hanging.
     connectionTimeoutMillis: 5_000,
     // No query runs longer than 30 s, and no transaction sits idle for a minute.

@@ -3,17 +3,22 @@ import { getEnvVar } from '@forklaunch/common';
 import type { EntityManager } from '@mikro-orm/core';
 import {
   PhiAuditEvent,
-  PhiAuditLink,
   PhiRecordHistory
 } from '../../persistence/entities';
 
-export type PhiAuditAction = 'read' | 'create' | 'update' | 'delete' | 'disclose';
+export type PhiAuditAction =
+  | 'read'
+  | 'create'
+  | 'update'
+  | 'delete'
+  | 'disclose'
+  | 'erase';
 
 export type PhiAuditEntry = {
   organizationId: string;
   actorId: string;
   action: PhiAuditAction;
-  entityType: 'Patient' | 'Visit';
+  entityType: 'Patient' | 'Visit' | 'VisitSummaryJob';
   recordId: string;
   /** For a disclosure: who received the data. */
   recipient?: string;
@@ -47,18 +52,6 @@ export function previousValuesDigest(
     .digest('hex');
 }
 
-/** Keyed digest tying an audit event to the record it was about. */
-export function auditRecordRef(
-  auditEventId: string,
-  entityType: string,
-  recordId: string,
-  key = getEnvVar('HMAC_SECRET_KEY') ?? ''
-): string {
-  return createHmac('sha256', key)
-    .update(`${auditEventId}\n${entityType}:${recordId}`)
-    .digest('hex');
-}
-
 /**
  * Adds an audit row (and, for a change, the history row with the values it
  * replaced) to the entity manager's unit of work. Both are written by the
@@ -76,18 +69,10 @@ export function recordPhiAudit(em: EntityManager, entry: PhiAuditEntry): void {
       action: entry.action,
       entityType: entry.entityType,
       recipient: entry.recipient ?? null,
-      recordRef: auditRecordRef(id, entry.entityType, entry.recordId),
+      recordId: entry.recordId,
       occurredAt: new Date(),
       changedFields: entry.changedFields ?? null,
       previousValuesDigest: previous ? previousValuesDigest(id, previous) : null
-    })
-  );
-  em.persist(
-    em.create(PhiAuditLink, {
-      organizationId: entry.organizationId,
-      auditEventId: id,
-      entityType: entry.entityType,
-      recordId: entry.recordId
     })
   );
   if (previous) {

@@ -1,3 +1,4 @@
+import { recordRef } from '@launch-clinic/monitoring';
 import {
   type EmailClient,
   OpenTelemetryCollector,
@@ -67,7 +68,7 @@ export class ReminderDeliveryService {
       contact.status !== 'scheduled'
     ) {
       this.openTelemetryCollector.info('Reminder skipped', {
-        visitId: job.visitId
+        visitRef: recordRef(job.visitId)
       });
       return 'skipped';
     }
@@ -120,7 +121,7 @@ export class ReminderDeliveryService {
     if (channels.length === 0 && !alreadySent) {
       this.openTelemetryCollector.info(
         'Reminder skipped: the patient has not agreed to reminders',
-        { visitId: job.visitId }
+        { visitRef: recordRef(job.visitId)}
       );
       return 'skipped';
     }
@@ -184,7 +185,7 @@ export class ReminderDeliveryService {
       sms: smsSent
     });
     this.openTelemetryCollector.info('Reminder sent', {
-      visitId: job.visitId,
+      visitRef: recordRef(job.visitId),
       email: emailSent,
       sms: smsSent
     });

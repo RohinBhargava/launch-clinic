@@ -176,18 +176,35 @@ describe('Patients Routes E2E Tests', () => {
       });
       expect(erased.status).toBe(200);
 
-      const named = (await connection.execute(
-        `select count(*)::int as n from phi_audit_event e
-           left join phi_audit_link l on l.audit_event_id = e.id::text
-          where e.record_id = ? or l.record_id = ?`,
-        [id, id]
-      )) as Array<{ n: number }>;
-      expect(named[0].n).toBe(0);
+      // The trail is unchanged and gains the erasure itself; what named the
+      // patient (their record, its history) is gone.
       const after = (await connection.execute(
         'select count(*)::int as n from phi_audit_event where organization_id = ?',
         [CLINIC_A]
       )) as Array<{ n: number }>;
-      expect(after[0].n).toBeGreaterThanOrEqual(before[0].n);
+      expect(after[0].n).toBeGreaterThan(before[0].n);
+      const erasure = (await connection.execute(
+        "select actor_id, entity_type, record_id from phi_audit_event where record_id = ? and action = 'erase'",
+        [id]
+      )) as Array<{ actor_id: string; entity_type: string; record_id: string }>;
+      expect(erasure).toHaveLength(1);
+      expect(erasure[0].entity_type).toBe('Patient');
+      const patientRows = (await connection.execute(
+        'select count(*)::int as n from patient where id = ?',
+        [id]
+      )) as Array<{ n: number }>;
+      expect(patientRows[0].n).toBe(0);
+      const history = (await connection.execute(
+        'select count(*)::int as n from phi_record_history where record_id = ?',
+        [id]
+      )) as Array<{ n: number }>;
+      expect(history[0].n).toBe(0);
+      const identity = (await connection.execute(
+        `select count(*)::int as n from phi_audit_event
+          where record_id = ? and (previous_values is not null or recipient ilike '%@%')`,
+        [id]
+      )) as Array<{ n: number }>;
+      expect(identity[0].n).toBe(0);
     });
 
     it('returns the first patient when a registration is retried with the same Idempotency-Key', async () => {
@@ -372,7 +389,7 @@ describe('Patients Routes E2E Tests', () => {
       const rows = await setup.orm!.em
         .getConnection()
         .execute(
-          "select e.action from phi_audit_event e join phi_audit_link l on l.audit_event_id = e.id::text where l.record_id = ? and e.action = 'read'",
+          "select e.action from phi_audit_event e where e.record_id = ? and e.action = 'read'",
           [created.body.id]
         );
       expect(rows).toHaveLength(1);
@@ -423,7 +440,7 @@ describe('Patients Routes E2E Tests', () => {
       const rows = await setup.orm!.em
         .getConnection()
         .execute(
-          'select e.organization_id, e.actor_id, e.action, e.entity_type, e.occurred_at from phi_audit_event e join phi_audit_link l on l.audit_event_id = e.id::text where l.record_id = ? order by e.occurred_at',
+          'select e.organization_id, e.actor_id, e.action, e.entity_type, e.occurred_at from phi_audit_event e where e.record_id = ? order by e.occurred_at',
           [created.body.id]
         );
       expect(rows.map((row: { action: string }) => row.action)).toEqual([

@@ -3,6 +3,7 @@
  * File: denialWorklist.service.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
+import { recordRef } from '@launch-clinic/monitoring';
 
 import { recordPhiAudit, recordPhiReads } from './phiAudit';
 import {
@@ -84,7 +85,7 @@ export class DenialWorklistService {
       offset
     });
     this.otel.debug('Listed denials', {
-      claimId: filter?.claimId,
+      claimRef: recordRef(filter?.claimId),
       worklistStatus: filter?.worklistStatus,
       limit,
       offset,
@@ -144,7 +145,7 @@ export class DenialWorklistService {
     this.em.persist(denial);
     await this.em.flush();
 
-    this.otel.info('Resolved denial', { id });
+    this.otel.info('Resolved denial', { recordRef: recordRef(id) });
     return denial;
   }
 }

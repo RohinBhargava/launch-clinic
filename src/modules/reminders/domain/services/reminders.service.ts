@@ -3,6 +3,7 @@
  * File: reminders.service.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
+import { recordRef } from '@launch-clinic/monitoring';
 import { UniqueConstraintViolationException } from '@mikro-orm/core';
 
 import { OpenTelemetryCollector } from '@forklaunch/core/http';
@@ -65,7 +66,7 @@ export class BaseRemindersService implements RemindersService {
       throw error;
     }
     this.openTelemetryCollector.info('Reminder queued', {
-      visitId: data.visitId,
+      visitRef: recordRef(data.visitId),
       jobId: event.id,
       correlationId: event.correlationId ?? undefined
     });

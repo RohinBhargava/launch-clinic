@@ -15,7 +15,10 @@ export const VisitSummaryJob = defineComplianceEntity({
     duration: RetentionDuration.days(30),
     action: 'delete'
   },
-  indexes: [{ properties: ['status', 'nextAttemptAt'] }],
+  indexes: [
+    { properties: ['status', 'nextAttemptAt'] },
+    { properties: ['status', 'createdAt'] }
+  ],
   properties: {
     ...sqlBaseProperties,
     organizationId: fp.string().index().compliance('none'),

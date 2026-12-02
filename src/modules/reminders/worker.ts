@@ -3,6 +3,7 @@
  * File: worker.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
+import { recordRef } from '@launch-clinic/monitoring';
 
 import {
   WorkerFailureHandler,
@@ -96,7 +97,7 @@ const processErrors: WorkerFailureHandler<RemindersEventRecord> = async (
     openTelemetryCollector.error('Reminder job failed', {
       queue: 'reminders',
       jobId: value.id,
-      visitId: value.visitId,
+      visitRef: recordRef(value.visitId),
       organizationId: value.organizationId,
       correlationId: value.correlationId ?? undefined,
       attempt: value.retryCount + 1,

@@ -3,6 +3,7 @@
  * File: claim.controller.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
+import { recordRef } from '@launch-clinic/monitoring';
 
 import {
   handlers,
@@ -76,7 +77,7 @@ export const buildClaim = handlers.post(
   async (req, res) => {
     const { encounterId } = req.body;
     const organizationId = req.session?.organizationId;
-    openTelemetryCollector.debug('Building claim', { encounterId });
+    openTelemetryCollector.debug('Building claim', { encounterRef: recordRef(encounterId) });
     const claim = await serviceFactory({
       context: { tenantId: organizationId }
     }).buildClaim(organizationId, encounterId, req.session.sub);
@@ -131,7 +132,7 @@ export const scrubClaim = handlers.post(
   async (req, res) => {
     const { id } = req.params;
     const organizationId = req.session?.organizationId;
-    openTelemetryCollector.debug('Scrubbing claim', { id });
+    openTelemetryCollector.debug('Scrubbing claim', { recordRef: recordRef(id) });
     const result = await serviceFactory({
       context: { tenantId: organizationId }
     }).scrubClaim(organizationId, id, req.session.sub);

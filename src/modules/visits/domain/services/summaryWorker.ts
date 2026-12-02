@@ -1,3 +1,4 @@
+import { withAuditActor } from '../utils/phiAuditSubscriber';
 import {
   recordJobOutcome,
   runJobInTraceContext,
@@ -128,9 +129,11 @@ export async function runDueSummaryJobs(options: {
           tracestate: job.trace_state ?? undefined
         },
         () =>
-          options
-            .forClinic(job.organization_id, job.requested_by)
-            .generateSummary(job.id)
+          withAuditActor(job.requested_by, () =>
+            options
+              .forClinic(job.organization_id, job.requested_by)
+              .generateSummary(job.id)
+          )
       );
       recordJobOutcome(
         options.otel,

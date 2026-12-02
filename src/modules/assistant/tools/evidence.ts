@@ -1,3 +1,4 @@
+import { outboundRequestHeaders } from '@launch-clinic/monitoring';
 import { mcpServer, type ToolSource } from '@forklaunch/core/agent';
 import {
   assertRecipientApproved,
@@ -42,6 +43,24 @@ async function reportDisabled(error: unknown): Promise<void> {
   }
 }
 
+/**
+ * Headers for each connection to the evidence server. The framework opens a
+ * connection per lookup and reads these then, so every lookup carries the
+ * trace context and request id of the assistant task it belongs to.
+ */
+export function evidenceHeaders(token: string): Record<string, string | undefined> {
+  const headers: Record<string, string | undefined> = {
+    authorization: `Bearer ${token}`
+  };
+  for (const name of ['traceparent', 'tracestate', 'x-correlation-id', 'x-request-id']) {
+    Object.defineProperty(headers, name, {
+      enumerable: true,
+      get: () => outboundRequestHeaders()[name]
+    });
+  }
+  return headers;
+}
+
 export function evidenceEngine(
   connect: typeof mcpServer = mcpServer
 ): ToolSource {
@@ -73,7 +92,7 @@ export function evidenceEngine(
             connect({
               name: 'evidence',
               url,
-              headers: { authorization: `Bearer ${token}` }
+              headers: evidenceHeaders(token)
             }),
             { readOnly: EVIDENCE_LOOKUPS, askFirst: [], sourceMustAgree: false }
           )

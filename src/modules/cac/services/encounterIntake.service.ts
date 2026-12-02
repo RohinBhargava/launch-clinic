@@ -1,3 +1,4 @@
+import { recordRef } from '@launch-clinic/monitoring';
 import {
   MetricsDefinition,
   OpenTelemetryCollector
@@ -210,7 +211,7 @@ export class EncounterIntakeService {
 
     const claim = await this.em.findOne(Claim, { encounter: id, organizationId });
     this.otel.info('Recorded encounter', {
-      encounterId: id,
+      encounterRef: recordRef(id),
       diagnoses: command.diagnosisCodes.length,
       charges: command.charges.length
     });

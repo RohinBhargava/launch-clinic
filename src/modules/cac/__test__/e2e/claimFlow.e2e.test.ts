@@ -189,6 +189,39 @@ describe('cac-base end-to-end (real Postgres + Redis via testcontainers)', () =>
       });
     });
 
+    it('every denial a scrub writes is audited as its own record', async () => {
+      const em = forkPostgresEm(setup);
+      const encounterId = await seedEncounter(em, {
+        mrn: 'E2E-AUDIT-DENIAL-001',
+        icd10Code: 'Z00.00',
+        procedureCode: 'PROC-001'
+      });
+      const built = await call(baseUrl, '/claim/build', {
+        method: 'POST',
+        body: { encounterId },
+        token: jwt
+      });
+      const claimId = (built.body as { id: string }).id;
+      await call(baseUrl, `/claim/${claimId}/scrub`, { method: 'POST', token: jwt });
+      const connection = forkPostgresEm(setup).getConnection();
+      const denials = (await connection.execute(
+        `select "id"::text as id from "denial" where "claim_id" = ?`,
+        [claimId]
+      )) as Array<{ id: string }>;
+      expect(denials.length).toBeGreaterThan(0);
+      for (const denial of denials) {
+        const events = (await connection.execute(
+          `select "action", "actor_id", "occurred_at" from "phi_audit_event" where "entity_type" = 'Denial' and "record_id" = ?`,
+          [denial.id]
+        )) as Array<{ action: string; actor_id: string; occurred_at: Date }>;
+        expect(events.map((event) => event.action)).toContain('create');
+        for (const event of events) {
+          expect(event.actor_id).toBeTruthy();
+          expect(event.occurred_at).toBeTruthy();
+        }
+      }
+    });
+
     it('an unrealistic unit count gets flagged as an NCCI MUE violation', async () => {
       const em = forkPostgresEm(setup);
       const encounterId = await seedEncounter(em, {

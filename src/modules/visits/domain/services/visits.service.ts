@@ -3,6 +3,7 @@
  * File: visits.service.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
+import { recordRef } from '@launch-clinic/monitoring';
 
 import {
   type ModelGatewayClient,
@@ -361,7 +362,7 @@ export class BaseVisitsService implements VisitsService {
       throw error;
     }
     recordBusinessEvent(this.openTelemetryCollector, 'visit_booked');
-    this.openTelemetryCollector.info('Visit scheduled', { id: visit.id });
+    this.openTelemetryCollector.info('Visit scheduled', { recordRef: recordRef(visit.id) });
     return toVisitDto(visit);
   };
 
@@ -377,7 +378,7 @@ export class BaseVisitsService implements VisitsService {
     });
     await this.flushChange();
     recordBusinessEvent(this.openTelemetryCollector, 'visit_cancelled');
-    this.openTelemetryCollector.info('Visit cancelled', { id: visit.id });
+    this.openTelemetryCollector.info('Visit cancelled', { recordRef: recordRef(visit.id) });
     return toVisitDto(visit);
   };
 
@@ -410,7 +411,7 @@ export class BaseVisitsService implements VisitsService {
     } catch (error) {
       this.openTelemetryCollector.error('Reminder could not be queued', {
         operation: 'sendVisitReminder',
-        visitId: visit.id,
+        visitRef: recordRef(visit.id),
         ...safeErrorFields(error)
       });
       throw new ClinicError(
@@ -419,7 +420,7 @@ export class BaseVisitsService implements VisitsService {
       );
     }
     this.openTelemetryCollector.info('Visit reminder queued', {
-      visitId: visit.id,
+      visitRef: recordRef(visit.id),
       queued
     });
     return { visitId: visit.id, queued, channels };
@@ -480,7 +481,7 @@ export class BaseVisitsService implements VisitsService {
         'Visit completed without checked codes: the coding service did not answer',
         {
           operation: 'completeVisit',
-          visitId: visit.id,
+          visitRef: recordRef(visit.id),
           ...safeErrorFields(error)
         }
       );
@@ -498,7 +499,7 @@ export class BaseVisitsService implements VisitsService {
     });
     await this.flushChange();
     this.openTelemetryCollector.info('Visit completed', {
-      id: visit.id,
+      recordRef: recordRef(visit.id),
       codes: codes.length
     });
     return toVisitDto(visit);
@@ -542,13 +543,13 @@ export class BaseVisitsService implements VisitsService {
     } catch (error) {
       this.openTelemetryCollector.error('Claim check failed', {
         operation: 'checkClaim',
-        visitId: visit.id,
+        visitRef: recordRef(visit.id),
         ...safeErrorFields(error)
       });
       throw new ClinicError(502, 'The coding service did not check the claim.');
     }
     this.openTelemetryCollector.info('Claim checked', {
-      id: visit.id,
+      recordRef: recordRef(visit.id),
       findings: check.findings.length
     });
     return { visitId: visit.id, ...check, checkedAt: new Date().toISOString() };
@@ -573,7 +574,7 @@ export class BaseVisitsService implements VisitsService {
     } catch (error) {
       this.openTelemetryCollector.error('Estimate failed', {
         operation: 'estimateVisit',
-        visitId: visit.id,
+        visitRef: recordRef(visit.id),
         ...safeErrorFields(error)
       });
       throw new ClinicError(502, 'The pricing service did not give an estimate.');
@@ -628,7 +629,7 @@ export class BaseVisitsService implements VisitsService {
     });
     await this.flushChange();
     this.openTelemetryCollector.info('Visit summary queued', {
-      visitId: visit.id
+      visitRef: recordRef(visit.id)
     });
     return toVisitDto(visit);
   };
@@ -705,6 +706,14 @@ export class BaseVisitsService implements VisitsService {
       if (!summary) failure = Object.assign(new Error('empty summary'), { status: 502 });
       else {
         this.entityManager.assign(job, { result: summary });
+        recordPhiAudit(this.entityManager, {
+          organizationId: job.organizationId,
+          actorId: this.actorId,
+          action: 'update',
+          entityType: 'VisitSummaryJob',
+          recordId: job.id,
+          changedFields: ['result']
+        });
         await this.entityManager.flush();
       }
     } catch (error) {
@@ -724,7 +733,7 @@ export class BaseVisitsService implements VisitsService {
     if (finished !== 1) {
       this.openTelemetryCollector.warn('Summary job taken over; result dropped', {
         jobId: job.id,
-        visitId: visit.id
+        visitRef: recordRef(visit.id)
       });
       return false;
     }
@@ -748,7 +757,7 @@ export class BaseVisitsService implements VisitsService {
       return false;
     }
     this.openTelemetryCollector.info('Visit summary written', {
-      visitId: visit.id,
+      visitRef: recordRef(visit.id),
       jobId: job.id
     });
     return true;

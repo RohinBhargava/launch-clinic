@@ -2,13 +2,12 @@ import { defineComplianceEntity, fp } from '@forklaunch/core/persistence';
 import type { InferEntity } from '@mikro-orm/core';
 import { sqlBaseProperties } from '@launch-clinic/core';
 
-// One read or change of a patient's or visit's health record: who, what
-// and when. It names no patient: the record it was about is in PhiAuditLink
-// (deleted when the patient is erased), and this row keeps only recordRef, a
-// keyed digest of its own id and that record (HMAC-SHA256), which shows a
-// link was not altered but cannot be turned back into the record. The
-// values a change replaced are kept in PhiRecordHistory, and this row keeps
-// their keyed digest. The database refuses every update and delete.
+// One access to a patient's or visit's health record: who (the acting user
+// or service, by id), what (read, create, update, delete, disclose, erase),
+// which record (entity type and its random id) and when. It holds no health
+// data and nothing that names a person: the values a change replaced are kept
+// in PhiRecordHistory (erasable), and this row keeps only their keyed digest.
+// The database refuses every update and delete, erasure included.
 export const PhiAuditEvent = defineComplianceEntity({
   name: 'PhiAuditEvent',
   indexes: [
@@ -34,10 +33,7 @@ export const PhiAuditEvent = defineComplianceEntity({
     // src/modules/core/vendors.ts, or the service it was handed to).
     recipient: fp.string().nullable().compliance('none'),
     entityType: fp.string().compliance('none'),
-    // Written by releases before PhiAuditLink; new rows leave it empty.
-    recordId: fp.string().nullable().compliance('none'),
-    // HMAC-SHA256 of this event's id and the record it was about.
-    recordRef: fp.string().nullable().compliance('none'),
+    recordId: fp.string().compliance('none'),
     occurredAt: fp.datetime().compliance('none'),
     changedFields: fp.json<string[]>().nullable().compliance('none'),
     // Written by releases before PhiRecordHistory; emptied on migration and

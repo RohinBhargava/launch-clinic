@@ -595,6 +595,38 @@ describe('Visits Routes E2E Tests', () => {
       expect(await runSummaryWorker()).toBe(0);
     });
 
+    it('every write of a record holding health data is audited, with who, which record and when', async () => {
+      const visit = await createVisit();
+      await call('POST', `/visits/${visit.id}/summary`, { authorization });
+      expect(await runSummaryWorker()).toBe(1);
+      const connection = setup.orm!.em.getConnection();
+      const jobs = (await connection.execute(
+        'select id::text as id, requested_by from visit_summary_job where visit_id = ?',
+        [visit.id]
+      )) as Array<{ id: string; requested_by: string }>;
+      expect(jobs).toHaveLength(1);
+      const events = (await connection.execute(
+        `select actor_id, action, entity_type, record_id, occurred_at
+           from phi_audit_event where record_id = ? and entity_type = 'VisitSummaryJob'`,
+        [jobs[0].id]
+      )) as Array<{
+        actor_id: string;
+        action: string;
+        entity_type: string;
+        record_id: string;
+        occurred_at: Date;
+      }>;
+      expect(events.map((event) => event.action)).toEqual(
+        expect.arrayContaining(['create', 'update'])
+      );
+      // The summary is written on behalf of whoever asked for it.
+      const written = events.find(
+        (event) =>
+          event.action === 'update' && event.actor_id === jobs[0].requested_by
+      );
+      expect(written?.occurred_at).toBeTruthy();
+    });
+
     it('a summary job run twice asks the model once', async () => {
       const visit = await createVisit();
       await call('POST', `/visits/${visit.id}/summary`, { authorization });
@@ -686,7 +718,7 @@ describe('Visits Routes E2E Tests', () => {
         });
       const connection = setup.orm!.em.getConnection();
       const audit = await connection.execute(
-        "select e.id, e.changed_fields, e.previous_values_digest from phi_audit_event e join phi_audit_link l on l.audit_event_id = e.id::text where l.record_id = ? and e.action = 'update' order by e.occurred_at",
+        "select e.id, e.changed_fields, e.previous_values_digest from phi_audit_event e where e.record_id = ? and e.action = 'update' order by e.occurred_at",
         [visit.id]
       );
       const noteChanges = audit.filter((row: { changed_fields: string[] }) =>

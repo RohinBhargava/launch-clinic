@@ -3,6 +3,7 @@
  * File: denial.controller.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
+import { recordRef } from '@launch-clinic/monitoring';
 
 import {
   handlers,
@@ -79,7 +80,7 @@ export const listDenials = handlers.get(
     const { claimId, worklistStatus, limit, offset, after } = req.query;
     const organizationId = req.session?.organizationId;
     openTelemetryCollector.debug('Listing denials', {
-      claimId,
+      claimRef: recordRef(claimId),
       worklistStatus
     });
     const denials = await serviceFactory({ context: { tenantId: organizationId } }).listDenials(
@@ -193,7 +194,7 @@ export const resolveDenial = handlers.post(
       return;
     }
 
-    openTelemetryCollector.info('Resolved denial via API', { id });
+    openTelemetryCollector.info('Resolved denial via API', { recordRef: recordRef(id) });
     res.status(200).json({
       id: denial.id,
       claimId: denial.claim.id,

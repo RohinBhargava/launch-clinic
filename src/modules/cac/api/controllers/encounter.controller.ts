@@ -1,3 +1,4 @@
+import { recordRef } from '@launch-clinic/monitoring';
 import {
   array,
   handlers,
@@ -95,7 +96,7 @@ export const recordEncounter = handlers.put(
         );
       return;
     }
-    openTelemetryCollector.debug('Recording encounter', { id });
+    openTelemetryCollector.debug('Recording encounter', { recordRef: recordRef(id) });
     let recorded;
     try {
       recorded = await serviceFactory({

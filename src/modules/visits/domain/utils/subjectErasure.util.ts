@@ -24,17 +24,16 @@ export async function clinicPatientExists(
 }
 
 /**
- * The copies of a patient's health data and identity that live outside the
- * patient and visit rows: queued summary jobs for their visits, the version
- * history of their records (PhiRecordHistory), and the links from audit
- * events to their records (PhiAuditLink). The audit events themselves name
- * no patient and are never changed.
+ * The copies of a patient's health data that live outside the patient and
+ * visit rows: queued summary jobs for their visits and the version history of
+ * their records (PhiRecordHistory). Audit events are never touched: they hold
+ * only ids, actions and times, and the erasure itself is recorded as one.
  */
 export async function eraseDerivedCopies(
   em: EntityManager,
   patientId: string,
   organizationId: string
-): Promise<{ summaryJobs: number; historyRows: number; auditLinks: number }> {
+): Promise<{ summaryJobs: number; historyRows: number }> {
   const connection = (em as unknown as Execute).getConnection();
   const visitIds = `select id::text from "visit" where patient_id = ? and organization_id = ?`;
   const jobs = await connection.execute<{ affectedRows?: number }>(
@@ -47,16 +46,9 @@ export async function eraseDerivedCopies(
         and (record_id = ? or record_id in (${visitIds}))`,
     [organizationId, patientId, patientId, organizationId]
   );
-  const links = await connection.execute<{ affectedRows?: number }>(
-    `delete from "phi_audit_link"
-      where organization_id = ?
-        and (record_id = ? or record_id in (${visitIds}))`,
-    [organizationId, patientId, patientId, organizationId]
-  );
   return {
     summaryJobs: jobs?.affectedRows ?? 0,
-    historyRows: history?.affectedRows ?? 0,
-    auditLinks: links?.affectedRows ?? 0
+    historyRows: history?.affectedRows ?? 0
   };
 }
 

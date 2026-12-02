@@ -64,7 +64,7 @@ export class Migration20261201214403 extends Migration {
       execute,
       encryptor: FieldEncryptor.fromEnv(),
       fallbackTenantIds: await collectFallbackTenantIds(execute),
-      log: (message) => console.info(message)
+      log: (message) => this.config.getLogger().log('migrator', message)
     });
     const totals = rotationTotals(reports);
     if (totals.unreadable > 0) {

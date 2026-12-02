@@ -12,11 +12,19 @@ import {
   eraseDerivedCopies,
   reportIncomplete
 } from '../../domain/utils/subjectErasure.util';
+import { recordPhiAudit } from '../../domain/utils/phiAudit.util';
 
 const complianceDataService = ci.resolve(tokens.ComplianceDataService);
 const authCacheService = ci.resolve(tokens.AuthCacheService);
 const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
 const entityManagerFactory = ci.scopedResolver(tokens.EntityMgr);
+
+/** The system caller (service id) that asked for the erase or export. */
+function actorOf(session: { sub?: unknown }): string {
+  return typeof session.sub === 'string' && session.sub
+    ? session.sub
+    : 'service:compliance';
+}
 const JWKS_PUBLIC_KEY_URL = ci.resolve(tokens.JWKS_PUBLIC_KEY_URL);
 
 // `userId` is the subject: a patient of the caller's clinic. Every query is
@@ -48,6 +56,14 @@ export const eraseUserData = handlers.delete(
         .json(reportIncomplete(openTelemetryCollector, 'erase', result.failures));
       return;
     }
+    recordPhiAudit(em, {
+      organizationId,
+      actorId: actorOf(req.session),
+      action: 'erase',
+      entityType: 'Patient',
+      recordId: userId
+    });
+    await em.flush();
     res.status(200).json({
       entitiesAffected: result.entitiesAffected,
       recordsDeleted: result.recordsDeleted
@@ -78,6 +94,15 @@ export const exportUserData = handlers.get(
         .json(reportIncomplete(openTelemetryCollector, 'export', result.failures));
       return;
     }
+    recordPhiAudit(em, {
+      organizationId,
+      actorId: actorOf(req.session),
+      action: 'disclose',
+      entityType: 'Patient',
+      recordId: userId,
+      recipient: 'subject-access-export'
+    });
+    await em.flush();
     res.status(200).json({ userId: result.userId, entities: result.entities });
   }
 );

@@ -231,7 +231,21 @@ export class BasePatientsService implements PatientsService {
     id: string,
     data: SetReminderPreferencesRequestDto
   ): Promise<ReminderPreferencesResponseDto | null> => {
-    const patient = await this.entityManager.findOne(Patient, { id });
+    // Only the consent fields: the patient's health data stays unloaded.
+    const patient = await this.entityManager.findOne(
+      Patient,
+      { id },
+      {
+        fields: [
+          'id',
+          'organizationId',
+          'emailReminders',
+          'smsReminders',
+          'remindersConsentAt',
+          'remindersConsentSource'
+        ]
+      }
+    );
     if (!patient) return null;
     const previous = {
       emailReminders: patient.emailReminders,
