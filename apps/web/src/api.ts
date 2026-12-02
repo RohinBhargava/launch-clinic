@@ -234,6 +234,9 @@ export const visitsApi = {
     request<Patient>('visits', '/patients', { method: 'POST', body, headers: { 'idempotency-key': idempotencyKey } }),
   listVisits: (query: { status?: VisitStatus; from?: string; to?: string } = {}) =>
     request<VisitSummary[]>('visits', '/visits', { query }),
+  // The patient goes in the body, not the address, so it stays out of logs.
+  listPatientVisits: (patientId: string) =>
+    request<VisitSummary[]>('visits', '/visits/for-patient', { method: 'POST', body: { patientId } }),
   getVisit: (id: string) => request<Visit>('visits', `/visits/${id}`),
   // The key makes a retried submit return the visit the first one booked.
   createVisit: (body: NewVisit, idempotencyKey: string) =>

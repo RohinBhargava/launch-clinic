@@ -1,32 +1,33 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { NavLink } from 'react-router-dom';
-import { visitsApi, type ClaimCheck, type CompleteVisit, type NewVisit, type Visit, type VisitEstimate, type VisitReminder, type VisitSummary, type VisitType } from '../api';
+import { NavLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { visitsApi, type CompleteVisit, type NewVisit, type Visit, type VisitEstimate, type VisitReminder, type VisitSummary, type VisitType } from '../api';
 import { Empty, Failed, Loading, Note, Pill, dateTimeOf, dayKey, dayOf, money, timeOf, useAction, useLoad, visitTypes } from '../ui';
+import { PageHead } from '../shell';
+import { CodesAndClaim } from './coding';
+import { ApprovalCard, useAssistant } from './assistant';
 import { noteFailure } from '../failures';
 
-function StatusPill({ visit }: { visit: VisitSummary }) {
-  if (visit.status === 'completed') return <Pill tone="ok">Completed</Pill>;
+/* The schedule, booking a visit, and one visit's own page. A visit page runs
+   in the order the front desk works: check in and price it, remind the
+   patient, finish it with its codes, then check the claim. */
+
+export function StatusPill({ visit }: { visit: VisitSummary }) {
+  if (visit.status === 'completed') return <Pill tone="ok">Finished</Pill>;
   if (visit.status === 'cancelled') return <Pill tone="bad">Cancelled</Pill>;
   if (visit.reminderSentAt) return <Pill tone="ok">Reminder sent</Pill>;
-  return <Pill tone="plain">Scheduled</Pill>;
+  return <Pill tone="plain">Booked</Pill>;
 }
 
-const findingLabels: Record<string, string> = {
-  ncci_ptp: 'Billed together',
-  ncci_mue: 'Too many units',
-  lcd_ncd: 'No diagnosis',
-  required_fields: 'Missing or unknown',
-};
-
-function NewVisitForm({ onDone, onClose }: { onDone: () => void; onClose: () => void }) {
+function NewVisitForm({ patientId, onDone, onClose }: { patientId?: string; onDone: (visit: Visit) => void; onClose: () => void }) {
   const patients = useLoad(() => visitsApi.listPatients(), []);
   const create = useAction<Visit>();
   // One key per form: resubmitting after a lost answer books one visit.
   const [bookingKey] = useState(() => crypto.randomUUID());
-  const [form, setForm] = useState({ patientId: '', when: '', visitType: 'follow-up' as VisitType, durationMinutes: 30, reason: '' });
+  const [form, setForm] = useState({ patientId: patientId ?? '', when: '', visitType: 'follow-up' as VisitType, durationMinutes: 30, reason: '' });
   return (
     <form
-      className="mock wide-mock"
+      className="panel"
+      aria-labelledby="new-visit-title"
       onSubmit={async event => {
         event.preventDefault();
         const body: NewVisit = {
@@ -36,20 +37,27 @@ function NewVisitForm({ onDone, onClose }: { onDone: () => void; onClose: () => 
           durationMinutes: form.durationMinutes,
           reason: form.reason,
         };
-        if (await create.run(() => visitsApi.createVisit(body, bookingKey))) onDone();
+        const created = await create.run(() => visitsApi.createVisit(body, bookingKey));
+        if (created) onDone(created);
       }}
     >
       <div className="panel-head">
-        <span>New visit</span>
-        <button type="button" className="ghost-btn" onClick={onClose}>
+        <h2 id="new-visit-title">Book a visit</h2>
+        <button type="button" className="btn" onClick={onClose}>
           Close
         </button>
       </div>
       {patients.loading && <Loading>Loading patients…</Loading>}
       {patients.error && <Failed message={patients.error} retry={patients.reload} />}
       {patients.data && patients.data.length === 0 && (
-        <Empty>
-          Add a patient first on the <NavLink className="text-link" to="/patients">Patients</NavLink> screen.
+        <Empty
+          action={
+            <NavLink className="btn btn-primary" to="/patients?add=1">
+              Add a patient
+            </NavLink>
+          }
+        >
+          A visit needs a patient. Add one first.
         </Empty>
       )}
       {patients.data && patients.data.length > 0 && (
@@ -95,10 +103,11 @@ function NewVisitForm({ onDone, onClose }: { onDone: () => void; onClose: () => 
           </label>
           <label>
             Reason
-            <input required value={form.reason} onChange={event => setForm({ ...form, reason: event.target.value })} />
+            <input required placeholder="Follow-up on blood pressure" value={form.reason} onChange={event => setForm({ ...form, reason: event.target.value })} />
           </label>
           <div className="row-actions">
-            <button className="solid-btn" disabled={create.busy}>
+            <span className="muted small">The patient is not told until you send a reminder.</span>
+            <button className="btn btn-primary" disabled={create.busy}>
               {create.busy ? 'Booking…' : 'Book visit'}
             </button>
           </div>
@@ -109,14 +118,34 @@ function NewVisitForm({ onDone, onClose }: { onDone: () => void; onClose: () => 
   );
 }
 
-function Detail({ id, timeZone, onChanged, onClose }: { id: string; timeZone?: string; onChanged: () => void; onClose: () => void }) {
+/** One numbered step on a visit page. */
+function Step({ n, title, done, children }: { n: number; title: string; done?: boolean; children: React.ReactNode }) {
+  return (
+    <section className={done ? 'step done' : 'step'} aria-labelledby={`step-${n}`}>
+      <h2 id={`step-${n}`} className="step-title">
+        <span className="step-n" aria-hidden="true">
+          {done ? '✓' : n}
+        </span>
+        {title}
+        {done && <span className="sr-only"> (done)</span>}
+      </h2>
+      <div className="step-body">{children}</div>
+    </section>
+  );
+}
+
+export function VisitPage() {
+  const { id = '' } = useParams();
+  const navigate = useNavigate();
+  const clinic = useLoad(() => visitsApi.getClinic().catch(() => null), []);
+  const timeZone = clinic.data?.timezone;
   const loaded = useLoad(() => visitsApi.getVisit(id), [id]);
+  const assistant = useAssistant();
   const [fresh, setFresh] = useState<Visit | null>(null);
   const [insured, setInsured] = useState(true);
   const [note, setNote] = useState('');
   const [diagnoses, setDiagnoses] = useState('');
   const [procedures, setProcedures] = useState([{ code: '', units: 1 }]);
-  const claim = useAction<ClaimCheck>();
   const [confirmCancel, setConfirmCancel] = useState(false);
   const estimate = useAction<VisitEstimate>();
   const reminder = useAction<VisitReminder>();
@@ -125,12 +154,11 @@ function Detail({ id, timeZone, onChanged, onClose }: { id: string; timeZone?: s
   const cancel = useAction<Visit>();
 
   const visit = fresh ?? loaded.data;
+  const anyBusy = estimate.busy || reminder.busy || complete.busy || summary.busy || cancel.busy;
+  const asks = assistant.waiting.filter(message => message.visitId === id);
   const updated = (next: Visit | undefined) => {
-    if (!next) return;
-    setFresh(next);
-    onChanged();
+    if (next) setFresh(next);
   };
-  const anyBusy = estimate.busy || reminder.busy || complete.busy || summary.busy || cancel.busy || claim.busy;
   // The summary is written in the background: check back until it is there.
   const summaryPending = visit?.summaryStatus === 'pending';
   useEffect(() => {
@@ -152,35 +180,56 @@ function Detail({ id, timeZone, onChanged, onClose }: { id: string; timeZone?: s
     return () => window.clearInterval(timer);
   }, [summaryPending, id]);
 
-  return (
-    <aside className="mock wide-mock detail" aria-label="Visit details">
-      <div className="panel-head">
-        <span>{visit ? visit.patientName : 'Visit'}</span>
-        <button type="button" className="ghost-btn" onClick={onClose}>
-          Close
-        </button>
+  if (loaded.loading && !visit) return <Loading>Loading the visit…</Loading>;
+  if (loaded.error && !visit)
+    return (
+      <div className="screen narrow">
+        <Failed message={loaded.error} retry={loaded.reload} />
+        <NavLink className="btn" to="/visits">
+          Back to visits
+        </NavLink>
       </div>
-      {loaded.loading && !visit && <Loading>Loading visit…</Loading>}
-      {loaded.error && !visit && <Failed message={loaded.error} retry={loaded.reload} />}
-      {visit && (
-        <>
-          <div className="mock-row wrap">
-            <span className="mono">{dateTimeOf(visit.scheduledAt, timeZone)}</span>
-            <span className="muted">
-              {visitTypes[visit.visitType] ?? visit.visitType} · {visit.durationMinutes} min
-            </span>
-            <span className="row-end">
-              <StatusPill visit={visit} />
-            </span>
-          </div>
-          {visit.reason && (
-            <div className="mock-row">
-              <span className="muted">Reason</span>
-              <span>{visit.reason}</span>
-            </div>
-          )}
+    );
+  if (!visit) return null;
 
-          <h3 className="block-title">Estimate</h3>
+  const scheduled = visit.status === 'scheduled';
+  const priced = Boolean(estimate.result) || visit.estimateCents !== undefined;
+
+  return (
+    <div className="screen visit-page">
+      <PageHead
+        shows="visits"
+        title={visit.patientName}
+        crumbs={[{ to: '/visits', label: 'Visits' }]}
+        lede={
+          <>
+            <span className="mono">{dateTimeOf(visit.scheduledAt, timeZone)}</span> · {visitTypes[visit.visitType] ?? visit.visitType} ·{' '}
+            {visit.durationMinutes} min · <StatusPill visit={visit} />
+          </>
+        }
+        actions={
+          <NavLink className="btn" to={`/patients/${visit.patientId}`}>
+            Patient details
+          </NavLink>
+        }
+      />
+
+      {asks.map(message => (
+        <ApprovalCard key={message.id} message={message} where="The assistant asks for your OK to change this visit" />
+      ))}
+      {cancel.result && <Note tone="ok">Visit cancelled. The patient has not been told.</Note>}
+      {complete.result && <Note tone="ok">Visit finished. Its codes were checked; you can check the claim below.</Note>}
+
+      {visit.reason && (
+        <div className="line">
+          <span className="muted label">Reason</span>
+          <span>{visit.reason}</span>
+        </div>
+      )}
+
+      <div className="steps">
+        <Step n={1} title={scheduled ? 'Check in and get a price' : 'Price'} done={priced}>
+          <p className="muted small">The price comes from the clinic’s fee list, worked out by a separate service written in Rust.</p>
           <div className="row-actions">
             <label className="check">
               <input type="checkbox" checked={insured} onChange={event => setInsured(event.target.checked)} />
@@ -188,70 +237,81 @@ function Detail({ id, timeZone, onChanged, onClose }: { id: string; timeZone?: s
             </label>
             <button
               type="button"
-              className="ghost-btn"
+              className={priced ? 'btn' : 'btn btn-primary'}
               disabled={anyBusy}
               onClick={async () => {
                 const result = await estimate.run(() => visitsApi.estimateVisit(id, insured));
-                if (result) {
-                  setFresh({ ...visit, estimateCents: result.estimateCents });
-                  onChanged();
-                }
+                if (result) setFresh({ ...visit, estimateCents: result.estimateCents });
               }}
             >
-              {estimate.busy ? 'Pricing…' : 'Get estimate'}
+              {estimate.busy ? 'Getting a price…' : priced ? 'Get the price again' : 'Get a price'}
             </button>
           </div>
           {estimate.result && (
             <>
               {estimate.result.lines.map((line, index) => (
-                <div className="mock-row" key={index}>
+                <div className="line" key={index}>
                   <span className={line.cents < 0 ? 'muted' : ''}>{line.label}</span>
                   <span className="grow" />
                   <span className={line.cents < 0 ? 'mono muted' : 'mono'}>{money(line.cents)}</span>
                 </div>
               ))}
-              <div className="mock-row total">
-                <span>Estimate</span>
+              <div className="line total">
+                <span>Price</span>
                 <span className="grow" />
                 <span className="mono">{money(estimate.result.estimateCents)}</span>
               </div>
-              <div className="mock-note">Priced by the Rust service · saved on the visit</div>
+              <Note tone="ok">Price saved on the visit.</Note>
             </>
           )}
           {!estimate.result && visit.estimateCents !== undefined && (
-            <div className="mock-row total">
-              <span>Saved estimate</span>
+            <div className="line total">
+              <span>Saved price</span>
               <span className="grow" />
               <span className="mono">{money(visit.estimateCents)}</span>
             </div>
           )}
-          {estimate.error && <Note tone="bad">Estimate failed. {estimate.error}</Note>}
+          {estimate.error && <Note tone="bad">Could not get a price. {estimate.error}</Note>}
+        </Step>
 
-          {visit.status === 'scheduled' && (
-            <>
-              <h3 className="block-title">Reminder</h3>
-              <div className="row-actions">
-                <span className="muted small">Date, time and clinic name only. Never the reason.</span>
-                <button type="button" className="ghost-btn" disabled={anyBusy} onClick={async () => {
+        {scheduled && (
+          <Step n={2} title="Remind the patient" done={Boolean(visit.reminderSentAt)}>
+            <p className="muted small">
+              An email with the day, time and clinic name. It never says why they are coming. Text reminders are coming.
+            </p>
+            <div className="row-actions">
+              <span className="muted small">
+                {visit.reminderSentAt ? `Last sent ${dateTimeOf(visit.reminderSentAt, timeZone)}.` : 'Not sent yet.'}
+              </span>
+              <button
+                type="button"
+                className={visit.reminderSentAt ? 'btn' : 'btn btn-primary'}
+                disabled={anyBusy}
+                onClick={async () => {
                   const result = await reminder.run(() => visitsApi.remindVisit(id));
-                  if (result) onChanged();
-                }}>
-                  {reminder.busy ? 'Queueing…' : visit.reminderSentAt ? 'Send again' : 'Send reminder'}
-                </button>
-              </div>
-              {reminder.result && (
-                <Note tone="ok">
-                  {reminder.result.queued ? 'Reminder queued' : 'A reminder is already waiting to be sent'}
-                  {' by '}
-                  {[reminder.result.channels.email && 'email', reminder.result.channels.sms && 'text'].filter(Boolean).join(' and ')}.
-                  {' It goes out within a minute.'}
-                </Note>
-              )}
-              {reminder.error && <Note tone="bad">Reminder failed. {reminder.error}</Note>}
-            </>
-          )}
+                  if (result) {
+                    setFresh(null);
+                    loaded.reload();
+                  }
+                }}
+              >
+                {reminder.busy ? 'Queueing…' : visit.reminderSentAt ? 'Send again' : 'Send reminder'}
+              </button>
+            </div>
+            {reminder.result && (
+              <Note tone="ok">
+                {reminder.result.queued ? 'Reminder queued' : 'A reminder is already waiting to be sent'}
+                {' by '}
+                {[reminder.result.channels.email && 'email', reminder.result.channels.sms && 'text'].filter(Boolean).join(' and ')}.
+                {' It goes out within a minute.'}
+              </Note>
+            )}
+            {reminder.error && <Note tone="bad">Could not send the reminder. {reminder.error}</Note>}
+          </Step>
+        )}
 
-          {visit.status === 'scheduled' && (
+        {scheduled ? (
+          <Step n={3} title="Finish the visit">
             <form
               className="stack"
               onSubmit={async event => {
@@ -269,7 +329,6 @@ function Detail({ id, timeZone, onChanged, onClose }: { id: string; timeZone?: s
                 updated(await complete.run(() => visitsApi.completeVisit(id, body)));
               }}
             >
-              <h3 className="block-title">Complete</h3>
               <label>
                 Clinician note
                 <textarea
@@ -307,7 +366,7 @@ function Detail({ id, timeZone, onChanged, onClose }: { id: string; timeZone?: s
                   {procedures.length > 1 && (
                     <button
                       type="button"
-                      className="ghost-btn"
+                      className="btn"
                       aria-label={`Remove procedure ${index + 1}`}
                       onClick={() => setProcedures(procedures.filter((_, at) => at !== index))}
                     >
@@ -322,132 +381,96 @@ function Detail({ id, timeZone, onChanged, onClose }: { id: string; timeZone?: s
                 </button>
               </div>
               <p className="muted small">
-                Sample procedure codes are PROC-001 to PROC-011. They are not CPT codes. Leave the codes empty to use any written in the note.
+                Sample procedure codes are PROC-001 to PROC-011 (not real CPT codes). Leave the codes empty to use any written in the note.
               </p>
               <div className="row-actions">
                 <span className="muted small">Each code is checked when you finish.</span>
-                <button className="ghost-btn" disabled={anyBusy}>
-                  {complete.busy ? 'Finishing…' : 'Complete visit'}
+                <button className="btn btn-primary" disabled={anyBusy}>
+                  {complete.busy ? 'Finishing…' : 'Finish visit'}
                 </button>
               </div>
-              {complete.error && <Note tone="bad">Could not complete. {complete.error}</Note>}
+              {complete.error && <Note tone="bad">Could not finish the visit. {complete.error}</Note>}
             </form>
-          )}
-
-          {visit.status === 'completed' && (
+          </Step>
+        ) : (
+          visit.status === 'completed' && (
             <>
-              <h3 className="block-title">Note</h3>
-              {visit.clinicianNote ? (
-                <div className="mock-row">
-                  <span>{visit.clinicianNote}</span>
-                </div>
-              ) : (
-                <Empty>No note was saved.</Empty>
-              )}
-
-              <h3 className="block-title">Codes and claim</h3>
-              {visit.codes.length === 0 && <Empty>No codes were entered for this visit.</Empty>}
-              {visit.codes.map((code, index) => (
-                <div className="mock-row code-row" key={`${code.kind}-${code.code}-${index}`}>
-                  <span className="mono">
-                    {code.code}
-                    {code.units && code.units > 1 ? ` × ${code.units}` : ''}
-                  </span>
-                  <span className="muted grow">
-                    {code.status === 'valid'
-                      ? code.description || (code.kind === 'diagnosis' ? 'Diagnosis' : 'Procedure')
-                      : code.reason || 'Not a known code'}
-                  </span>
-                  <Pill tone={code.status === 'valid' ? 'ok' : 'bad'}>{code.status === 'valid' ? 'Valid' : 'Not found'}</Pill>
-                </div>
-              ))}
-              <div className="row-actions">
-                <span className="muted small">Checks the codes the way an insurer would.</span>
-                <button type="button" className="ghost-btn" disabled={anyBusy} onClick={() => void claim.run(() => visitsApi.checkClaim(id))}>
-                  {claim.busy ? 'Checking…' : claim.result ? 'Check again' : 'Check the claim'}
-                </button>
-              </div>
-              {claim.result?.clean && <Note tone="ok">Clean — nothing to fix.</Note>}
-              {claim.result &&
-                !claim.result.clean &&
-                claim.result.findings.map((finding, index) => (
-                  <div className="mock-row code-row" key={index}>
-                    <Pill tone="warn">{findingLabels[finding.category] ?? 'Finding'}</Pill>
-                    <span className="grow">{finding.message}</span>
-                    <span className="mono muted">{finding.carcCode}</span>
-                  </div>
-                ))}
-              {claim.result && !claim.result.clean && claim.result.findings.length === 0 && (
-                <Note tone="bad">The claim would be turned down, but no reason came back.</Note>
-              )}
-              {claim.error && <Note tone="bad">Claim check failed. {claim.error}</Note>}
-              <div className="mock-note">Sample codes and sample rules. Nothing is submitted.</div>
+              <Step n={2} title="Note" done>
+                {visit.clinicianNote ? <p>{visit.clinicianNote}</p> : <p className="muted">No note was saved.</p>}
+              </Step>
+              <Step n={3} title="Codes and claim check">
+                <CodesAndClaim visit={visit} disabled={anyBusy} />
+              </Step>
             </>
-          )}
+          )
+        )}
 
-          <h3 className="block-title">Summary</h3>
-          {visit.summary && (
-            <div className="mock-row">
-              <span>{visit.summary}</span>
-            </div>
-          )}
+        <Step n={visit.status === 'completed' ? 4 : scheduled ? 4 : 2} title="Summary" done={Boolean(visit.summary)}>
+          {visit.summary && <p>{visit.summary}</p>}
           <div className="row-actions">
-            <span className="muted small">Two plain sentences, written by AI.</span>
-            <button type="button" className="ghost-btn" disabled={anyBusy || summaryPending} onClick={async () => updated(await summary.run(() => visitsApi.summarizeVisit(id)))}>
-              {summary.busy || summaryPending ? 'Writing…' : visit.summary ? 'Write again' : 'Write summary'}
+            <span className="muted small">Two plain sentences, written by AI. Read it before you use it.</span>
+            <button type="button" className="btn" disabled={anyBusy || summaryPending} onClick={async () => updated(await summary.run(() => visitsApi.summarizeVisit(id)))}>
+              {summary.busy || summaryPending ? 'Writing…' : visit.summary ? 'Write it again' : 'Write a summary'}
             </button>
           </div>
-          {summary.error && <Note tone="bad">Summary failed. {summary.error}</Note>}
+          {summary.result && !summaryPending && <Note tone="ok">Summary saved on the visit.</Note>}
+          {summary.error && <Note tone="bad">Could not write the summary. {summary.error}</Note>}
           {visit.summaryStatus === 'failed' && !summaryPending && <Note tone="bad">The summary could not be written. Try again.</Note>}
+        </Step>
+      </div>
 
-          {visit.status === 'scheduled' && (
-            <>
-              <h3 className="block-title">Cancel</h3>
-              <div className="row-actions">
-                {confirmCancel ? (
-                  <>
-                    <span className="small">Cancel this visit?</span>
-                    <span className="btn-pair">
-                      <button
-                        type="button"
-                        className="solid-btn"
-                        disabled={anyBusy}
-                        onClick={async () => {
-                          updated(await cancel.run(() => visitsApi.cancelVisit(id)));
-                          setConfirmCancel(false);
-                        }}
-                      >
-                        {cancel.busy ? 'Cancelling…' : 'Yes, cancel'}
-                      </button>
-                      <button type="button" className="ghost-btn" disabled={anyBusy} onClick={() => setConfirmCancel(false)}>
-                        Keep it
-                      </button>
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <span className="muted small">The patient is not told unless you send a message.</span>
-                    <button type="button" className="ghost-btn danger" disabled={anyBusy} onClick={() => setConfirmCancel(true)}>
-                      Cancel visit
-                    </button>
-                  </>
-                )}
-              </div>
-              {cancel.error && <Note tone="bad">Could not cancel. {cancel.error}</Note>}
-            </>
-          )}
-          {cancel.result && <Note tone="ok">Visit cancelled.</Note>}
-          {complete.result && <Note tone="ok">Visit completed.</Note>}
-        </>
+      {scheduled && (
+        <section className="danger-zone" aria-labelledby="cancel-title">
+          <h2 id="cancel-title" className="block-title">
+            Cancel this visit
+          </h2>
+          <div className="row-actions">
+            {confirmCancel ? (
+              <>
+                <span className="small">Cancel {visit.patientName}’s visit?</span>
+                <span className="btn-pair">
+                  <button
+                    type="button"
+                    className="btn danger"
+                    disabled={anyBusy}
+                    onClick={async () => {
+                      updated(await cancel.run(() => visitsApi.cancelVisit(id)));
+                      setConfirmCancel(false);
+                    }}
+                  >
+                    {cancel.busy ? 'Cancelling…' : 'Yes, cancel it'}
+                  </button>
+                  <button type="button" className="btn" disabled={anyBusy} onClick={() => setConfirmCancel(false)}>
+                    Keep it
+                  </button>
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="muted small">The patient is not told unless you send them a message.</span>
+                <button type="button" className="btn danger" disabled={anyBusy} onClick={() => setConfirmCancel(true)}>
+                  Cancel visit
+                </button>
+              </>
+            )}
+          </div>
+          {cancel.error && <Note tone="bad">Could not cancel. {cancel.error}</Note>}
+        </section>
       )}
-    </aside>
+      <p>
+        <button type="button" className="link-btn" onClick={() => void navigate(-1)}>
+          Back
+        </button>
+      </p>
+    </div>
   );
 }
 
 export function Visits() {
+  const [params, setParams] = useSearchParams();
   const [range, setRange] = useState<'upcoming' | 'all'>('upcoming');
-  const [open, setOpen] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
+  const adding = params.get('new') === '1';
+  const [booked, setBooked] = useState<Visit | null>(null);
   const clinic = useLoad(
     () =>
       visitsApi.getClinic().catch(error => {
@@ -463,6 +486,10 @@ export function Visits() {
     start.setHours(0, 0, 0, 0);
     return visitsApi.listVisits({ from: start.toISOString() });
   }, [range]);
+  const openNew = () => {
+    setBooked(null);
+    setParams({ new: '1' });
+  };
 
   const days = useMemo(() => {
     const sorted = [...(visits.data ?? [])].sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
@@ -479,26 +506,37 @@ export function Visits() {
 
   return (
     <div className="screen">
-      <div className="screen-head">
-        <div>
-          <h1>Visits</h1>
-          <p className="muted">
+      <PageHead
+        shows="visits"
+        title="Visits"
+        lede={
+          <>
             {range === 'upcoming' ? 'Today and what is coming up.' : 'Every visit, oldest first.'}
-            {timeZone ? ` Times are in the clinic’s time zone (${timeZone.replace(/_/g, ' ')}).` : ''}
-          </p>
-        </div>
-        <div className="btn-pair">
-          <button type="button" className="ghost-btn" onClick={() => setRange(range === 'upcoming' ? 'all' : 'upcoming')}>
-            {range === 'upcoming' ? 'Show past visits' : 'Hide past visits'}
-          </button>
-          <button type="button" className="solid-btn" onClick={() => { setAdding(true); setOpen(null); }}>
-            New visit
-          </button>
-        </div>
-      </div>
+            {timeZone ? ` Times are the clinic’s (${timeZone.replace(/_/g, ' ')}).` : ''} Open a visit to price it, remind the patient or finish it.
+          </>
+        }
+        actions={
+          <>
+            <button type="button" className="btn" aria-pressed={range === 'all'} onClick={() => setRange(range === 'upcoming' ? 'all' : 'upcoming')}>
+              {range === 'upcoming' ? 'Show past visits' : 'Hide past visits'}
+            </button>
+            <button type="button" className="btn btn-primary" onClick={openNew}>
+              New visit
+            </button>
+          </>
+        }
+      />
+      {booked && (
+        <Note tone="ok">
+          Booked {booked.patientName} for {dateTimeOf(booked.scheduledAt, timeZone)}.{' '}
+          <NavLink className="text-link" to={`/visits/${booked.id}`}>
+            Open the visit
+          </NavLink>
+        </Note>
+      )}
 
-      <div className={open || adding ? 'split-view has-side' : 'split-view'}>
-        <div className="window flat">
+      <div className={adding ? 'split-view has-side' : 'split-view'}>
+        <div className="table-card">
           <div className="table">
             <div className="tr th">
               <span>Time</span>
@@ -510,19 +548,21 @@ export function Visits() {
             {visits.loading && !visits.data && <Loading>Loading visits…</Loading>}
             {visits.error && <Failed message={visits.error} retry={visits.reload} />}
             {visits.data && days.length === 0 && (
-              <Empty>{range === 'upcoming' ? 'No visits today or coming up. Book one with “New visit”.' : 'No visits yet.'}</Empty>
+              <Empty
+                action={
+                  <button type="button" className="btn btn-primary" onClick={openNew}>
+                    Book a visit
+                  </button>
+                }
+              >
+                {range === 'upcoming' ? 'Nothing booked for today or later. Book a visit to fill the schedule.' : 'No visits yet. Book one to start.'}
+              </Empty>
             )}
             {days.map(day => (
               <React.Fragment key={day.key}>
                 <div className="day">{day.label}</div>
                 {day.rows.map(visit => (
-                  <button
-                    type="button"
-                    className={visit.id === open ? 'tr row-btn on' : 'tr row-btn'}
-                    key={visit.id}
-                    aria-expanded={visit.id === open}
-                    onClick={() => { setOpen(visit.id === open ? null : visit.id); setAdding(false); }}
-                  >
+                  <NavLink className="tr row-btn" key={visit.id} to={`/visits/${visit.id}`}>
                     <span className="mono">{timeOf(visit.scheduledAt, timeZone)}</span>
                     <span className="clip">{visit.patientName}</span>
                     <span className="muted">{visitTypes[visit.visitType] ?? visit.visitType}</span>
@@ -530,14 +570,23 @@ export function Visits() {
                     <span>
                       <StatusPill visit={visit} />
                     </span>
-                  </button>
+                  </NavLink>
                 ))}
               </React.Fragment>
             ))}
           </div>
         </div>
-        {adding && <NewVisitForm onClose={() => setAdding(false)} onDone={() => { setAdding(false); visits.reload(); }} />}
-        {open && !adding && <Detail key={open} id={open} timeZone={timeZone} onChanged={visits.reload} onClose={() => setOpen(null)} />}
+        {adding && (
+          <NewVisitForm
+            patientId={params.get('patient') ?? undefined}
+            onClose={() => setParams({})}
+            onDone={visit => {
+              setParams({});
+              setBooked(visit);
+              visits.reload();
+            }}
+          />
+        )}
       </div>
     </div>
   );

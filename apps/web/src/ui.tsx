@@ -8,7 +8,9 @@ export const Pill = ({ tone, children }: { tone: 'ok' | 'warn' | 'bad' | 'plain'
   <span className={`pill pill-${tone}`}>{children}</span>
 );
 
-export const DemoFoot = () => <footer className="demo-foot">Demo. All patients are made up.</footer>;
+export const DemoFoot = () => (
+  <footer className="demo-foot">Launch Clinic is a demo. Every patient is made up. Nothing here is medical advice.</footer>
+);
 
 export const Loading = ({ children = 'Loading…' }: { children?: React.ReactNode }) => (
   <p className="state" role="status">
@@ -16,7 +18,13 @@ export const Loading = ({ children = 'Loading…' }: { children?: React.ReactNod
   </p>
 );
 
-export const Empty = ({ children }: { children: React.ReactNode }) => <p className="state">{children}</p>;
+/** Nothing to show yet: say so, and say what to do about it. */
+export const Empty = ({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) => (
+  <div className="empty">
+    <p>{children}</p>
+    {action}
+  </div>
+);
 
 export function Failed({ message, retry }: { message: string; retry?: () => void }) {
   return (
