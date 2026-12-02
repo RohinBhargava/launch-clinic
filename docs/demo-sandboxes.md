@@ -46,6 +46,7 @@ All in `src/modules/core/demo/sandbox.constants.ts`.
 | Per visitor | 5 new sandboxes an hour | Keyed by network address (stored only as an HMAC digest, cleared at the purge) |
 | Everyone | 300 new sandboxes an hour | The backstop when addresses lie (X-Forwarded-For can be forged) |
 | Per sweep | 25 deleted | The rest wait for the next sweep |
+| AI allowance | 30 assistant turns, 20 visit summaries per sandbox | Bounds model spend; over it the request is refused before any model call |
 
 ## Ending and deleting
 
@@ -115,9 +116,16 @@ branch in the real audit path we want to avoid.
   payment setup 400. The catalog's stock and the Stripe account are shared by
   the whole deployment, so a visitor's checkout would reach other people.
   The shared password demo keeps its Stripe test-mode checkout.
-- **Models.** The assistant and visit summaries use the platform's model
-  gateway, as on the shared demo; the live cap and creation limits bound how
-  many sandboxes can be spending at once.
+- **AI allowance.** Each sandbox may use 30 assistant turns (a new task or an
+  approve/deny decision) and 20 visit summaries, shared by its three people
+  (`SANDBOX_AI_ALLOWANCE` in `core/demo/aiAllowance.ts`). Past that the
+  assistant and the summary route answer 429 "This sandbox has used its AI
+  allowance. Start a new one from the home page to keep going." and no model
+  is called. The count lives in each service's Redis cache (ForkLaunch's
+  `RateLimiter`), keyed by the sandbox id in the sign-in address, for longer
+  than a sandbox lives. If the cache is unreachable the request is allowed;
+  the creation limits and the live cap still bound the total. The shared
+  password demo has no such cap.
 
 ## The shared demo
 

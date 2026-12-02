@@ -1,6 +1,13 @@
 import { ForeignKeyConstraintViolationException } from '@mikro-orm/core';
 import type { EntityManager, EntityMetadata } from '@mikro-orm/core';
-import { isAuditEntity, keepInDemoSink, purgeRows } from '../demo';
+import {
+  isAuditEntity,
+  keepInDemoSink,
+  purgeRows,
+  SANDBOX_AI_ALLOWANCE,
+  sandboxOfSession,
+  takeSandboxAiAllowance
+} from '../demo';
 
 // The two rules the sandbox sweep must never break: audit rows are never
 // deleted, and nothing leaves a locked demo by email or text.
@@ -132,5 +139,91 @@ describe('demo sink', () => {
         log: () => undefined
       })
     ).toBe(client);
+  });
+});
+
+describe('sandbox AI allowance', () => {
+  // The few TtlCache calls RateLimiter makes, in memory.
+  const memoryCache = () => {
+    const records = new Map<string, unknown>();
+    return {
+      readRecord: async (key: string) => {
+        if (!records.has(key)) throw new Error('missing');
+        return { key, value: records.get(key) };
+      },
+      putRecord: async ({ key, value }: { key: string; value: unknown }) => {
+        records.set(key, value);
+      }
+    } as unknown as import('@forklaunch/core/cache').TtlCache;
+  };
+  const person = (local: string) => ({
+    email: `${local}@sandbox.launch-clinic.example`
+  });
+
+  it('finds the sandbox from the sign-in address, the same for all three people', () => {
+    expect(sandboxOfSession(person('maple.frontdesk.1a2b3c4d'))).toBe(
+      '1a2b3c4d'
+    );
+    expect(sandboxOfSession(person('floating.nurse.1a2b3c4d'))).toBe(
+      '1a2b3c4d'
+    );
+    expect(
+      sandboxOfSession({ email: 'maple.frontdesk@example.com' })
+    ).toBeUndefined();
+    expect(sandboxOfSession(undefined)).toBeUndefined();
+  });
+
+  it('allows a sandbox its assistant turns, then refuses, per sandbox', async () => {
+    const cache = memoryCache();
+    for (let turn = 0; turn < SANDBOX_AI_ALLOWANCE.assistant; turn++)
+      expect(
+        (
+          await takeSandboxAiAllowance(
+            cache,
+            person(
+              turn % 2 ? 'maple.frontdesk.aaaa1111' : 'floating.nurse.aaaa1111'
+            ),
+            'assistant'
+          )
+        ).allowed
+      ).toBe(true);
+    expect(
+      (
+        await takeSandboxAiAllowance(
+          cache,
+          person('harbor.frontdesk.aaaa1111'),
+          'assistant'
+        )
+      ).allowed
+    ).toBe(false);
+    // Summaries are counted apart, other sandboxes apart, the shared demo not at all.
+    expect(
+      (
+        await takeSandboxAiAllowance(
+          cache,
+          person('maple.frontdesk.aaaa1111'),
+          'summary'
+        )
+      ).allowed
+    ).toBe(true);
+    expect(
+      (
+        await takeSandboxAiAllowance(
+          cache,
+          person('maple.frontdesk.bbbb2222'),
+          'assistant'
+        )
+      ).allowed
+    ).toBe(true);
+    for (let turn = 0; turn < 50; turn++)
+      expect(
+        (
+          await takeSandboxAiAllowance(
+            cache,
+            { email: 'maple.frontdesk@example.com' },
+            'assistant'
+          )
+        ).allowed
+      ).toBe(true);
   });
 });

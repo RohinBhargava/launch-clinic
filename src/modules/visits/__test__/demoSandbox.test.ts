@@ -2,11 +2,17 @@ import { createHmac, randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { generateHmacAuthHeaders } from '@forklaunch/core/http';
-import { countRows } from '@launch-clinic/core';
+import {
+  countRows,
+  SANDBOX_AI_ALLOWANCE,
+  SANDBOX_AI_ALLOWANCE_USED,
+  SANDBOX_EMAIL_DOMAIN
+} from '@launch-clinic/core';
 import type { EntityManager } from '@mikro-orm/core';
 import {
   call,
   cleanupTestDatabase,
+  gatewayUrl,
   clearDatabase,
   mockPatientData,
   SCHEDULE_SECRET,
@@ -414,5 +420,80 @@ describe('demo sandboxes (visits)', () => {
     expect(
       (await call('GET', '/visits', { authorization: sandboxToken })).body
     ).toEqual(sandboxBefore);
+  });
+
+  it('stops a sandbox at its allowance of visit summaries, before any model call', async () => {
+    const visitor = sandbox();
+    await (await service()).seed(visitor);
+    const short = visitor.sandboxId.slice(0, 8);
+    // As IAM issues it: the sandbox shows in the sign-in address.
+    const as = (person: string, organization: string, email: string) => {
+      if (!setup.jwt) throw new Error('JWT issuer not started');
+      return setup.jwt.bearer({
+        sub: randomUUID(),
+        sessionId: randomUUID(),
+        activeOrganizationId: organization,
+        roles: ['owner'],
+        email: email || `${person}.${short}@${SANDBOX_EMAIL_DOMAIN}`
+      });
+    };
+    const maple = await as('maple.frontdesk', visitor.organizations.maple, '');
+    const nurse = await as('floating.nurse', visitor.organizations.maple, '');
+    const [visit] = (await call('GET', '/visits', { authorization: maple }))
+      .body;
+    const modelCalls = async () =>
+      (
+        (await (
+          await fetch(`${gatewayUrl}/__mock/requests?feature=models`)
+        ).json()) as unknown[]
+      ).length;
+    await fetch(`${gatewayUrl}/__mock/reset`, { method: 'POST' });
+
+    // The allowance belongs to the sandbox, so the two people share it.
+    for (let used = 0; used < SANDBOX_AI_ALLOWANCE.summary; used++) {
+      const summarized = await call('POST', `/visits/${visit.id}/summary`, {
+        authorization: used % 2 ? nurse : maple
+      });
+      expect(summarized.status).toBe(200);
+    }
+    expect(await modelCalls()).toBe(SANDBOX_AI_ALLOWANCE.summary);
+    const over = await call('POST', `/visits/${visit.id}/summary`, {
+      authorization: nurse
+    });
+    expect(over).toEqual({ status: 429, body: SANDBOX_AI_ALLOWANCE_USED });
+    expect(await modelCalls()).toBe(SANDBOX_AI_ALLOWANCE.summary);
+
+    // Another sandbox, and the shared password demo, are not held back.
+    const other = sandbox();
+    await (await service()).seed(other);
+    const otherMaple = setup.jwt!.bearer({
+      sub: randomUUID(),
+      sessionId: randomUUID(),
+      activeOrganizationId: other.organizations.maple,
+      roles: ['owner'],
+      email: `maple.frontdesk.${other.sandboxId.slice(0, 8)}@${SANDBOX_EMAIL_DOMAIN}`
+    });
+    const [otherVisit] = (
+      await call('GET', '/visits', { authorization: await otherMaple })
+    ).body;
+    expect(
+      (
+        await call('POST', `/visits/${otherVisit.id}/summary`, {
+          authorization: await otherMaple
+        })
+      ).status
+    ).toBe(200);
+    const shared = await as(
+      'maple.frontdesk',
+      visitor.organizations.maple,
+      'maple.frontdesk@example.com'
+    );
+    expect(
+      (
+        await call('POST', `/visits/${visit.id}/summary`, {
+          authorization: shared
+        })
+      ).status
+    ).toBe(200);
   });
 });

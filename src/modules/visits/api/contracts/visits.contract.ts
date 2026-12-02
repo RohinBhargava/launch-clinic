@@ -4,7 +4,7 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { uuid } from '@forklaunch/validator/zod';
+import { string, uuid } from '@forklaunch/validator/zod';
 import {
   ClaimCheckResponseSchema,
   CompleteVisitRequestSchema,
@@ -147,7 +147,12 @@ export const visitsContract = {
       access: 'protected',
       auth: staffWrite,
       params: visitParams,
-      responses: { 200: VisitResponseSchema, ...failures }
+      responses: {
+        200: VisitResponseSchema,
+        ...failures,
+        // A demo sandbox that has used its AI allowance.
+        429: string
+      }
     }
   }
 } as const;

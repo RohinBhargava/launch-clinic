@@ -5,6 +5,10 @@
  */
 
 import { bindRuntimeAuth, handlers, schemaValidator } from '@launch-clinic/core';
+import {
+  SANDBOX_AI_ALLOWANCE_USED,
+  takeSandboxAiAllowance
+} from '@launch-clinic/core';
 import { visitsContract } from '../contracts/visits.contract';
 import { ci, tokens } from '../../bootstrapper';
 import { ClinicError } from '../../domain/utils/clinicError.util';
@@ -18,6 +22,8 @@ const forClinic = (organizationId: string) =>
 
 //! resolve the JWKS public key URL
 const JWKS_PUBLIC_KEY_URL = ci.resolve(tokens.JWKS_PUBLIC_KEY_URL);
+// Counts each demo sandbox's visit summaries (see takeSandboxAiAllowance).
+const ttlCache = ci.resolve(tokens.TtlCache);
 
 export const listVisits = handlers.get(
   schemaValidator,
@@ -205,6 +211,11 @@ export const summarizeVisit = handlers.post(
     jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL
   }),
   async (req, res) => {
+    // A demo sandbox past its AI allowance: refuse before any model call.
+    if (!(await takeSandboxAiAllowance(ttlCache, req.session, 'summary')).allowed) {
+      res.status(429).send(SANDBOX_AI_ALLOWANCE_USED);
+      return;
+    }
     try {
       res
         .status(200)
