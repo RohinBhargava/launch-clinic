@@ -18,7 +18,13 @@ export const Visit = defineComplianceEntity({
     action: 'delete'
   },
   // The visit list filters by clinic and status and sorts by time.
-  indexes: [{ properties: ['organizationId', 'status', 'scheduledAt'] }],
+  indexes: [
+    { properties: ['organizationId', 'status', 'scheduledAt'] },
+    // The schedule's (scheduledAt, id) order and keyset paging, with or
+    // without a status, and one patient's visits.
+    { properties: ['organizationId', 'scheduledAt', 'id'] },
+    { properties: ['patient', 'scheduledAt'] }
+  ],
   // A retried booking with the same Idempotency-Key returns the first visit.
   uniques: [{ properties: ['organizationId', 'idempotencyKey'] }],
   properties: {

@@ -418,6 +418,18 @@
       "indexes": [
         {
           "columnNames": [
+            "organization_id",
+            "created_at",
+            "id"
+          ],
+          "composite": true,
+          "constraint": false,
+          "keyName": "patient_organization_id_created_at_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
             "organization_id"
           ],
           "composite": false,
@@ -1284,6 +1296,29 @@
         },
         {
           "columnNames": [
+            "organization_id",
+            "scheduled_at",
+            "id"
+          ],
+          "composite": true,
+          "constraint": false,
+          "keyName": "visit_organization_id_scheduled_at_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
+            "patient_id",
+            "scheduled_at"
+          ],
+          "composite": true,
+          "constraint": false,
+          "keyName": "visit_patient_id_scheduled_at_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
             "id"
           ],
           "composite": false,
@@ -1611,6 +1646,19 @@
         },
         {
           "columnNames": [
+            "organization_id",
+            "status",
+            "updated_at",
+            "id"
+          ],
+          "composite": true,
+          "constraint": false,
+          "keyName": "visit_summary_job_organization_id_status_updated_at_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
             "id"
           ],
           "composite": false,
@@ -1627,6 +1675,17 @@
           "composite": true,
           "constraint": false,
           "keyName": "visit_summary_job_status_next_attempt_at_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
+            "status",
+            "updated_at"
+          ],
+          "composite": true,
+          "constraint": false,
+          "keyName": "visit_summary_job_status_updated_at_index",
           "primary": false,
           "unique": false
         },

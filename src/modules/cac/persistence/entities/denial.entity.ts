@@ -22,7 +22,13 @@ import { Claim } from './claim.entity';
 export const Denial = defineComplianceEntity({
   name: 'Denial',
   // The worklist reads one organization's denials by status, newest first.
-  indexes: [{ properties: ['organizationId', 'worklistStatus', 'createdAt'] }],
+  indexes: [
+    { properties: ['organizationId', 'worklistStatus', 'createdAt'] },
+    // The worklist, newest first, with or without a status filter: the
+    // (createdAt, id) order and keyset paging read these directly.
+    { properties: ['organizationId', 'createdAt', 'id'] },
+    { properties: ['organizationId', 'worklistStatus', 'createdAt', 'id'] }
+  ],
   properties: {
     ...sqlBaseProperties,
     organizationId: fp.uuid().compliance('none'),

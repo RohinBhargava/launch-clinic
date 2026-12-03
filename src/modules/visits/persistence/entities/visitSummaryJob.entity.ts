@@ -17,7 +17,10 @@ export const VisitSummaryJob = defineComplianceEntity({
   },
   indexes: [
     { properties: ['status', 'nextAttemptAt'] },
-    { properties: ['status', 'createdAt'] }
+    { properties: ['status', 'createdAt'] },
+    // Failed jobs kept for inspection, newest first; stalled running jobs.
+    { properties: ['organizationId', 'status', 'updatedAt', 'id'] },
+    { properties: ['status', 'updatedAt'] }
   ],
   properties: {
     ...sqlBaseProperties,
