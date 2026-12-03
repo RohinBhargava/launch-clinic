@@ -128,6 +128,23 @@ export function bindRuntimeAuth(
   const policy: Record<string, unknown> = { ...details.auth };
   const keys = Object.keys(binding);
   const credentials: Record<string, unknown> = { ...binding };
+  // `forklaunch openapi export` (FORKLAUNCH_MODE=openapi) loads route modules
+  // only to describe them: services resolve to inert stand-ins and secrets are
+  // unset. The policy is still validated below; the credentials are never used
+  // in that mode, so they are stubbed instead of failing the export.
+  if (process.env.FORKLAUNCH_MODE === 'openapi') {
+    if ((details.auth as { scheme?: unknown }).scheme === 'hmac') {
+      credentials.secretKeys = { default: 'openapi-export' };
+      delete credentials.nonceStore;
+    } else {
+      for (const key of Object.keys(credentials)) {
+        if (key === 'decodeResource' || JWT_VERIFICATION_KEYS.includes(key))
+          continue;
+        if (typeof credentials[key] !== 'string' || !credentials[key])
+          credentials[key] = 'openapi-export';
+      }
+    }
+  }
   const invalid = (): never => {
     throw new Error('Invalid runtime authentication binding');
   };
