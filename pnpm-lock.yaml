@@ -468,6 +468,9 @@ importers:
       '@launch-clinic/core':
         specifier: workspace:*
         version: link:../core
+      '@launch-clinic/iam':
+        specifier: workspace:*
+        version: link:../iam
       '@launch-clinic/monitoring':
         specifier: workspace:*
         version: link:../monitoring
@@ -506,6 +509,8 @@ importers:
         version: 4.6.7
     dependenciesMeta:
       '@launch-clinic/core':
+        injected: false
+      '@launch-clinic/iam':
         injected: false
       '@launch-clinic/monitoring':
         injected: false
