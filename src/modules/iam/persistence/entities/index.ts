@@ -17,3 +17,4 @@ export { TwoFactor } from './twoFactor.entity';
 export { User } from './user.entity';
 export { Verification } from './verification.entity';
 export { HmacNonce } from './hmacNonce.entity';
+export { DemoSandbox } from './demoSandbox.entity';

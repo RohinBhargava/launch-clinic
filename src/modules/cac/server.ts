@@ -25,6 +25,7 @@ import { codeSetRouter } from './api/routes/codeSet.routes';
 import { codeValidationRouter } from './api/routes/codeValidation.routes';
 import { complianceRouter } from './api/routes/compliance.routes';
 import { demoRouter } from './api/routes/demo.routes';
+import { demoSandboxRouter } from './api/routes/demoSandbox.routes';
 import { denialRouter } from './api/routes/denial.routes';
 import { encounterRouter } from './api/routes/encounter.routes';
 import { demoRoutesEnabled } from '@launch-clinic/core';
@@ -118,6 +119,7 @@ app.use(complianceRouter);
 // The demo seed route exists for development and the public demo only.
 if (demoRoutesEnabled()) {
   app.use(demoRouter);
+  app.use(demoSandboxRouter);
 }
 app.use(denialRouter);
 app.use(encounterRouter);

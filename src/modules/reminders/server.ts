@@ -4,7 +4,7 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 import { safeErrorFields } from '@launch-clinic/monitoring';
-import { installGracefulShutdown } from '@launch-clinic/core';
+import { demoRoutesEnabled, installGracefulShutdown } from '@launch-clinic/core';
 
 import {
   forklaunchExpress,
@@ -14,6 +14,7 @@ import {
 import { createSurfacePermissions, createSurfaceRoles } from '@launch-clinic/iam';
 import { remindersRouter } from './api/routes/reminders.routes';
 import { complianceRouter } from './api/routes/compliance.routes';
+import { demoSandboxRouter } from './api/routes/demoSandbox.routes';
 import { setupRls, setupTenantFilter } from '@forklaunch/core/persistence';
 import { ci, tokens } from './bootstrapper';
 import { healthRouter } from './api/routes/health.routes';
@@ -93,6 +94,8 @@ async function startServer() {
   app.use(remindersRouter);
   app.use(platformEventsRouter);
   app.use(complianceRouter);
+  // Demo sandboxes exist for development and the public demo only.
+  if (demoRoutesEnabled()) app.use(demoSandboxRouter);
 
   //! mounts the sdk to the app
   app.registerSdks(remindersSdkClient);

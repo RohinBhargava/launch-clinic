@@ -3,7 +3,7 @@
  * File: server.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
-import { installGracefulShutdown } from '@launch-clinic/core';
+import { demoRoutesEnabled, installGracefulShutdown } from '@launch-clinic/core';
 import {
   forklaunchExpress,
   SchemaValidator,
@@ -11,6 +11,7 @@ import {
 } from '@launch-clinic/core';
 import { clinicProfileRouter } from './api/routes/clinicProfile.routes';
 import { internalRouter } from './api/routes/internal.routes';
+import { demoSandboxRouter } from './api/routes/demoSandbox.routes';
 import { patientsRouter } from './api/routes/patients.routes';
 import {
   createSurfacePermissions,
@@ -101,6 +102,8 @@ async function startServer() {
   app.use(patientsRouter);
   app.use(internalRouter);
   app.use(clinicProfileRouter);
+  // Demo sandboxes exist for development and the public demo only.
+  if (demoRoutesEnabled()) app.use(demoSandboxRouter);
   //! mounts the sdk to the app
   app.registerSdks(visitsSdkClient);
   //! starts the server

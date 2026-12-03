@@ -268,6 +268,8 @@ label.check { flex-direction: row; align-items: center; gap: 8px; font-weight: 4
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 .role:hover { border-color: var(--line-strong); background: var(--sunk); }
+button.role { width: 100%; min-width: 0; text-align: left; white-space: normal; font: inherit; color: inherit; cursor: pointer; }
+button.role:disabled { cursor: progress; opacity: 0.75; }
 .role-who { font-size: 12px; font-weight: 500; color: var(--accent-ink); }
 .role-where { font-family: var(--display); font-weight: 600; font-size: 16px; color: var(--ink); }
 .role-sees { font-size: 13px; color: var(--muted); }
@@ -364,6 +366,25 @@ button.choice.on { border-color: var(--btn); background: var(--accent-soft); }
 .who { display: flex; flex-direction: column; font-size: 13px; color: var(--text); min-width: 0; }
 
 .app-col { min-width: 0; display: flex; flex-direction: column; }
+
+/* The strip above a demo sandbox's screens. */
+.sandbox-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 10px 20px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  border-bottom: 1px solid var(--line);
+  font-size: 13.5px;
+}
+.sandbox-bar p { flex: 1 1 320px; margin: 0; }
+.sandbox-bar strong { color: inherit; }
+.sandbox-bar-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sandbox-bar-switch .muted { color: inherit; opacity: 0.85; }
+.btn.btn-small { min-height: 30px; padding: 4px 10px; font-size: 12.5px; }
+.sandbox-bar-error { flex-basis: 100%; color: var(--bad); }
 .app-top {
   position: sticky;
   top: 0;

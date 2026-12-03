@@ -25,6 +25,10 @@ import { discoveryRouter } from './api/routes/discovery.routes';
 import { userRouter } from './api/routes/user.routes';
 import { complianceRouter } from './api/routes/compliance.routes';
 import { demoRouter } from './api/routes/demo.routes';
+import {
+  demoSandboxInternalRouter,
+  demoSandboxRouter
+} from './api/routes/demoSandbox.routes';
 import { BetterAuth } from './auth';
 import { ci, tokens } from './bootstrapper';
 import { iamSdkClient } from './sdk';
@@ -132,9 +136,12 @@ app.use(healthRouter);
 app.use(discoveryRouter);
 app.use(userRouter);
 app.use(complianceRouter);
-// The demo seed route exists for development and the public demo only.
+// The demo seed route and the demo sandboxes exist for development and the
+// public demo only.
 if (demoRoutesEnabled()) {
   app.use(demoRouter);
+  app.use(demoSandboxRouter);
+  app.use(demoSandboxInternalRouter);
 }
 
 //! register the sdk client

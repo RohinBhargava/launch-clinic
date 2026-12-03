@@ -25,6 +25,7 @@ import { variantRouter } from './api/routes/variant.routes';
 import { webhookRouter } from './api/routes/webhook.routes';
 import { shopRouter } from './api/routes/shop.routes';
 import { demoRouter } from './api/routes/demo.routes';
+import { demoSandboxRouter } from './api/routes/demoSandbox.routes';
 import { demoRoutesEnabled } from '@launch-clinic/core';
 import { ci, tokens } from './bootstrapper';
 import { platformEventsRouter } from './api/routes/platformEvents.routes';
@@ -77,9 +78,11 @@ app.use(orderRouter);
 app.use(paymentRouter);
 app.use(webhookRouter);
 app.use(shopRouter);
-// The demo seed route exists for development and the public demo only.
+// The demo seed route and the demo sandbox purge exist for development and
+// the public demo only.
 if (demoRoutesEnabled()) {
   app.use(demoRouter);
+  app.use(demoSandboxRouter);
 }
 app.use(complianceRouter);
 

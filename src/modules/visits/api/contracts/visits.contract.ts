@@ -164,7 +164,12 @@ export const visitsContract = {
       access: 'protected',
       auth: staffWrite,
       params: visitParams,
-      responses: { 202: VisitResponseSchema, ...failures }
+      responses: {
+        202: VisitResponseSchema,
+        ...failures,
+        // A demo sandbox that has used its AI allowance.
+        429: string
+      }
     }
   }
 } as const;

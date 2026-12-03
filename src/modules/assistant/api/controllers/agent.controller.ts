@@ -23,9 +23,15 @@ import {
   type AgentToolContext
 } from '@forklaunch/core/agent';
 import { agent } from '../../agent.config';
+import {
+  SANDBOX_AI_ALLOWANCE_USED,
+  takeSandboxAiAllowance
+} from '@launch-clinic/core';
 import { ci, tokens } from '../../bootstrapper';
 
 const JWKS_PUBLIC_KEY_URL = ci.resolve(tokens.JWKS_PUBLIC_KEY_URL);
+// Counts each demo sandbox's assistant turns (see takeSandboxAiAllowance).
+const ttlCache = ci.resolve(tokens.TtlCache);
 
 // Anyone signed in may use the agent. Each tool call still goes through the
 // called service's own roles, because the caller's token is forwarded.
@@ -142,6 +148,11 @@ export const agentTask = handlers.post(
     }
   },
   async (req, res) => {
+    // A demo sandbox past its AI allowance: refuse before any model call.
+    if (!(await takeSandboxAiAllowance(ttlCache, req.session, 'assistant')).allowed) {
+      res.status(429).send(SANDBOX_AI_ALLOWANCE_USED);
+      return;
+    }
     const abort = new AbortController();
     res.on('close', () => abort.abort());
     try {
@@ -172,9 +183,13 @@ export const agentTaskStream = handlers.post(
       'Cache-Control': string,
       'X-Accel-Buffering': string
     },
-    responses: { 200: string, 400: string, 401: string }
+    responses: { 200: string, 400: string, 401: string, 429: string }
   },
   async (req, res) => {
+    if (!(await takeSandboxAiAllowance(ttlCache, req.session, 'assistant')).allowed) {
+      res.status(429).send(SANDBOX_AI_ALLOWANCE_USED);
+      return;
+    }
     const abort = new AbortController();
     res.on('close', () => abort.abort());
     let request: AgentTaskRequest;

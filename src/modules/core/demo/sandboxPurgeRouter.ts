@@ -1,0 +1,100 @@
+import type {
+  MetricsDefinition,
+  OpenTelemetryCollector
+} from '@forklaunch/core/http';
+import type { EntityManager } from '@mikro-orm/core';
+import {
+  array,
+  forklaunchRouter,
+  handlers,
+  number,
+  record,
+  schemaValidator,
+  string
+} from '../registrations';
+import { SANDBOX_ROUTER_BASE } from './sandbox.constants';
+import { purgeRows, type PurgeCounts } from './tenantPurge';
+
+/** What the sweep sends every service for one sandbox. */
+export const SandboxPurgeRequestSchema = {
+  sandboxId: string,
+  organizationIds: array(string),
+  userIds: array(string)
+};
+
+export type SandboxPurgeRequest = {
+  sandboxId: string;
+  organizationIds: string[];
+  userIds: string[];
+};
+
+/** Rows deleted, per table. */
+export const SandboxPurgeResponseSchema = {
+  service: string,
+  rows: record(string, number)
+};
+
+/**
+ * `POST /internal/demo-sandbox/purge` for one service: deletes every row of
+ * one sandbox's clinics (each table with an `organizationId`, found from the
+ * ORM's metadata) plus whatever `extra` deletes, and answers with the row
+ * counts. Only the visits service's sweep calls it, with the key services use
+ * between themselves. It never deletes audit rows (see tenantPurge.ts).
+ */
+export function createSandboxPurgeRouter<
+  Metrics extends MetricsDefinition
+>(options: {
+  service: string;
+  entityManager: () => EntityManager;
+  hmacSecretKey: string;
+  openTelemetryCollector: OpenTelemetryCollector<Metrics>;
+  /** Rows that do not carry the clinic, found some other way (by user id). */
+  extra?: (
+    em: EntityManager,
+    request: SandboxPurgeRequest
+  ) => Promise<PurgeCounts>;
+}) {
+  const purge = handlers.post(
+    schemaValidator,
+    '/purge',
+    {
+      name: 'Purge Demo Sandbox',
+      access: 'internal',
+      summary:
+        "Deletes one ended demo sandbox's rows from this service (never audit rows); called by the sandbox sweep",
+      auth: { hmac: { secretKeys: { default: options.hmacSecretKey } } },
+      body: SandboxPurgeRequestSchema,
+      responses: { 200: SandboxPurgeResponseSchema }
+    },
+    async (req, res) => {
+      const em = options.entityManager();
+      const request = req.body as SandboxPurgeRequest;
+      const rows: PurgeCounts = {
+        ...(options.extra ? await options.extra(em, request) : {})
+      };
+      const byClinic = await purgeRows(em, [
+        {
+          property: 'organizationId',
+          values: request.organizationIds,
+          tenant: true
+        }
+      ]);
+      for (const [table, count] of Object.entries(byClinic))
+        rows[table] = (rows[table] ?? 0) + count;
+      options.openTelemetryCollector.info('Demo sandbox purged', {
+        sandboxId: request.sandboxId,
+        service: options.service,
+        rows: Object.values(rows).reduce((sum, count) => sum + count, 0)
+      });
+      res.status(200).json({ service: options.service, rows });
+    }
+  );
+
+  const router = forklaunchRouter(
+    SANDBOX_ROUTER_BASE,
+    schemaValidator,
+    options.openTelemetryCollector
+  );
+  router.post('/purge', purge);
+  return router;
+}

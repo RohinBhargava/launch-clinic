@@ -10,6 +10,7 @@
 #   ./dev.sh seed         run the demo seed again (it never duplicates)
 #   ./dev.sh demo-reset   put the demo back to its clean state, as the nightly reset does when deployed
 #   ./dev.sh sweep        do what the platform's schedule does: queue due reminders
+#   ./dev.sh sandbox-sweep  end the demo sandboxes whose time is up and delete them everywhere
 #   ./dev.sh logs <name>  follow one service's log
 #   ./dev.sh env          only write the settings files (.env, .env.demo, each service's .env.local)
 #
@@ -82,7 +83,7 @@ prepare_env() {
     printf '# Local development settings for Launch Clinic. Git-ignored; never used for deployments.\n' >"$ENV_FILE"
   fi
   local key
-  for key in POSTGRES_PORT CORS_ORIGINS AGENT_MODEL DEMO_LOCKED; do
+  for key in POSTGRES_PORT CORS_ORIGINS AGENT_MODEL DEMO_LOCKED DEMO_SANDBOXES; do
     if [ -n "${!key:-}" ]; then env_set "$ENV_FILE" "$key" "${!key}"; fi
   done
   env_default "$ENV_FILE" POSTGRES_PORT 5432
@@ -100,6 +101,8 @@ prepare_env() {
   env_default "$ENV_FILE" DEMO_SEED_SECRET "$(random_secret)"
   # true closes sign-up and clinic creation, as on the public demo. Open locally.
   env_default "$ENV_FILE" DEMO_LOCKED false
+  # true lets anyone start a private demo sandbox with one press ("Try the demo").
+  env_default "$ENV_FILE" DEMO_SANDBOXES true
   env_default "$ENV_FILE" AGENT_MODEL luna
   # Pricing (Rust). TENANT_ID is the tenant of this deployment: the fee
   # schedule is loaded for it once and every clinic is priced from it.
@@ -121,6 +124,7 @@ prepare_env() {
   FORKLAUNCH_SCHEDULE_SECRET="$(env_get "$ENV_FILE" FORKLAUNCH_SCHEDULE_SECRET)"
   DEMO_SEED_SECRET="$(env_get "$ENV_FILE" DEMO_SEED_SECRET)"
   DEMO_LOCKED="$(env_get "$ENV_FILE" DEMO_LOCKED)"
+  DEMO_SANDBOXES="$(env_get "$ENV_FILE" DEMO_SANDBOXES)"
   AGENT_MODEL="$(env_get "$ENV_FILE" AGENT_MODEL)"
   ENCRYPTION_KEY_HEX="$(env_get "$ENV_FILE" ENCRYPTION_KEY_HEX)"
   PRICING_TENANT_ID="$(env_get "$ENV_FILE" PRICING_TENANT_ID)"
@@ -192,6 +196,9 @@ write_service_env() {
   env_set "$file" BETTER_AUTH_BASE_PATH /api/auth
   env_set "$file" BETTER_AUTH_URL http://localhost:8000
   env_set "$file" DEMO_LOCKED "$DEMO_LOCKED"
+  # Demo sandboxes: IAM makes the sign-ins and clinics, visits the sample data.
+  env_set "$file" DEMO_SANDBOXES "$DEMO_SANDBOXES"
+  env_set "$file" VISITS_URL http://localhost:8003
   # The passwords of the demo sign-ins the seed creates. IAM is the only
   # service that reads them. (The addresses are fixed in IAM's demo seed.)
   local demo_key
@@ -221,6 +228,8 @@ write_service_env() {
   env_set "$file" ECOMMERCE_URL http://localhost:8001
   env_set "$file" DEMO_SEED_SECRET "$DEMO_SEED_SECRET"
   env_set "$file" DEMO_LOCKED "$DEMO_LOCKED"
+  # The demo sandbox sweep deletes a sandbox's rows in every service.
+  env_set "$file" ASSISTANT_URL http://localhost:8006
   # Visit summaries are written by visits-worker (worker.ts), not the server.
   env_set "$file" SUMMARY_WORKER separate
 
@@ -228,6 +237,8 @@ write_service_env() {
   file="$MODULES/reminders/.env.local"
   env_set "$file" QUEUE_NAME launch-clinic-reminders-dev
   env_set "$file" VISITS_URL http://localhost:8003
+  # A locked demo keeps every reminder in the demo sink.
+  env_set "$file" DEMO_LOCKED "$DEMO_LOCKED"
 
   write_typescript_env assistant 8006 launch-clinic-assistant-dev assistant_owner 4
   file="$MODULES/assistant/.env.local"
@@ -503,13 +514,13 @@ WITH_CAC=1
 LOG_NAME=""
 for argument in "$@"; do
   case "$argument" in
-    start|up|stop|down|reset|status|seed|demo-reset|sweep|logs|env) COMMAND="$argument" ;;
+    start|up|stop|down|reset|status|seed|demo-reset|sweep|sandbox-sweep|logs|env) COMMAND="$argument" ;;
     --watch) WATCH=1 ;;
     --no-build) BUILD=0 ;;
     --no-seed) SEED=0 ;;
     --with-cac) WITH_CAC=1 ;;
     --no-cac) WITH_CAC=0 ;;
-    -h|--help) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) fail "Unknown option $argument (see ./dev.sh --help)" ;;
     *) if [ "$COMMAND" = logs ]; then LOG_NAME="$argument"; else fail "Unknown command $argument (see ./dev.sh --help)"; fi ;;
   esac
@@ -550,6 +561,7 @@ case "$COMMAND" in
   seed) check_tools; prepare_env; prepare_demo_env; seed ;;
   demo-reset) check_tools; prepare_env; prepare_demo_env; seed --reset ;;
   sweep) prepare_env; (cd "$ROOT" && node scripts/scheduled-sweep.mjs) ;;
+  sandbox-sweep) prepare_env; (cd "$ROOT" && node scripts/demo-sandbox-sweep.mjs) ;;
   logs)
     [ -n "$LOG_NAME" ] || fail "Which one? ./dev.sh logs <$(ls "$LOGS" | sed 's/\.log$//' | tr '\n' '|' | sed 's/|$//')>"
     tail -n 100 -f "$LOGS/$LOG_NAME.log"

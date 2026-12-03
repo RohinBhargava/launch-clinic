@@ -4,6 +4,7 @@ import { productName } from './product';
 import { BuiltWith, ForkLaunchMark, Icon } from './brand';
 import { ClinicSwitcher, ThemeToggle, screens, type Clinics } from './shell';
 import { AssistantDrawer, AssistantProvider, useAssistant } from './screens/assistant';
+import { SandboxBanner } from './sandboxBanner';
 
 /* The signed-in frame. The top bar holds what people reach for: the clinic,
    the guided tour and the assistant. The sidebar is a quieter list of every
@@ -34,7 +35,7 @@ const steps: Step[] = [
   },
   {
     title: 'Sell something',
-    body: 'Add an item and pay on Stripe’s test page with the card 4242 4242 4242 4242. No real money moves.',
+    body: 'Add an item and pay on Stripe’s test page with the card 4242 4242 4242 4242. No real money moves. In a one-click sandbox paying is off; the cart still works.',
     to: '/shop',
   },
   {
@@ -165,6 +166,7 @@ export function AppShell({ clinics, children }: { clinics: Clinics; children: Re
             </div>
           </aside>
           <div className="app-col">
+            <SandboxBanner clinics={clinics} />
             <TopBar clinics={clinics} onTour={() => setStep(0)} />
             <main id="main" className="app-main" tabIndex={-1}>
               {children}
