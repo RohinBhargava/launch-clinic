@@ -13,6 +13,7 @@ import {
   createVisit,
   cancelVisit,
   sendVisitReminder,
+  sendVisitReminderToOwnEmail,
   completeVisit,
   checkClaim,
   estimateVisit,
@@ -54,6 +55,10 @@ export const cancelVisitRoute = visitsRouter.post(
 export const sendVisitReminderRoute = visitsRouter.post(
   visitsContract.sendVisitReminder.path,
   sendVisitReminder
+);
+export const sendVisitReminderToOwnEmailRoute = visitsRouter.post(
+  visitsContract.sendVisitReminderToOwnEmail.path,
+  sendVisitReminderToOwnEmail
 );
 export const completeVisitRoute = visitsRouter.post(
   visitsContract.completeVisit.path,

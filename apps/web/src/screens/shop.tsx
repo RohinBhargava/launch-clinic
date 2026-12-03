@@ -224,6 +224,13 @@ export function Shop() {
           {payments.data && !payments.data.ready && (
             <div className="fine">
               <div>{payments.data.reason ?? 'This clinic cannot take payments yet.'}</div>
+              {inSandbox && (
+                <div>
+                  A real clinic sets up payments once: the owner opens a Stripe Connect link from the ForkLaunch portal and
+                  connects the clinic’s Stripe account. This demo is already connected to a Stripe test account, so there is
+                  nothing to set up here.
+                </div>
+              )}
               {!inSandbox && (
                 <div className="row-actions">
                   <span />

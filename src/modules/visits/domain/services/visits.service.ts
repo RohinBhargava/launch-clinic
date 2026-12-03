@@ -6,6 +6,8 @@
 import { recordRef } from '@launch-clinic/monitoring';
 
 import {
+  type EmailClient,
+  InstanceGatewayRequestError,
   type ModelGatewayClient,
   OpenTelemetryCollector
 } from '@forklaunch/core/http';
@@ -43,6 +45,11 @@ import { ClinicError, parseDateTime } from '../utils/clinicError.util';
 import { codesWrittenIn, type CodingClient } from '../utils/codingClient.util';
 import type { PricingClient } from '../utils/pricingClient.util';
 import type { ReminderQueueClient } from '../utils/reminderQueueClient.util';
+import { loadClinic } from '../utils/clinic.util';
+import {
+  SANDBOX_OWN_EMAIL_KIND,
+  sandboxOwnEmailReminder
+} from '../utils/sandboxOwnEmail.util';
 import { Patient, Visit, VisitSummaryJob } from '../../persistence/entities';
 import { SummaryJobStatus } from '../enum/summaryJobStatus.enum';
 import { MAX_VISIT_PAGE_SIZE } from '../schemas/visits.schema';
@@ -59,6 +66,20 @@ export type VisitsServiceClients = {
   pricing: PricingClient;
   reminders: ReminderQueueClient;
   summaryModel: string;
+  // Demo sandboxes only: email that skips the demo sink, for the one address
+  // a sandbox visitor types in (sendOwnEmailReminder). Everything else this
+  // service would send goes through the sink on a locked demo.
+  sandboxVisitorEmail?: () => EmailClient;
+};
+
+/** How long an own-inbox reminder may take at the email gateway. */
+export const OWN_EMAIL_SEND_TIMEOUT_MS = 15_000;
+
+/** What sendOwnEmailReminder needs from the visit: when, never why. */
+export type OwnEmailReminder = {
+  visitId: string;
+  scheduledAt: Date;
+  timezone: string;
 };
 
 // How long completing a visit waits for the coding service before going on
@@ -478,6 +499,88 @@ export class BaseVisitsService implements VisitsService {
       queued
     });
     return { visitId: visit.id, queued, channels };
+  };
+
+  // Demo sandboxes: what the visit's reminder needs before it is emailed to
+  // an address the visitor types in. Only a scheduled visit gets one. Read
+  // before anything is counted, so a missing visit does not use up an email.
+  ownEmailReminderFor = async (id: string): Promise<OwnEmailReminder> => {
+    const visit = await this.requireVisit(id, [
+      'id',
+      'organizationId',
+      'status',
+      'scheduledAt',
+      'patient'
+    ]);
+    if (visit.status !== VisitStatus.SCHEDULED)
+      throw new ClinicError(409, 'Only a scheduled visit gets a reminder.');
+    const clinic = await loadClinic(this.entityManager);
+    return {
+      visitId: visit.id,
+      scheduledAt: visit.scheduledAt,
+      timezone: clinic.timezone
+    };
+  };
+
+  // Emails that reminder to the address the visitor typed, through the email
+  // gateway and past the demo sink. The message has a fixed clinic name and
+  // greeting (sandboxOwnEmailReminder), so a visitor cannot put their own
+  // words in it. The address is used for this one send: it is not stored,
+  // and the logs carry only the channel, the kind and the sandbox's short id.
+  sendOwnEmailReminder = async (
+    to: string,
+    reminder: OwnEmailReminder,
+    sandbox: string
+  ): Promise<void> => {
+    const logged = { channel: 'email', kind: SANDBOX_OWN_EMAIL_KIND, sandboxId: sandbox };
+    const message = sandboxOwnEmailReminder(reminder);
+    try {
+      const email = this.clients.sandboxVisitorEmail?.();
+      if (!email) throw new Error('No email client for sandbox visitors');
+      await withDeadline(
+        email.send({
+          to,
+          subject: message.subject,
+          text: message.text,
+          tags: { kind: SANDBOX_OWN_EMAIL_KIND }
+        }),
+        OWN_EMAIL_SEND_TIMEOUT_MS,
+        'email gateway'
+      );
+    } catch (error) {
+      const status =
+        error instanceof InstanceGatewayRequestError ? error.status : undefined;
+      this.openTelemetryCollector.error(
+        'Demo reminder to a visitor address was not sent',
+        {
+          ...logged,
+          status,
+          errorType: error instanceof Error ? error.name : typeof error
+        }
+      );
+      // The gateway refuses an address it will not mail (a bad one, or one
+      // that bounced or complained before).
+      if (status === 400 || status === 422)
+        throw new ClinicError(
+          400,
+          'That address cannot get email from the demo. Try another one.'
+        );
+      // Past the app's daily email quota at the gateway.
+      if (status === 429)
+        throw new ClinicError(
+          502,
+          'The demo cannot send more email today. Try again tomorrow.'
+        );
+      throw new ClinicError(
+        502,
+        'The email could not be sent. Try again in a moment.'
+      );
+    }
+    recordBusinessEvent(this.openTelemetryCollector, 'demo_own_email_sent');
+    this.openTelemetryCollector.info('Demo reminder sent to a visitor address', {
+      ...logged,
+      visitRef: recordRef(reminder.visitId)
+    });
   };
 
   completeVisit = async (

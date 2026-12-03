@@ -154,3 +154,16 @@ export const VisitReminderResponseSchema = {
   queued: boolean,
   channels: { email: boolean, sms: boolean }
 };
+
+// In a demo sandbox only: the visit's reminder, emailed once to an address the
+// visitor types in. The address is used to send and then dropped.
+export const OwnEmailReminderRequestSchema = {
+  email: string.max(254)
+};
+
+export const OwnEmailReminderResponseSchema = {
+  visitId: string,
+  sent: boolean,
+  // how many more this sandbox may send
+  remaining: number
+};

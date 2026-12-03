@@ -15,6 +15,8 @@ import {
   VisitEstimateResponseSchema,
   VisitListResponseSchema,
   VisitReminderResponseSchema,
+  OwnEmailReminderRequestSchema,
+  OwnEmailReminderResponseSchema,
   VisitResponseSchema
 } from '../../domain/schemas/visits.schema';
 import { failures, staffRead, staffWrite } from './session.contract';
@@ -107,6 +109,28 @@ export const visitsContract = {
       auth: staffWrite,
       params: visitParams,
       responses: { 200: VisitReminderResponseSchema, ...failures }
+    }
+  },
+  sendVisitReminderToOwnEmail: {
+    method: 'post',
+    path: '/:id/remind/own-email',
+    operationId: 'visits.sendVisitReminderToOwnEmail',
+    details: {
+      name: 'Send Visit Reminder To Own Email',
+      summary:
+        'Demo sandboxes only: emails the visit reminder (day, time and a fixed demo clinic name) to one address the visitor types in, up to 3 per sandbox; the address is not stored',
+      access: 'protected',
+      auth: staffWrite,
+      params: visitParams,
+      body: OwnEmailReminderRequestSchema,
+      responses: {
+        200: OwnEmailReminderResponseSchema,
+        ...failures,
+        // The sandbox sent its emails, or the demo its hourly share (429),
+        // or the email could not be counted, so it was not sent (503).
+        429: string,
+        503: string
+      }
     }
   },
   completeVisit: {

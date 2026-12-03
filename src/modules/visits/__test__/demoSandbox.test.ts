@@ -7,7 +7,11 @@ import {
   SANDBOX_AI_ALLOWANCE,
   SANDBOX_AI_ALLOWANCE_UNAVAILABLE,
   SANDBOX_AI_ALLOWANCE_USED,
-  SANDBOX_EMAIL_DOMAIN
+  SANDBOX_EMAIL_DOMAIN,
+  SANDBOX_OWN_EMAIL_LIMIT,
+  SANDBOX_OWN_EMAIL_OUTSIDE,
+  SANDBOX_OWN_EMAIL_UNAVAILABLE,
+  SANDBOX_OWN_EMAIL_USED
 } from '@launch-clinic/core';
 import type { EntityManager } from '@mikro-orm/core';
 import { wrapEmWithTenantContext } from '@forklaunch/core/persistence';
@@ -18,6 +22,7 @@ import {
   clearDatabase,
   mockPatientData,
   SCHEDULE_SECRET,
+  sentEmails,
   setupTestDatabase,
   signIn,
   startTestApp,
@@ -668,5 +673,180 @@ describe('demo sandboxes (visits)', () => {
       ).status
     ).toBe(202);
     expect(await allowanceCounts()).toEqual({ [`${short}:summary`]: 1 });
+  });
+
+  describe("reminders sent to the visitor's own inbox", () => {
+    const sandboxSession = (organization: string, short: string, email = '') =>
+      setup.jwt!.bearer({
+        sub: randomUUID(),
+        sessionId: randomUUID(),
+        activeOrganizationId: organization,
+        roles: ['owner'],
+        email: email || `maple.frontdesk.${short}@${SANDBOX_EMAIL_DOMAIN}`
+      });
+    const scheduledVisit = async (authorization: string) =>
+      (await call('GET', '/visits?status=scheduled', { authorization }))
+        .body[0] as { id: string; patientName: string };
+    const remindMe = (id: string, authorization: string, email: unknown) =>
+      call('POST', `/visits/${id}/remind/own-email`, {
+        authorization,
+        body: { email }
+      });
+
+    it('emails the reminder past the demo sink, with fixed words, up to the sandbox limit', async () => {
+      const visitor = sandbox();
+      await (await service()).seed(visitor);
+      const short = visitor.sandboxId.slice(0, 8);
+      const maple = await sandboxSession(visitor.organizations.maple, short);
+      const nurse = await sandboxSession(
+        visitor.organizations.maple,
+        short,
+        `floating.nurse.${short}@${SANDBOX_EMAIL_DOMAIN}`
+      );
+      const visit = await scheduledVisit(maple);
+      // A visitor can rename the clinic: none of it may reach the email.
+      expect(
+        (
+          await call('PUT', '/clinic', {
+            authorization: maple,
+            body: {
+              name: 'Win a prize at scam.example now',
+              timezone: 'America/Chicago'
+            }
+          })
+        ).status
+      ).toBe(200);
+      const { ci, tokens } = await import('../bootstrapper');
+      const otel = ci.resolve(tokens.OtelCollector);
+      const logged = [
+        vi.spyOn(otel, 'info'),
+        vi.spyOn(otel, 'error'),
+        vi.spyOn(otel, 'warn')
+      ];
+      // On the locked public demo everything else stays in the sink.
+      const locked = process.env.DEMO_LOCKED;
+      process.env.DEMO_LOCKED = 'true';
+      try {
+        const sunk = await ci
+          .scopedResolver(tokens.EmailClient)({})
+          .send({ to: 'someone@example.com', subject: 'x', text: 'y' });
+        expect(sunk.messageId).toMatch(/^demo-sink-/);
+        expect(await sentEmails()).toHaveLength(0);
+
+        expect((await remindMe(visit.id, maple, 'not an address')).status).toBe(
+          400
+        );
+        expect(
+          (await remindMe(visit.id, maple, 'a@b.example, c@d.example')).status
+        ).toBe(400);
+        // Nothing counted for a refused address.
+        expect(await allowanceCounts()).toEqual({});
+
+        for (let sent = 0; sent < SANDBOX_OWN_EMAIL_LIMIT; sent++) {
+          const answer = await remindMe(
+            visit.id,
+            sent % 2 ? nurse : maple,
+            ` visitor${sent}@inbox.test `
+          );
+          expect(answer).toEqual({
+            status: 200,
+            body: {
+              visitId: visit.id,
+              sent: true,
+              remaining: SANDBOX_OWN_EMAIL_LIMIT - sent - 1
+            }
+          });
+        }
+        const over = await remindMe(visit.id, maple, 'visitor9@inbox.test');
+        expect(over).toEqual({ status: 429, body: SANDBOX_OWN_EMAIL_USED });
+      } finally {
+        if (locked === undefined) delete process.env.DEMO_LOCKED;
+        else process.env.DEMO_LOCKED = locked;
+      }
+
+      const emails = await sentEmails();
+      expect(emails.map((email) => email.to)).toEqual([
+        ['visitor0@inbox.test'],
+        ['visitor1@inbox.test'],
+        ['visitor2@inbox.test']
+      ]);
+      const words = JSON.stringify(emails);
+      expect(emails[0].subject).toBe(
+        'Your upcoming visit at Launch Clinic (demo)'
+      );
+      expect(words).toContain('Hi there');
+      expect(words).toContain('typed this address into the Launch Clinic demo');
+      expect(words).not.toContain('scam.example');
+      expect(words).not.toContain(visit.patientName.split(' ')[0]);
+      expect(await allowanceCounts()).toEqual({
+        [`${short}:ownEmail`]: SANDBOX_OWN_EMAIL_LIMIT + 1,
+        '_all:ownEmail': SANDBOX_OWN_EMAIL_LIMIT
+      });
+      // The address is never logged.
+      const logs = JSON.stringify(logged.map((spy) => spy.mock.calls));
+      expect(logs).not.toContain('inbox.test');
+      expect(logs).toContain('demo-own-email');
+      logged.forEach((spy) => spy.mockRestore());
+
+      // The sweep takes the sandbox's count with the rest of it.
+      const { purgeSandboxAiUsage } = await import('@launch-clinic/core');
+      await purgeSandboxAiUsage(
+        orm().em.fork() as unknown as EntityManager,
+        visitor.sandboxId
+      );
+      expect(await allowanceCounts()).toEqual({
+        '_all:ownEmail': SANDBOX_OWN_EMAIL_LIMIT
+      });
+    });
+
+    it('is refused outside a sandbox, and for a visit that is not scheduled, without counting', async () => {
+      const visitor = sandbox();
+      await (await service()).seed(visitor);
+      const short = visitor.sandboxId.slice(0, 8);
+      const shared = await sandboxSession(
+        visitor.organizations.maple,
+        short,
+        'maple.frontdesk@example.com'
+      );
+      const maple = await sandboxSession(visitor.organizations.maple, short);
+      const visit = await scheduledVisit(maple);
+      expect(await remindMe(visit.id, shared, 'me@inbox.test')).toEqual({
+        status: 403,
+        body: SANDBOX_OWN_EMAIL_OUTSIDE
+      });
+      await call('POST', `/visits/${visit.id}/cancel`, {
+        authorization: maple
+      });
+      expect((await remindMe(visit.id, maple, 'me@inbox.test')).status).toBe(
+        409
+      );
+      expect(
+        (await remindMe(randomUUID(), maple, 'me@inbox.test')).status
+      ).toBe(404);
+      expect(await sentEmails()).toHaveLength(0);
+      expect(await allowanceCounts()).toEqual({});
+    });
+
+    it('sends nothing when the email cannot be counted', async () => {
+      const visitor = sandbox();
+      await (await service()).seed(visitor);
+      const short = visitor.sandboxId.slice(0, 8);
+      const maple = await sandboxSession(visitor.organizations.maple, short);
+      const visit = await scheduledVisit(maple);
+      await sql(
+        'alter table "demo_sandbox_ai_usage" rename to "demo_sandbox_ai_usage_away"'
+      );
+      try {
+        expect(await remindMe(visit.id, maple, 'me@inbox.test')).toEqual({
+          status: 503,
+          body: SANDBOX_OWN_EMAIL_UNAVAILABLE
+        });
+      } finally {
+        await sql(
+          'alter table "demo_sandbox_ai_usage_away" rename to "demo_sandbox_ai_usage"'
+        );
+      }
+      expect(await sentEmails()).toHaveLength(0);
+    });
   });
 });

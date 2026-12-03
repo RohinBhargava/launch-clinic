@@ -11,7 +11,15 @@ import {
   sandboxAiRefusal,
   sandboxOfSession,
   sandboxShortId,
-  takeSandboxAiAllowance
+  takeSandboxAiAllowance,
+  takeSandboxOwnEmail,
+  sandboxOwnEmailRefusal,
+  SANDBOX_OWN_EMAIL_LIMIT,
+  SANDBOX_OWN_EMAIL_USED,
+  SANDBOX_OWN_EMAIL_UNAVAILABLE,
+  SANDBOX_OWN_EMAIL_OUTSIDE,
+  DEMO_OWN_EMAIL_BUSY,
+  DEMO_OWN_EMAIL_HOURLY_LIMIT
 } from '../demo';
 
 // The two rules the sandbox sweep must never break: audit rows are never
@@ -370,5 +378,109 @@ describe('sandbox AI allowance', () => {
       )
     ).toEqual({});
     expect(elsewhere.state.deleted).toHaveLength(0);
+  });
+
+  describe("reminders sent to a visitor's own inbox", () => {
+    const takeEmail = (
+      db: ReturnType<typeof memoryDatabase>,
+      session: unknown,
+      log = quietLog()
+    ) => takeSandboxOwnEmail(() => db.em, session, log);
+
+    it('allows a sandbox its emails, shared by its people, then refuses', async () => {
+      const db = memoryDatabase();
+      for (let sent = 0; sent < SANDBOX_OWN_EMAIL_LIMIT; sent++)
+        expect(
+          await takeEmail(
+            db,
+            person(
+              sent % 2 ? 'floating.nurse.aaaa1111' : 'maple.frontdesk.aaaa1111'
+            )
+          )
+        ).toEqual({
+          allowed: true,
+          sandbox: 'aaaa1111',
+          remaining: SANDBOX_OWN_EMAIL_LIMIT - sent - 1
+        });
+      expect(await takeEmail(db, person('harbor.frontdesk.aaaa1111'))).toEqual({
+        allowed: false,
+        reason: 'used'
+      });
+      expect(sandboxOwnEmailRefusal('used')).toEqual({
+        status: 429,
+        message: SANDBOX_OWN_EMAIL_USED
+      });
+      // Its own message, not the AI allowance's.
+      expect(SANDBOX_OWN_EMAIL_USED).not.toBe(SANDBOX_AI_ALLOWANCE_USED);
+      expect(SANDBOX_OWN_EMAIL_USED).toContain(String(SANDBOX_OWN_EMAIL_LIMIT));
+      // Counted apart from the AI allowance, and per sandbox.
+      expect(db.counts.get('aaaa1111:ownEmail')).toBe(
+        SANDBOX_OWN_EMAIL_LIMIT + 1
+      );
+      expect(
+        (await take(db, person('maple.frontdesk.aaaa1111'), 'summary')).allowed
+      ).toBe(true);
+      expect(
+        (await takeEmail(db, person('maple.frontdesk.bbbb2222'))).allowed
+      ).toBe(true);
+    });
+
+    it('refuses anyone outside a sandbox without touching the database', async () => {
+      const db = memoryDatabase();
+      expect(
+        await takeEmail(db, { email: 'maple.frontdesk@example.com' })
+      ).toEqual({ allowed: false, reason: 'outside' });
+      expect(await takeEmail(db, undefined)).toEqual({
+        allowed: false,
+        reason: 'outside'
+      });
+      expect(db.state.writes).toBe(0);
+      expect(sandboxOwnEmailRefusal('outside')).toEqual({
+        status: 403,
+        message: SANDBOX_OWN_EMAIL_OUTSIDE
+      });
+    });
+
+    it('stops every sandbox together at the hourly limit', async () => {
+      const db = memoryDatabase();
+      db.counts.set('_all:ownEmail', DEMO_OWN_EMAIL_HOURLY_LIMIT);
+      expect(await takeEmail(db, person('maple.frontdesk.cccc3333'))).toEqual({
+        allowed: false,
+        reason: 'busy'
+      });
+      expect(sandboxOwnEmailRefusal('busy')).toEqual({
+        status: 429,
+        message: DEMO_OWN_EMAIL_BUSY
+      });
+    });
+
+    it('fails closed when the email cannot be counted, logging no address', async () => {
+      const db = memoryDatabase();
+      const log = quietLog();
+      db.state.fail = 2;
+      expect(
+        await takeEmail(db, person('maple.frontdesk.dddd4444'), log)
+      ).toEqual({ allowed: false, reason: 'unavailable' });
+      expect(sandboxOwnEmailRefusal('unavailable')).toEqual({
+        status: 503,
+        message: SANDBOX_OWN_EMAIL_UNAVAILABLE
+      });
+      expect(log.entries).toHaveLength(1);
+      expect(log.entries[0].meta).toEqual({
+        sandboxId: 'dddd4444',
+        use: 'ownEmail',
+        errorType: 'ConnectionException'
+      });
+      expect(JSON.stringify(log.entries)).not.toContain('@');
+    });
+
+    it("deletes a sandbox's email count in the sweep", async () => {
+      const db = memoryDatabase();
+      await takeEmail(db, person('maple.frontdesk.eeee5555'));
+      expect(
+        await purgeSandboxAiUsage(db.em, 'eeee5555-1111-4000-8000-000000000000')
+      ).toEqual({ demo_sandbox_ai_usage: 1 });
+      expect([...db.counts.keys()]).toEqual(['_all:ownEmail']);
+    });
   });
 });

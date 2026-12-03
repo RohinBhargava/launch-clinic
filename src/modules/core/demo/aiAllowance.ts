@@ -23,6 +23,24 @@ export const SANDBOX_AI_ALLOWANCE = {
 
 export type SandboxAiUse = keyof typeof SANDBOX_AI_ALLOWANCE;
 
+/**
+ * Visit reminders one demo sandbox may email to an address its visitor types
+ * in (the only mail the public demo sends to a real inbox). Counted in the
+ * same table as the AI allowance, under the use `ownEmail`.
+ */
+export const SANDBOX_OWN_EMAIL_LIMIT = 3;
+
+/**
+ * Those emails from every sandbox together, per hour: the backstop when one
+ * person opens many sandboxes. Counted under the sandbox id
+ * DEMO_OWN_EMAIL_ALL_SANDBOXES, which no sandbox has.
+ */
+export const DEMO_OWN_EMAIL_HOURLY_LIMIT = 60;
+export const DEMO_OWN_EMAIL_ALL_SANDBOXES = '_all';
+
+/** Every kind of use the table counts. */
+export type SandboxUse = SandboxAiUse | 'ownEmail';
+
 /** Sent with a 429 when a sandbox has used its allowance. */
 export const SANDBOX_AI_ALLOWANCE_USED =
   'This sandbox has used its AI allowance. Start a new one from the home page to keep going.';
@@ -31,13 +49,29 @@ export const SANDBOX_AI_ALLOWANCE_USED =
 export const SANDBOX_AI_ALLOWANCE_UNAVAILABLE =
   'The AI allowance for this sandbox could not be checked just now, so nothing was sent. Try again in a moment.';
 
+/** Sent with a 429 when a sandbox has sent its own-inbox reminders. */
+export const SANDBOX_OWN_EMAIL_USED = `This sandbox has sent its ${SANDBOX_OWN_EMAIL_LIMIT} reminder emails. Start a new one from the home page to send more.`;
+
+/** Sent with a 429 when the whole demo has sent its hourly share of them. */
+export const DEMO_OWN_EMAIL_BUSY =
+  'The demo has sent a lot of reminder emails in the last hour. Try again later.';
+
+/** Sent with a 503 when the email could not be counted, so it was not sent. */
+export const SANDBOX_OWN_EMAIL_UNAVAILABLE =
+  'We could not check how many emails this sandbox has sent, so nothing was sent. Try again in a moment.';
+
+/** Sent with a 403 to anyone who is not in a demo sandbox. */
+export const SANDBOX_OWN_EMAIL_OUTSIDE =
+  'Sending a reminder to your own email only works in a demo sandbox.';
+
 /** A count stays this long, longer than a sandbox lives, so it never resets while the sandbox exists. */
 const ALLOWANCE_WINDOW_MINUTES = SANDBOX_LIFETIME_MINUTES + 60;
 
 /**
- * One sandbox's count of one kind of AI use, in the database of the service
- * that does the counting (assistant, visits). It holds the sandbox's short id,
- * the kind of use and a number: no personal data. The sandbox sweep deletes a
+ * One sandbox's count of one kind of use (AI, or reminders emailed to the
+ * visitor's own inbox), in the database of the service that does the counting
+ * (assistant, visits). It holds the sandbox's short id, the kind of use and a
+ * number: no personal data, and never the address an email went to. The sandbox sweep deletes a
  * sandbox's rows with the rest of its data (purgeSandboxAiUsage); the retention
  * job removes any it missed after a day.
  */
@@ -100,7 +134,8 @@ function usageTable(em: EntityManager): string {
 async function recordUse(
   em: EntityManager,
   sandbox: string,
-  use: SandboxAiUse
+  use: SandboxUse,
+  windowMinutes: number
 ): Promise<number> {
   const table = usageTable(em);
   const rows = (await em.getConnection().execute(
@@ -112,13 +147,46 @@ async function recordUse(
        "window_ends_at" = case when existing."window_ends_at" <= now() then excluded."window_ends_at" else existing."window_ends_at" end,
        "updated_at" = now()
      returning "count"`,
-    [v4(), sandbox, use, ALLOWANCE_WINDOW_MINUTES],
+    [v4(), sandbox, use, windowMinutes],
     'all'
   )) as Array<{ count: number | string }>;
   const count = Number(rows?.[0]?.count);
   if (!Number.isInteger(count) || count < 1)
     throw new Error('The allowance upsert returned no count');
   return count;
+}
+
+type AllowanceLog = {
+  error: (message: string, meta?: Record<string, unknown>) => void;
+};
+
+/**
+ * Records one use, retrying once (for a pooled connection that was cut while
+ * the service slept). Undefined when it could not be recorded; the failure is
+ * logged with the sandbox's short id and the kind of use only.
+ */
+async function countUse(
+  entityManager: () => EntityManager,
+  sandbox: string,
+  use: SandboxUse,
+  windowMinutes: number,
+  log: AllowanceLog,
+  refusedMessage: string
+): Promise<number | undefined> {
+  let failure: unknown;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      return await recordUse(entityManager(), sandbox, use, windowMinutes);
+    } catch (error) {
+      failure = error;
+    }
+  }
+  log.error(refusedMessage, {
+    sandboxId: sandbox,
+    use,
+    errorType: failure instanceof Error ? failure.name : typeof failure
+  });
+  return undefined;
 }
 
 export type SandboxAiAllowanceResult =
@@ -145,30 +213,20 @@ export async function takeSandboxAiAllowance(
   entityManager: () => EntityManager,
   session: unknown,
   use: SandboxAiUse,
-  log: { error: (message: string, meta?: Record<string, unknown>) => void }
+  log: AllowanceLog
 ): Promise<SandboxAiAllowanceResult> {
   const sandbox = sandboxOfSession(session);
   if (!sandbox) return { allowed: true };
-  let count: number | undefined;
-  let failure: unknown;
-  for (let attempt = 0; attempt < 2 && count === undefined; attempt++) {
-    try {
-      count = await recordUse(entityManager(), sandbox, use);
-    } catch (error) {
-      failure = error;
-    }
-  }
-  if (count === undefined) {
-    log.error(
-      'Demo sandbox AI allowance could not be recorded; the AI call was refused',
-      {
-        sandboxId: sandbox,
-        use,
-        errorType: failure instanceof Error ? failure.name : typeof failure
-      }
-    );
+  const count = await countUse(
+    entityManager,
+    sandbox,
+    use,
+    ALLOWANCE_WINDOW_MINUTES,
+    log,
+    'Demo sandbox AI allowance could not be recorded; the AI call was refused'
+  );
+  if (count === undefined)
     return { allowed: false, sandbox, reason: 'unavailable', remaining: 0 };
-  }
   const limit = SANDBOX_AI_ALLOWANCE[use];
   if (count > limit)
     return { allowed: false, sandbox, reason: 'used', remaining: 0 };
@@ -180,6 +238,76 @@ export const sandboxAiRefusal = (reason: 'used' | 'unavailable') =>
   reason === 'used'
     ? { status: 429 as const, message: SANDBOX_AI_ALLOWANCE_USED }
     : { status: 503 as const, message: SANDBOX_AI_ALLOWANCE_UNAVAILABLE };
+
+export type SandboxOwnEmailResult =
+  | { allowed: true; sandbox: string; remaining: number }
+  | {
+      allowed: false;
+      /**
+       * `outside`: not a sandbox session (403). `used`: the sandbox sent its
+       * emails (429). `busy`: the whole demo sent its hourly share (429).
+       * `unavailable`: the email could not be counted (503).
+       */
+      reason: 'outside' | 'used' | 'busy' | 'unavailable';
+    };
+
+/**
+ * Counts one reminder emailed to an address a sandbox visitor typed in, and
+ * says whether it may be sent. Unlike the AI allowance it never allows anyone
+ * outside a sandbox: there the route does not exist. It fails closed the same
+ * way, and also stops when every sandbox together has sent
+ * DEMO_OWN_EMAIL_HOURLY_LIMIT in the last hour. The address is never passed
+ * here, so it is never counted, stored or logged.
+ */
+export async function takeSandboxOwnEmail(
+  entityManager: () => EntityManager,
+  session: unknown,
+  log: AllowanceLog
+): Promise<SandboxOwnEmailResult> {
+  const sandbox = sandboxOfSession(session);
+  if (!sandbox) return { allowed: false, reason: 'outside' };
+  const refused =
+    'Demo sandbox email count could not be recorded; nothing was sent';
+  const count = await countUse(
+    entityManager,
+    sandbox,
+    'ownEmail',
+    ALLOWANCE_WINDOW_MINUTES,
+    log,
+    refused
+  );
+  if (count === undefined) return { allowed: false, reason: 'unavailable' };
+  if (count > SANDBOX_OWN_EMAIL_LIMIT)
+    return { allowed: false, reason: 'used' };
+  const everyone = await countUse(
+    entityManager,
+    DEMO_OWN_EMAIL_ALL_SANDBOXES,
+    'ownEmail',
+    60,
+    log,
+    refused
+  );
+  if (everyone === undefined) return { allowed: false, reason: 'unavailable' };
+  if (everyone > DEMO_OWN_EMAIL_HOURLY_LIMIT)
+    return { allowed: false, reason: 'busy' };
+  return {
+    allowed: true,
+    sandbox,
+    remaining: SANDBOX_OWN_EMAIL_LIMIT - count
+  };
+}
+
+/** The status and text a route answers with when takeSandboxOwnEmail refuses. */
+export const sandboxOwnEmailRefusal = (
+  reason: 'outside' | 'used' | 'busy' | 'unavailable'
+) =>
+  reason === 'outside'
+    ? { status: 403 as const, message: SANDBOX_OWN_EMAIL_OUTSIDE }
+    : reason === 'used'
+      ? { status: 429 as const, message: SANDBOX_OWN_EMAIL_USED }
+      : reason === 'busy'
+        ? { status: 429 as const, message: DEMO_OWN_EMAIL_BUSY }
+        : { status: 503 as const, message: SANDBOX_OWN_EMAIL_UNAVAILABLE };
 
 /**
  * Deletes one sandbox's allowance counts, for the sandbox sweep. A service
