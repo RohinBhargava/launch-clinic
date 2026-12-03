@@ -4,9 +4,14 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { bindRuntimeAuth, handlers, schemaValidator } from '@launch-clinic/core';
 import {
-  SANDBOX_AI_ALLOWANCE_USED,
+  bindRuntimeAuth,
+  handlers,
+  schemaValidator
+} from '@launch-clinic/core';
+import {
+  SANDBOX_SHARED_TENANT,
+  sandboxAiRefusal,
   takeSandboxAiAllowance
 } from '@launch-clinic/core';
 import { visitsContract } from '../contracts/visits.contract';
@@ -40,8 +45,15 @@ const forClinic = (session: { activeOrganizationId: string; sub: string }) =>
 
 //! resolve the JWKS public key URL
 const JWKS_PUBLIC_KEY_URL = ci.resolve(tokens.JWKS_PUBLIC_KEY_URL);
-// Counts each demo sandbox's visit summaries (see takeSandboxAiAllowance).
-const ttlCache = ci.resolve(tokens.TtlCache);
+// Counts each demo sandbox's visit summaries in this service's database
+// (see takeSandboxAiAllowance), through a manager bound to the sandbox-wide
+// tenant id rather than to one of its clinics.
+const sandboxEntityManagerFactory = ci.scopedResolver(tokens.EntityMgr);
+const sandboxCounts = () =>
+  sandboxEntityManagerFactory({
+    context: { tenantId: SANDBOX_SHARED_TENANT }
+  });
+const allowanceLog = ci.resolve(tokens.OtelCollector);
 
 export const listVisits = handlers.get(
   schemaValidator,
@@ -51,11 +63,7 @@ export const listVisits = handlers.get(
   }),
   async (req, res) => {
     try {
-      res
-        .status(200)
-        .json(
-          await forClinic(req.session).listVisits(req.query)
-        );
+      res.status(200).json(await forClinic(req.session).listVisits(req.query));
     } catch (error) {
       if (!(error instanceof ClinicError)) throw error;
       res.status(error.status).send(error.message);
@@ -116,11 +124,14 @@ export const createVisit = handlers.post(
       res
         .status(201)
         .json(
-          await shapeVisit(req, forClinic(req.session).createVisit(
-            organizationId,
-            req.body,
-            req.headers['idempotency-key']
-          ))
+          await shapeVisit(
+            req,
+            forClinic(req.session).createVisit(
+              organizationId,
+              req.body,
+              req.headers['idempotency-key']
+            )
+          )
         );
     } catch (error) {
       if (!(error instanceof ClinicError)) throw error;
@@ -140,9 +151,10 @@ export const cancelVisit = handlers.post(
       res
         .status(200)
         .json(
-          await shapeVisit(req, forClinic(req.session).cancelVisit(
-            req.params.id
-          ))
+          await shapeVisit(
+            req,
+            forClinic(req.session).cancelVisit(req.params.id)
+          )
         );
     } catch (error) {
       if (!(error instanceof ClinicError)) throw error;
@@ -161,11 +173,7 @@ export const sendVisitReminder = handlers.post(
     try {
       res
         .status(200)
-        .json(
-          await forClinic(req.session).sendVisitReminder(
-            req.params.id
-          )
-        );
+        .json(await forClinic(req.session).sendVisitReminder(req.params.id));
     } catch (error) {
       if (!(error instanceof ClinicError)) throw error;
       res.status(error.status).send(error.message);
@@ -181,16 +189,17 @@ export const completeVisit = handlers.post(
   }),
   async (req, res) => {
     try {
-      res
-        .status(200)
-        .json(
-          await shapeVisit(req, forClinic(req.session).completeVisit(
+      res.status(200).json(
+        await shapeVisit(
+          req,
+          forClinic(req.session).completeVisit(
             req.params.id,
             req.body,
             // The coding service checks the same sign-in, as pricing does.
             String(req.headers.authorization ?? '')
-          ))
-        );
+          )
+        )
+      );
     } catch (error) {
       if (!(error instanceof ClinicError)) throw error;
       res.status(error.status).send(error.message);
@@ -253,18 +262,28 @@ export const summarizeVisit = handlers.post(
   }),
   async (req, res) => {
     // A demo sandbox past its AI allowance: refuse before any model call.
-    if (!(await takeSandboxAiAllowance(ttlCache, req.session, 'summary')).allowed) {
-      res.status(429).send(SANDBOX_AI_ALLOWANCE_USED);
+    const allowance = await takeSandboxAiAllowance(
+      sandboxCounts,
+      req.session,
+      'summary',
+      allowanceLog
+    );
+    if (!allowance.allowed) {
+      const refusal = sandboxAiRefusal(allowance.reason);
+      res.status(refusal.status).send(refusal.message);
       return;
     }
     try {
       res
         .status(202)
         .json(
-          await shapeVisit(req, forClinic(req.session).summarizeVisit(
-            req.params.id,
-            req.context.correlationId
-          ))
+          await shapeVisit(
+            req,
+            forClinic(req.session).summarizeVisit(
+              req.params.id,
+              req.context.correlationId
+            )
+          )
         );
     } catch (error) {
       if (!(error instanceof ClinicError)) throw error;

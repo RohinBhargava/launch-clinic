@@ -4,5 +4,6 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-export * from "./assistantRecord.entity";
-export * from "./phiAuditEvent.entity";
+export * from './assistantRecord.entity';
+export * from './phiAuditEvent.entity';
+export * from './demoSandboxAiUsage.entity';

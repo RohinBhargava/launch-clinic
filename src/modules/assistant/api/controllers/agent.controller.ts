@@ -24,14 +24,22 @@ import {
 } from '@forklaunch/core/agent';
 import { agent } from '../../agent.config';
 import {
-  SANDBOX_AI_ALLOWANCE_USED,
+  SANDBOX_SHARED_TENANT,
+  sandboxAiRefusal,
   takeSandboxAiAllowance
 } from '@launch-clinic/core';
 import { ci, tokens } from '../../bootstrapper';
 
 const JWKS_PUBLIC_KEY_URL = ci.resolve(tokens.JWKS_PUBLIC_KEY_URL);
-// Counts each demo sandbox's assistant turns (see takeSandboxAiAllowance).
-const ttlCache = ci.resolve(tokens.TtlCache);
+// Counts each demo sandbox's assistant turns in this service's database
+// (see takeSandboxAiAllowance), through a manager bound to the sandbox-wide
+// tenant id rather than to one of its clinics.
+const sandboxEntityManagerFactory = ci.scopedResolver(tokens.EntityMgr);
+const sandboxCounts = () =>
+  sandboxEntityManagerFactory({
+    context: { tenantId: SANDBOX_SHARED_TENANT }
+  });
+const allowanceLog = ci.resolve(tokens.OtelCollector);
 
 // Anyone signed in may use the agent. Each tool call still goes through the
 // called service's own roles, because the caller's token is forwarded.
@@ -100,7 +108,8 @@ function toolContext(
   const authorization = req.headers.authorization;
   return {
     userId,
-    authorization: typeof authorization === 'string' ? authorization : undefined,
+    authorization:
+      typeof authorization === 'string' ? authorization : undefined,
     signal
   };
 }
@@ -118,7 +127,9 @@ export const agentTools = handlers.get(
   async (req, res) => {
     try {
       const abort = new AbortController();
-      res.status(200).json(await agent.listTools(toolContext(req, abort.signal)));
+      res
+        .status(200)
+        .json(await agent.listTools(toolContext(req, abort.signal)));
     } catch (error) {
       if (error instanceof AgentError) {
         res.status(401).send(error.message);
@@ -149,8 +160,15 @@ export const agentTask = handlers.post(
   },
   async (req, res) => {
     // A demo sandbox past its AI allowance: refuse before any model call.
-    if (!(await takeSandboxAiAllowance(ttlCache, req.session, 'assistant')).allowed) {
-      res.status(429).send(SANDBOX_AI_ALLOWANCE_USED);
+    const allowance = await takeSandboxAiAllowance(
+      sandboxCounts,
+      req.session,
+      'assistant',
+      allowanceLog
+    );
+    if (!allowance.allowed) {
+      const refusal = sandboxAiRefusal(allowance.reason);
+      res.status(refusal.status).send(refusal.message);
       return;
     }
     const abort = new AbortController();
@@ -158,7 +176,9 @@ export const agentTask = handlers.post(
     try {
       res
         .status(200)
-        .json(await agent.run(toRequest(req.body), toolContext(req, abort.signal)));
+        .json(
+          await agent.run(toRequest(req.body), toolContext(req, abort.signal))
+        );
     } catch (error) {
       if (error instanceof AgentError) {
         res.status(error.status).send(error.message);
@@ -183,11 +203,26 @@ export const agentTaskStream = handlers.post(
       'Cache-Control': string,
       'X-Accel-Buffering': string
     },
-    responses: { 200: string, 400: string, 401: string, 429: string }
+    responses: {
+      200: string,
+      400: string,
+      401: string,
+      // A demo sandbox that has used its AI allowance (429), or whose use
+      // could not be counted (503).
+      429: string,
+      503: string
+    }
   },
   async (req, res) => {
-    if (!(await takeSandboxAiAllowance(ttlCache, req.session, 'assistant')).allowed) {
-      res.status(429).send(SANDBOX_AI_ALLOWANCE_USED);
+    const allowance = await takeSandboxAiAllowance(
+      sandboxCounts,
+      req.session,
+      'assistant',
+      allowanceLog
+    );
+    if (!allowance.allowed) {
+      const refusal = sandboxAiRefusal(allowance.reason);
+      res.status(refusal.status).send(refusal.message);
       return;
     }
     const abort = new AbortController();

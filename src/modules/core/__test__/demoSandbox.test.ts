@@ -4,8 +4,13 @@ import {
   isAuditEntity,
   keepInDemoSink,
   purgeRows,
+  purgeSandboxAiUsage,
   SANDBOX_AI_ALLOWANCE,
+  SANDBOX_AI_ALLOWANCE_UNAVAILABLE,
+  SANDBOX_AI_ALLOWANCE_USED,
+  sandboxAiRefusal,
   sandboxOfSession,
+  sandboxShortId,
   takeSandboxAiAllowance
 } from '../demo';
 
@@ -161,22 +166,68 @@ describe('demo sink', () => {
 });
 
 describe('sandbox AI allowance', () => {
-  // The few TtlCache calls RateLimiter makes, in memory.
-  const memoryCache = () => {
-    const records = new Map<string, unknown>();
-    return {
-      readRecord: async (key: string) => {
-        if (!records.has(key)) throw new Error('missing');
-        return { key, value: records.get(key) };
-      },
-      putRecord: async ({ key, value }: { key: string; value: unknown }) => {
-        records.set(key, value);
+  // The service's database as the allowance sees it: one row per sandbox and
+  // use, counted the way the upsert counts. `fail` makes the next N writes
+  // throw, the way a connection cut while the service slept does.
+  const memoryDatabase = (options: { known?: boolean } = {}) => {
+    const counts = new Map<string, number>();
+    const state = { fail: 0, writes: 0, deleted: [] as unknown[] };
+    const em = {
+      config: { get: () => 'public' },
+      getConnection: () => ({
+        execute: async (_sql: string, params: unknown[]) => {
+          state.writes++;
+          if (state.fail > 0) {
+            state.fail--;
+            throw Object.assign(new Error('Connection terminated'), {
+              name: 'ConnectionException'
+            });
+          }
+          const [, sandbox, use] = params as string[];
+          const key = `${sandbox}:${use}`;
+          const count = (counts.get(key) ?? 0) + 1;
+          counts.set(key, count);
+          return [{ count: String(count) }];
+        }
+      }),
+      getMetadata: () => ({
+        getAll: () =>
+          new Map(
+            options.known === false
+              ? []
+              : [['DemoSandboxAiUsage', { className: 'DemoSandboxAiUsage' }]]
+          )
+      }),
+      nativeDelete: async (_entity: unknown, where: { sandboxId: string }) => {
+        state.deleted.push(where);
+        let deleted = 0;
+        for (const key of Array.from(counts.keys()))
+          if (key.startsWith(`${where.sandboxId}:`)) {
+            counts.delete(key);
+            deleted++;
+          }
+        return deleted;
       }
-    } as unknown as import('@forklaunch/core/cache').TtlCache;
+    };
+    return { em: em as unknown as EntityManager, counts, state };
+  };
+  const quietLog = () => {
+    const entries: { message: string; meta?: Record<string, unknown> }[] = [];
+    return {
+      entries,
+      error: (message: string, meta?: Record<string, unknown>) =>
+        void entries.push({ message, meta })
+    };
   };
   const person = (local: string) => ({
     email: `${local}@sandbox.launch-clinic.example`
   });
+  const take = (
+    db: ReturnType<typeof memoryDatabase>,
+    session: unknown,
+    use: 'assistant' | 'summary',
+    log = quietLog()
+  ) => takeSandboxAiAllowance(() => db.em, session, use, log);
 
   it('finds the sandbox from the sign-in address, the same for all three people', () => {
     expect(sandboxOfSession(person('maple.frontdesk.1a2b3c4d'))).toBe(
@@ -189,59 +240,135 @@ describe('sandbox AI allowance', () => {
       sandboxOfSession({ email: 'maple.frontdesk@example.com' })
     ).toBeUndefined();
     expect(sandboxOfSession(undefined)).toBeUndefined();
+    expect(sandboxShortId('1a2b3c4d-0000-4000-8000-000000000000')).toBe(
+      '1a2b3c4d'
+    );
   });
 
   it('allows a sandbox its assistant turns, then refuses, per sandbox', async () => {
-    const cache = memoryCache();
-    for (let turn = 0; turn < SANDBOX_AI_ALLOWANCE.assistant; turn++)
-      expect(
-        (
-          await takeSandboxAiAllowance(
-            cache,
-            person(
-              turn % 2 ? 'maple.frontdesk.aaaa1111' : 'floating.nurse.aaaa1111'
-            ),
-            'assistant'
-          )
-        ).allowed
-      ).toBe(true);
+    const db = memoryDatabase();
+    for (let turn = 0; turn < SANDBOX_AI_ALLOWANCE.assistant; turn++) {
+      const result = await take(
+        db,
+        person(
+          turn % 2 ? 'maple.frontdesk.aaaa1111' : 'floating.nurse.aaaa1111'
+        ),
+        'assistant'
+      );
+      expect(result).toMatchObject({
+        allowed: true,
+        sandbox: 'aaaa1111',
+        remaining: SANDBOX_AI_ALLOWANCE.assistant - turn - 1
+      });
+    }
+    const over = await take(
+      db,
+      person('harbor.frontdesk.aaaa1111'),
+      'assistant'
+    );
+    expect(over).toEqual({
+      allowed: false,
+      sandbox: 'aaaa1111',
+      reason: 'used',
+      remaining: 0
+    });
+    expect(sandboxAiRefusal('used')).toEqual({
+      status: 429,
+      message: SANDBOX_AI_ALLOWANCE_USED
+    });
+    // Summaries are counted apart, other sandboxes apart.
     expect(
-      (
-        await takeSandboxAiAllowance(
-          cache,
-          person('harbor.frontdesk.aaaa1111'),
-          'assistant'
-        )
-      ).allowed
-    ).toBe(false);
-    // Summaries are counted apart, other sandboxes apart, the shared demo not at all.
-    expect(
-      (
-        await takeSandboxAiAllowance(
-          cache,
-          person('maple.frontdesk.aaaa1111'),
-          'summary'
-        )
-      ).allowed
+      (await take(db, person('maple.frontdesk.aaaa1111'), 'summary')).allowed
     ).toBe(true);
     expect(
-      (
-        await takeSandboxAiAllowance(
-          cache,
-          person('maple.frontdesk.bbbb2222'),
-          'assistant'
-        )
-      ).allowed
+      (await take(db, person('maple.frontdesk.bbbb2222'), 'assistant')).allowed
     ).toBe(true);
+  });
+
+  it('never counts or touches the database for anyone outside a sandbox', async () => {
+    const db = memoryDatabase();
+    db.state.fail = 1_000;
     for (let turn = 0; turn < 50; turn++)
       expect(
-        (
-          await takeSandboxAiAllowance(
-            cache,
-            { email: 'maple.frontdesk@example.com' },
-            'assistant'
-          )
-        ).allowed
-      ).toBe(true);
+        await take(db, { email: 'maple.frontdesk@example.com' }, 'assistant')
+      ).toEqual({ allowed: true });
+    expect(await take(db, undefined, 'summary')).toEqual({ allowed: true });
+    expect(db.state.writes).toBe(0);
+  });
+
+  it('refuses a sandbox request when the use cannot be recorded, and logs only the sandbox', async () => {
+    const db = memoryDatabase();
+    const log = quietLog();
+    db.state.fail = 2;
+    const result = await take(
+      db,
+      person('maple.frontdesk.cccc3333'),
+      'summary',
+      log
+    );
+    expect(result).toEqual({
+      allowed: false,
+      sandbox: 'cccc3333',
+      reason: 'unavailable',
+      remaining: 0
+    });
+    expect(sandboxAiRefusal('unavailable')).toEqual({
+      status: 503,
+      message: SANDBOX_AI_ALLOWANCE_UNAVAILABLE
+    });
+    expect(log.entries).toHaveLength(1);
+    expect(log.entries[0].meta).toEqual({
+      sandboxId: 'cccc3333',
+      use: 'summary',
+      errorType: 'ConnectionException'
+    });
+    expect(JSON.stringify(log.entries)).not.toContain('@');
+    expect(JSON.stringify(log.entries)).not.toContain('Connection terminated');
+  });
+
+  it('retries once, for a pooled connection cut while the service slept', async () => {
+    const db = memoryDatabase();
+    const log = quietLog();
+    db.state.fail = 1;
+    expect(
+      await take(db, person('maple.frontdesk.dddd4444'), 'assistant', log)
+    ).toMatchObject({
+      allowed: true,
+      remaining: SANDBOX_AI_ALLOWANCE.assistant - 1
+    });
+    expect(log.entries).toHaveLength(0);
+  });
+
+  it('refuses when the database answers without a count', async () => {
+    const db = memoryDatabase();
+    (db.em as unknown as { getConnection: () => unknown }).getConnection =
+      () => ({ execute: async () => [] });
+    expect(
+      await take(db, person('maple.frontdesk.eeee5555'), 'assistant')
+    ).toMatchObject({ allowed: false, reason: 'unavailable' });
+  });
+
+  it("deletes a sandbox's counts in the sweep, and nothing where the table is unknown", async () => {
+    const db = memoryDatabase();
+    await take(db, person('maple.frontdesk.ffff6666'), 'assistant');
+    await take(db, person('maple.frontdesk.ffff6666'), 'summary');
+    await take(db, person('maple.frontdesk.77778888'), 'summary');
+    expect(
+      await purgeSandboxAiUsage(db.em, 'ffff6666-1111-4000-8000-000000000000')
+    ).toEqual({ demo_sandbox_ai_usage: 2 });
+    expect([...db.counts.keys()]).toEqual(['77778888:summary']);
+    // A purge of a sandbox that never counted anything is harmless.
+    expect(
+      await purgeSandboxAiUsage(db.em, 'ffff6666-1111-4000-8000-000000000000')
+    ).toEqual({ demo_sandbox_ai_usage: 0 });
+
+    const elsewhere = memoryDatabase({ known: false });
+    expect(
+      await purgeSandboxAiUsage(
+        elsewhere.em,
+        'ffff6666-1111-4000-8000-000000000000'
+      )
+    ).toEqual({});
+    expect(elsewhere.state.deleted).toHaveLength(0);
   });
 });

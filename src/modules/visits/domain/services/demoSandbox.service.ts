@@ -3,6 +3,8 @@ import { OpenTelemetryCollector } from '@forklaunch/core/http';
 import {
   postToPeer,
   purgeRows,
+  purgeSandboxAiUsage,
+  SANDBOX_SHARED_TENANT,
   SANDBOX_PURGE_PATH,
   type PurgeCounts
 } from '@launch-clinic/core';
@@ -165,7 +167,14 @@ export class DemoSandboxService {
     for (const sandbox of sandboxes) {
       try {
         const report: Record<string, PurgeCounts> = {
-          visits: await this.purgeLocal(sandbox.organizationIds)
+          visits: {
+            ...(await this.purgeLocal(sandbox.organizationIds)),
+            // The sandbox's visit summary allowance count.
+            ...(await purgeSandboxAiUsage(
+              this.entityManagerFor(SANDBOX_SHARED_TENANT),
+              sandbox.sandboxId
+            ))
+          }
         };
         for (const [service, url] of Object.entries(this.peers.urls)) {
           // A service this deployment does not have holds nothing to delete.

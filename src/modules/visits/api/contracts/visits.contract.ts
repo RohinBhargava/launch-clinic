@@ -167,8 +167,10 @@ export const visitsContract = {
       responses: {
         202: VisitResponseSchema,
         ...failures,
-        // A demo sandbox that has used its AI allowance.
-        429: string
+        // A demo sandbox that has used its AI allowance (429), or whose use
+        // could not be counted, so no model was called (503).
+        429: string,
+        503: string
       }
     }
   }
