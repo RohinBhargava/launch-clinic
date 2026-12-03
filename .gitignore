@@ -10,3 +10,6 @@
 # Local run state of ./dev.sh (logs, process ids).
 /.dev/
 .forklaunch-bin/
+
+# ForkLaunch build outputs
+**/.forklaunch/compliance.json
