@@ -16,6 +16,14 @@
     },
     "tags": [
       {
+        "name": "dev/null",
+        "description": "Dev/null Operations"
+      },
+      {
+        "name": "health",
+        "description": "Health Operations"
+      },
+      {
         "name": "discovery",
         "description": "Discovery Operations"
       },
@@ -30,10 +38,542 @@
       {
         "name": "internal",
         "description": "Internal Operations"
+      },
+      {
+        "name": "api/demo-sandbox",
+        "description": "Api/demo-sandbox Operations"
+      },
+      {
+        "name": "internal/demo-sandbox",
+        "description": "Internal/demo-sandbox Operations"
       }
     ],
     "servers": [],
     "paths": {
+      "/dev/null/test-callback": {
+        "get": {
+          "tags": [
+            "dev/null"
+          ],
+          "summary": "TestAuthCallback: Hands a completed social or magic-link sign-in back to the ForkLaunch dashboard test console",
+          "parameters": [
+            {
+              "name": "callbackUrl",
+              "in": "query",
+              "schema": {
+                "type": [
+                  "string"
+                ],
+                "minLength": 1,
+                "maxLength": 2048
+              }
+            }
+          ],
+          "responses": {
+            "302": {
+              "description": "Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              },
+              "headers": {
+                "Set-Cookie": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                },
+                "Cache-Control": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                },
+                "Referrer-Policy": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                },
+                "Location": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              },
+              "headers": {
+                "Set-Cookie": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                },
+                "Cache-Control": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                },
+                "Referrer-Policy": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                },
+                "Location": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "502": {
+              "description": "Bad Gateway",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              },
+              "headers": {
+                "Set-Cookie": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                },
+                "Cache-Control": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                },
+                "Referrer-Policy": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                },
+                "Location": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/dev/null/oauth-redirect": {
+        "get": {
+          "tags": [
+            "dev/null"
+          ],
+          "summary": "OAuthRedirect: Starts a social or SSO sign-in from a popup window",
+          "parameters": [
+            {
+              "name": "callbackURL",
+              "in": "query",
+              "schema": {
+                "type": [
+                  "string"
+                ],
+                "minLength": 1,
+                "maxLength": 2048
+              }
+            },
+            {
+              "name": "endpoint",
+              "in": "query",
+              "schema": {
+                "type": [
+                  "string"
+                ],
+                "enum": [
+                  "social",
+                  "sso"
+                ]
+              }
+            },
+            {
+              "name": "provider",
+              "in": "query",
+              "schema": {
+                "type": [
+                  "string"
+                ],
+                "minLength": 1,
+                "maxLength": 64
+              }
+            },
+            {
+              "name": "organizationId",
+              "in": "query",
+              "schema": {
+                "type": [
+                  "string"
+                ],
+                "format": "uuid",
+                "title": "UUID",
+                "pattern": "^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$",
+                "example": "a8b2c3d4-e5f6-g7h8-i9j0-k1l2m3n4o5p6"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/html": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              },
+              "headers": {
+                "Cache-Control": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                },
+                "Content-Type": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                },
+                "Content-Security-Policy": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              },
+              "headers": {
+                "Cache-Control": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                },
+                "Content-Type": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                },
+                "Content-Security-Policy": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/health/ready": {
+        "get": {
+          "tags": [
+            "health"
+          ],
+          "summary": "Readiness: Ready when the database answers within 2 seconds; 503 otherwise",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "service": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "status": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "checks": {
+                        "type": [
+                          "object"
+                        ],
+                        "additionalProperties": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "service",
+                      "status",
+                      "checks"
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "Service Unavailable",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "service": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "status": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "checks": {
+                        "type": [
+                          "object"
+                        ],
+                        "additionalProperties": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "service",
+                      "status",
+                      "checks"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "/discovery/auth-methods": {
         "get": {
           "tags": [
@@ -1209,13 +1749,44 @@
             "500": {
               "description": "Internal Server Error",
               "content": {
-                "text/plain": {
+                "application/json": {
                   "schema": {
                     "type": [
-                      "string"
+                      "object"
                     ],
-                    "title": "String",
-                    "example": "a string"
+                    "properties": {
+                      "message": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "reference": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "incompleteEntities": {
+                        "type": [
+                          "array"
+                        ],
+                        "items": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "message",
+                      "reference",
+                      "incompleteEntities"
+                    ]
                   }
                 }
               }
@@ -1246,7 +1817,7 @@
               "401:text/plain": "text",
               "403:text/plain": "text",
               "404:text/plain": "text",
-              "500:text/plain": "text"
+              "500:application/json": "json"
             },
             "responseSchemas": {
               "200:application/json": {
@@ -1307,11 +1878,42 @@
                   "string"
                 ]
               },
-              "500:text/plain": {
-                "example": "a string",
-                "title": "String",
+              "500:application/json": {
+                "properties": {
+                  "incompleteEntities": {
+                    "items": {
+                      "example": "a string",
+                      "title": "String",
+                      "type": [
+                        "string"
+                      ]
+                    },
+                    "type": [
+                      "array"
+                    ]
+                  },
+                  "message": {
+                    "example": "a string",
+                    "title": "String",
+                    "type": [
+                      "string"
+                    ]
+                  },
+                  "reference": {
+                    "example": "a string",
+                    "title": "String",
+                    "type": [
+                      "string"
+                    ]
+                  }
+                },
+                "required": [
+                  "message",
+                  "reference",
+                  "incompleteEntities"
+                ],
                 "type": [
-                  "string"
+                  "object"
                 ]
               }
             },
@@ -1431,13 +2033,44 @@
             "500": {
               "description": "Internal Server Error",
               "content": {
-                "text/plain": {
+                "application/json": {
                   "schema": {
                     "type": [
-                      "string"
+                      "object"
                     ],
-                    "title": "String",
-                    "example": "a string"
+                    "properties": {
+                      "message": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "reference": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "incompleteEntities": {
+                        "type": [
+                          "array"
+                        ],
+                        "items": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "message",
+                      "reference",
+                      "incompleteEntities"
+                    ]
                   }
                 }
               }
@@ -1468,7 +2101,7 @@
               "401:text/plain": "text",
               "403:text/plain": "text",
               "404:text/plain": "text",
-              "500:text/plain": "text"
+              "500:application/json": "json"
             },
             "responseSchemas": {
               "200:application/json": {
@@ -1523,11 +2156,42 @@
                   "string"
                 ]
               },
-              "500:text/plain": {
-                "example": "a string",
-                "title": "String",
+              "500:application/json": {
+                "properties": {
+                  "incompleteEntities": {
+                    "items": {
+                      "example": "a string",
+                      "title": "String",
+                      "type": [
+                        "string"
+                      ]
+                    },
+                    "type": [
+                      "array"
+                    ]
+                  },
+                  "message": {
+                    "example": "a string",
+                    "title": "String",
+                    "type": [
+                      "string"
+                    ]
+                  },
+                  "reference": {
+                    "example": "a string",
+                    "title": "String",
+                    "type": [
+                      "string"
+                    ]
+                  }
+                },
+                "required": [
+                  "message",
+                  "reference",
+                  "incompleteEntities"
+                ],
                 "type": [
-                  "string"
+                  "object"
                 ]
               }
             },
@@ -1927,6 +2591,1086 @@
             "router": "internal",
             "service": "iam"
           }
+        }
+      },
+      "/api/demo-sandbox": {
+        "get": {
+          "tags": [
+            "api/demo-sandbox"
+          ],
+          "summary": "Demo Sandbox Status: Whether sandboxes can be started here, how long one lives, and the sandbox the signed-in visitor is in",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "enabled": {
+                        "type": [
+                          "boolean"
+                        ],
+                        "title": "Boolean",
+                        "example": true
+                      },
+                      "lifetimeMinutes": {
+                        "type": [
+                          "number"
+                        ],
+                        "title": "Number",
+                        "example": 123
+                      },
+                      "sandbox": {
+                        "type": [
+                          "object"
+                        ],
+                        "properties": {
+                          "sandboxId": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          },
+                          "role": {
+                            "type": [
+                              "string"
+                            ],
+                            "enum": [
+                              "maple",
+                              "harbor",
+                              "both"
+                            ]
+                          },
+                          "expiresAt": {
+                            "type": [
+                              "string"
+                            ],
+                            "title": "String",
+                            "example": "a string"
+                          },
+                          "lifetimeMinutes": {
+                            "type": [
+                              "number"
+                            ],
+                            "title": "Number",
+                            "example": 123
+                          }
+                        },
+                        "required": [
+                          "sandboxId",
+                          "role",
+                          "expiresAt",
+                          "lifetimeMinutes"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "enabled",
+                      "lifetimeMinutes"
+                    ]
+                  }
+                }
+              },
+              "headers": {
+                "Cache-Control": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                },
+                "Set-Cookie": {
+                  "schema": {
+                    "type": [
+                      "array"
+                    ],
+                    "items": {
+                      "type": [
+                        "string"
+                      ],
+                      "title": "String",
+                      "example": "a string"
+                    }
+                  }
+                },
+                "Retry-After": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "post": {
+          "tags": [
+            "api/demo-sandbox"
+          ],
+          "summary": "Start Demo Sandbox: Makes a private copy of the demo clinics and signs the visitor in as the person they picked; no password or sign-up",
+          "parameters": [],
+          "responses": {
+            "201": {
+              "description": "Created",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "sandboxId": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "role": {
+                        "type": [
+                          "string"
+                        ],
+                        "enum": [
+                          "maple",
+                          "harbor",
+                          "both"
+                        ]
+                      },
+                      "expiresAt": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "lifetimeMinutes": {
+                        "type": [
+                          "number"
+                        ],
+                        "title": "Number",
+                        "example": 123
+                      }
+                    },
+                    "required": [
+                      "sandboxId",
+                      "role",
+                      "expiresAt",
+                      "lifetimeMinutes"
+                    ]
+                  }
+                }
+              },
+              "headers": {
+                "Cache-Control": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                },
+                "Set-Cookie": {
+                  "schema": {
+                    "type": [
+                      "array"
+                    ],
+                    "items": {
+                      "type": [
+                        "string"
+                      ],
+                      "title": "String",
+                      "example": "a string"
+                    }
+                  }
+                },
+                "Retry-After": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              },
+              "headers": {
+                "Cache-Control": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                },
+                "Set-Cookie": {
+                  "schema": {
+                    "type": [
+                      "array"
+                    ],
+                    "items": {
+                      "type": [
+                        "string"
+                      ],
+                      "title": "String",
+                      "example": "a string"
+                    }
+                  }
+                },
+                "Retry-After": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              },
+              "headers": {
+                "Cache-Control": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                },
+                "Set-Cookie": {
+                  "schema": {
+                    "type": [
+                      "array"
+                    ],
+                    "items": {
+                      "type": [
+                        "string"
+                      ],
+                      "title": "String",
+                      "example": "a string"
+                    }
+                  }
+                },
+                "Retry-After": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "429": {
+              "description": "Too Many Requests",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              },
+              "headers": {
+                "Cache-Control": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                },
+                "Set-Cookie": {
+                  "schema": {
+                    "type": [
+                      "array"
+                    ],
+                    "items": {
+                      "type": [
+                        "string"
+                      ],
+                      "title": "String",
+                      "example": "a string"
+                    }
+                  }
+                },
+                "Retry-After": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "502": {
+              "description": "Bad Gateway",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              },
+              "headers": {
+                "Cache-Control": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                },
+                "Set-Cookie": {
+                  "schema": {
+                    "type": [
+                      "array"
+                    ],
+                    "items": {
+                      "type": [
+                        "string"
+                      ],
+                      "title": "String",
+                      "example": "a string"
+                    }
+                  }
+                },
+                "Retry-After": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": [
+                    "object"
+                  ],
+                  "properties": {
+                    "role": {
+                      "type": [
+                        "string"
+                      ],
+                      "enum": [
+                        "maple",
+                        "harbor",
+                        "both"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "role"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/demo-sandbox/switch": {
+        "post": {
+          "tags": [
+            "api/demo-sandbox"
+          ],
+          "summary": "Switch Demo Sandbox Role: Signs the visitor in as another of their own sandbox's three people",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "sandboxId": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "role": {
+                        "type": [
+                          "string"
+                        ],
+                        "enum": [
+                          "maple",
+                          "harbor",
+                          "both"
+                        ]
+                      },
+                      "expiresAt": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "lifetimeMinutes": {
+                        "type": [
+                          "number"
+                        ],
+                        "title": "Number",
+                        "example": 123
+                      }
+                    },
+                    "required": [
+                      "sandboxId",
+                      "role",
+                      "expiresAt",
+                      "lifetimeMinutes"
+                    ]
+                  }
+                }
+              },
+              "headers": {
+                "Cache-Control": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                },
+                "Set-Cookie": {
+                  "schema": {
+                    "type": [
+                      "array"
+                    ],
+                    "items": {
+                      "type": [
+                        "string"
+                      ],
+                      "title": "String",
+                      "example": "a string"
+                    }
+                  }
+                },
+                "Retry-After": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              },
+              "headers": {
+                "Cache-Control": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                },
+                "Set-Cookie": {
+                  "schema": {
+                    "type": [
+                      "array"
+                    ],
+                    "items": {
+                      "type": [
+                        "string"
+                      ],
+                      "title": "String",
+                      "example": "a string"
+                    }
+                  }
+                },
+                "Retry-After": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              },
+              "headers": {
+                "Cache-Control": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                },
+                "Set-Cookie": {
+                  "schema": {
+                    "type": [
+                      "array"
+                    ],
+                    "items": {
+                      "type": [
+                        "string"
+                      ],
+                      "title": "String",
+                      "example": "a string"
+                    }
+                  }
+                },
+                "Retry-After": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": [
+                    "object"
+                  ],
+                  "properties": {
+                    "role": {
+                      "type": [
+                        "string"
+                      ],
+                      "enum": [
+                        "maple",
+                        "harbor",
+                        "both"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "role"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "/internal/demo-sandbox/due": {
+        "post": {
+          "tags": [
+            "internal/demo-sandbox"
+          ],
+          "summary": "Due Demo Sandboxes: Ends every sandbox whose time is up (signing everyone in it out) and lists the ended ones whose data is still there",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "sandboxes": {
+                        "type": [
+                          "array"
+                        ],
+                        "items": {
+                          "type": [
+                            "object"
+                          ],
+                          "properties": {
+                            "sandboxId": {
+                              "type": [
+                                "string"
+                              ],
+                              "title": "String",
+                              "example": "a string"
+                            },
+                            "organizationIds": {
+                              "type": [
+                                "array"
+                              ],
+                              "items": {
+                                "type": [
+                                  "string"
+                                ],
+                                "title": "String",
+                                "example": "a string"
+                              }
+                            },
+                            "userIds": {
+                              "type": [
+                                "array"
+                              ],
+                              "items": {
+                                "type": [
+                                  "string"
+                                ],
+                                "title": "String",
+                                "example": "a string"
+                              }
+                            }
+                          },
+                          "required": [
+                            "sandboxId",
+                            "organizationIds",
+                            "userIds"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "sandboxes"
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": [
+                    "object"
+                  ],
+                  "properties": {
+                    "limit": {
+                      "type": [
+                        "number"
+                      ],
+                      "title": "Number",
+                      "example": 123
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "Authorization": []
+            }
+          ]
+        }
+      },
+      "/internal/demo-sandbox/purge-accounts": {
+        "post": {
+          "tags": [
+            "internal/demo-sandbox"
+          ],
+          "summary": "Purge Demo Sandbox Accounts: Deletes an ended sandbox's sign-ins and clinics once every other service has deleted its rows, and records the purge",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "rows": {
+                        "type": [
+                          "object"
+                        ],
+                        "additionalProperties": {
+                          "type": [
+                            "number"
+                          ],
+                          "title": "Number",
+                          "example": 123
+                        }
+                      }
+                    },
+                    "required": [
+                      "rows"
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": [
+                    "object"
+                  ],
+                  "properties": {
+                    "sandboxId": {
+                      "type": [
+                        "string"
+                      ],
+                      "title": "String",
+                      "example": "a string"
+                    },
+                    "report": {
+                      "type": [
+                        "object"
+                      ],
+                      "additionalProperties": {
+                        "type": [
+                          "object"
+                        ],
+                        "additionalProperties": {
+                          "type": [
+                            "number"
+                          ],
+                          "title": "Number",
+                          "example": 123
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "sandboxId",
+                    "report"
+                  ]
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "Authorization": []
+            }
+          ]
         }
       }
     }

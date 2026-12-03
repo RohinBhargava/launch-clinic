@@ -16,6 +16,10 @@
     },
     "tags": [
       {
+        "name": "health",
+        "description": "Health Operations"
+      },
+      {
         "name": "assistant",
         "description": "Assistant Operations"
       },
@@ -26,10 +30,157 @@
       {
         "name": "compliance",
         "description": "Compliance Operations"
+      },
+      {
+        "name": "internal/demo-sandbox",
+        "description": "Internal/demo-sandbox Operations"
       }
     ],
     "servers": [],
     "paths": {
+      "/health/ready": {
+        "get": {
+          "tags": [
+            "health"
+          ],
+          "summary": "Readiness: Ready when the database answers within 2 seconds; 503 otherwise",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "service": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "status": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "checks": {
+                        "type": [
+                          "object"
+                        ],
+                        "additionalProperties": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "service",
+                      "status",
+                      "checks"
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "Service Unavailable",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "service": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "status": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "checks": {
+                        "type": [
+                          "object"
+                        ],
+                        "additionalProperties": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "service",
+                      "status",
+                      "checks"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "/assistant": {
         "get": {
           "tags": [
@@ -334,8 +485,8 @@
                       "type": [
                         "string"
                       ],
-                      "title": "String",
-                      "example": "a string"
+                      "minLength": 1,
+                      "maxLength": 4000
                     }
                   },
                   "required": [
@@ -364,8 +515,8 @@
             "requestSchema": {
               "properties": {
                 "message": {
-                  "example": "a string",
-                  "title": "String",
+                  "maxLength": 4000,
+                  "minLength": 1,
                   "type": [
                     "string"
                   ]
@@ -403,6 +554,323 @@
                 ],
                 "type": [
                   "object"
+                ]
+              },
+              "400:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "401:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "403:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "404:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              },
+              "500:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
+                ]
+              }
+            },
+            "router": "assistant",
+            "service": "assistant"
+          }
+        }
+      },
+      "/assistant/client-errors": {
+        "post": {
+          "tags": [
+            "assistant"
+          ],
+          "summary": "Report Client Error: Records an error the web app hit in the browser",
+          "parameters": [],
+          "responses": {
+            "202": {
+              "description": "Accepted",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "assistant.reportClientError",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": [
+                    "object"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "type": [
+                        "string"
+                      ],
+                      "enum": [
+                        "render",
+                        "uncaught",
+                        "rejection"
+                      ]
+                    },
+                    "name": {
+                      "type": [
+                        "string"
+                      ],
+                      "maxLength": 120
+                    },
+                    "fingerprint": {
+                      "type": [
+                        "string"
+                      ],
+                      "pattern": "^[0-9a-f]{16}$"
+                    },
+                    "stack": {
+                      "type": [
+                        "string"
+                      ],
+                      "maxLength": 4000
+                    },
+                    "componentStack": {
+                      "type": [
+                        "string"
+                      ],
+                      "maxLength": 4000
+                    },
+                    "route": {
+                      "type": [
+                        "string"
+                      ],
+                      "maxLength": 200
+                    },
+                    "release": {
+                      "type": [
+                        "string"
+                      ],
+                      "maxLength": 64
+                    },
+                    "tags": {
+                      "type": [
+                        "array"
+                      ],
+                      "items": {
+                        "type": [
+                          "string"
+                        ],
+                        "maxLength": 64
+                      },
+                      "maxItems": 10
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "name",
+                    "fingerprint",
+                    "route"
+                  ]
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "Authorization": []
+            }
+          ],
+          "x-forklaunch-operation": {
+            "clientPath": [
+              "assistant",
+              "assistantReportClientError"
+            ],
+            "format": "forklaunch.sdk-operation.v1",
+            "method": "POST",
+            "operation": "assistantReportClientError",
+            "path": "/assistant/client-errors",
+            "requestContentType": "application/json",
+            "requestKind": "json",
+            "requestSchema": {
+              "properties": {
+                "componentStack": {
+                  "maxLength": 4000,
+                  "type": [
+                    "string"
+                  ]
+                },
+                "fingerprint": {
+                  "pattern": "^[0-9a-f]{16}$",
+                  "type": [
+                    "string"
+                  ]
+                },
+                "kind": {
+                  "enum": [
+                    "render",
+                    "uncaught",
+                    "rejection"
+                  ],
+                  "type": [
+                    "string"
+                  ]
+                },
+                "name": {
+                  "maxLength": 120,
+                  "type": [
+                    "string"
+                  ]
+                },
+                "release": {
+                  "maxLength": 64,
+                  "type": [
+                    "string"
+                  ]
+                },
+                "route": {
+                  "maxLength": 200,
+                  "type": [
+                    "string"
+                  ]
+                },
+                "stack": {
+                  "maxLength": 4000,
+                  "type": [
+                    "string"
+                  ]
+                },
+                "tags": {
+                  "items": {
+                    "maxLength": 64,
+                    "type": [
+                      "string"
+                    ]
+                  },
+                  "maxItems": 10,
+                  "type": [
+                    "array"
+                  ]
+                }
+              },
+              "required": [
+                "kind",
+                "name",
+                "fingerprint",
+                "route"
+              ],
+              "type": [
+                "object"
+              ]
+            },
+            "responseHeaders": {},
+            "responseKinds": {
+              "202:text/plain": "text",
+              "400:text/plain": "text",
+              "401:text/plain": "text",
+              "403:text/plain": "text",
+              "404:text/plain": "text",
+              "500:text/plain": "text"
+            },
+            "responseSchemas": {
+              "202:text/plain": {
+                "example": "a string",
+                "title": "String",
+                "type": [
+                  "string"
                 ]
               },
               "400:text/plain": {
@@ -959,22 +1427,19 @@
                       "type": [
                         "string"
                       ],
-                      "title": "String",
-                      "example": "a string"
+                      "maxLength": 4000
                     },
                     "continuation": {
                       "type": [
                         "string"
                       ],
-                      "title": "String",
-                      "example": "a string"
+                      "maxLength": 4000
                     },
                     "decision": {
                       "type": [
                         "string"
                       ],
-                      "title": "String",
-                      "example": "a string"
+                      "maxLength": 64
                     }
                   }
                 }
@@ -1124,6 +1589,49 @@
                 }
               }
             },
+            "429": {
+              "description": "Too Many Requests",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              },
+              "headers": {
+                "Content-Type": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                },
+                "Cache-Control": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                },
+                "X-Accel-Buffering": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
             "500": {
               "description": "Internal Server Error",
               "content": {
@@ -1152,22 +1660,19 @@
                       "type": [
                         "string"
                       ],
-                      "title": "String",
-                      "example": "a string"
+                      "maxLength": 4000
                     },
                     "continuation": {
                       "type": [
                         "string"
                       ],
-                      "title": "String",
-                      "example": "a string"
+                      "maxLength": 4000
                     },
                     "decision": {
                       "type": [
                         "string"
                       ],
-                      "title": "String",
-                      "example": "a string"
+                      "maxLength": 64
                     }
                   }
                 }
@@ -1186,7 +1691,7 @@
           "tags": [
             "compliance"
           ],
-          "summary": "EraseUserData: Erases all PII/PHI/PCI data for a user (GDPR Art. 17)",
+          "summary": "EraseUserData: Erases a user's PII/PHI/PCI data in the caller's clinic, with cached copies (GDPR Art. 17)",
           "parameters": [
             {
               "name": "userId",
@@ -1196,8 +1701,7 @@
                 "type": [
                   "string"
                 ],
-                "title": "String",
-                "example": "a string"
+                "maxLength": 64
               }
             }
           ],
@@ -1298,13 +1802,44 @@
             "500": {
               "description": "Internal Server Error",
               "content": {
-                "text/plain": {
+                "application/json": {
                   "schema": {
                     "type": [
-                      "string"
+                      "object"
                     ],
-                    "title": "String",
-                    "example": "a string"
+                    "properties": {
+                      "message": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "referenceId": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "incompleteEntities": {
+                        "type": [
+                          "array"
+                        ],
+                        "items": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "message",
+                      "referenceId",
+                      "incompleteEntities"
+                    ]
                   }
                 }
               }
@@ -1335,7 +1870,7 @@
               "401:text/plain": "text",
               "403:text/plain": "text",
               "404:text/plain": "text",
-              "500:text/plain": "text"
+              "500:application/json": "json"
             },
             "responseSchemas": {
               "200:application/json": {
@@ -1396,11 +1931,42 @@
                   "string"
                 ]
               },
-              "500:text/plain": {
-                "example": "a string",
-                "title": "String",
+              "500:application/json": {
+                "properties": {
+                  "incompleteEntities": {
+                    "items": {
+                      "example": "a string",
+                      "title": "String",
+                      "type": [
+                        "string"
+                      ]
+                    },
+                    "type": [
+                      "array"
+                    ]
+                  },
+                  "message": {
+                    "example": "a string",
+                    "title": "String",
+                    "type": [
+                      "string"
+                    ]
+                  },
+                  "referenceId": {
+                    "example": "a string",
+                    "title": "String",
+                    "type": [
+                      "string"
+                    ]
+                  }
+                },
+                "required": [
+                  "message",
+                  "referenceId",
+                  "incompleteEntities"
+                ],
                 "type": [
-                  "string"
+                  "object"
                 ]
               }
             },
@@ -1414,7 +1980,7 @@
           "tags": [
             "compliance"
           ],
-          "summary": "ExportUserData: Exports all PII/PHI/PCI data for a user (GDPR Art. 20)",
+          "summary": "ExportUserData: Exports a user's PII/PHI/PCI data in the caller's clinic (GDPR Art. 20)",
           "parameters": [
             {
               "name": "userId",
@@ -1424,8 +1990,7 @@
                 "type": [
                   "string"
                 ],
-                "title": "String",
-                "example": "a string"
+                "maxLength": 64
               }
             }
           ],
@@ -1520,13 +2085,44 @@
             "500": {
               "description": "Internal Server Error",
               "content": {
-                "text/plain": {
+                "application/json": {
                   "schema": {
                     "type": [
-                      "string"
+                      "object"
                     ],
-                    "title": "String",
-                    "example": "a string"
+                    "properties": {
+                      "message": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "referenceId": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "incompleteEntities": {
+                        "type": [
+                          "array"
+                        ],
+                        "items": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "message",
+                      "referenceId",
+                      "incompleteEntities"
+                    ]
                   }
                 }
               }
@@ -1557,7 +2153,7 @@
               "401:text/plain": "text",
               "403:text/plain": "text",
               "404:text/plain": "text",
-              "500:text/plain": "text"
+              "500:application/json": "json"
             },
             "responseSchemas": {
               "200:application/json": {
@@ -1612,17 +2208,221 @@
                   "string"
                 ]
               },
-              "500:text/plain": {
-                "example": "a string",
-                "title": "String",
+              "500:application/json": {
+                "properties": {
+                  "incompleteEntities": {
+                    "items": {
+                      "example": "a string",
+                      "title": "String",
+                      "type": [
+                        "string"
+                      ]
+                    },
+                    "type": [
+                      "array"
+                    ]
+                  },
+                  "message": {
+                    "example": "a string",
+                    "title": "String",
+                    "type": [
+                      "string"
+                    ]
+                  },
+                  "referenceId": {
+                    "example": "a string",
+                    "title": "String",
+                    "type": [
+                      "string"
+                    ]
+                  }
+                },
+                "required": [
+                  "message",
+                  "referenceId",
+                  "incompleteEntities"
+                ],
                 "type": [
-                  "string"
+                  "object"
                 ]
               }
             },
             "router": "compliance",
             "service": "assistant"
           }
+        }
+      },
+      "/internal/demo-sandbox/purge": {
+        "post": {
+          "tags": [
+            "internal/demo-sandbox"
+          ],
+          "summary": "Purge Demo Sandbox: Deletes one ended demo sandbox's rows from this service (never audit rows); called by the sandbox sweep",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "service": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "rows": {
+                        "type": [
+                          "object"
+                        ],
+                        "additionalProperties": {
+                          "type": [
+                            "number"
+                          ],
+                          "title": "Number",
+                          "example": 123
+                        }
+                      }
+                    },
+                    "required": [
+                      "service",
+                      "rows"
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": [
+                    "object"
+                  ],
+                  "properties": {
+                    "sandboxId": {
+                      "type": [
+                        "string"
+                      ],
+                      "title": "String",
+                      "example": "a string"
+                    },
+                    "organizationIds": {
+                      "type": [
+                        "array"
+                      ],
+                      "items": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      }
+                    },
+                    "userIds": {
+                      "type": [
+                        "array"
+                      ],
+                      "items": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "sandboxId",
+                    "organizationIds",
+                    "userIds"
+                  ]
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "Authorization": []
+            }
+          ]
         }
       }
     }
