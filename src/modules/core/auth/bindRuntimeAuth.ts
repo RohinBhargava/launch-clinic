@@ -224,8 +224,7 @@ export function bindRuntimeAuth(
     const maxSkewMs = credentials.maxSkewMs;
     if (maxSkewMs === undefined) delete credentials.maxSkewMs;
     const nonceStore = credentials.nonceStore as
-      | Record<string, unknown>
-      | undefined;
+      Record<string, unknown> | undefined;
     if (nonceStore === undefined) delete credentials.nonceStore;
     if (
       keys.some(
