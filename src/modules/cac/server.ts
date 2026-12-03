@@ -94,7 +94,6 @@ function fromIam(
 const app = forklaunchExpress(schemaValidator, openTelemetryCollector, {
   cors: 'environment',
   // The API reference is served outside production only.
-  ...(apiDocsEnabled() ? {} : { openapi: false as const }),
   auth: {
     surfacePermissions: fromIam(createSurfacePermissions),
     surfaceRoles: fromIam(createSurfaceRoles)

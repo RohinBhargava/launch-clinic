@@ -85,7 +85,6 @@ async function startServer() {
   const app = forklaunchExpress(SchemaValidator(), openTelemetryCollector, {
     cors: 'environment',
     // The API reference is served outside production only.
-    ...(apiDocsEnabled() ? {} : { openapi: false as const }),
     auth: rememberCallerRoles(authOptions)
   });
   //! resolves the protocol, host, port, and version from the configuration

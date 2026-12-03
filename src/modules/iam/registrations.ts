@@ -245,7 +245,7 @@ const expressApplicationOptions = serviceDependencies.chain({
                 ]
               }
             }
-          : { openapi: false as const })
+          : {})
       };
 
       return options;

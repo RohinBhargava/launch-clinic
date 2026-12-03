@@ -54,7 +54,6 @@ const [surfaceRoles, surfacePermissions] = await Promise.all([
 const app = forklaunchExpress(schemaValidator, openTelemetryCollector, {
   cors: 'environment',
   // The API reference is served outside production only.
-  ...(apiDocsEnabled() ? {} : { openapi: false as const }),
   auth: { surfaceRoles, surfacePermissions }
 });
 
