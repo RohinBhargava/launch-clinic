@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { forgetToken } from './api';
+import { noteFailure } from './failures';
 import type { DemoRole } from './demo';
 
 /* "Try the demo": a private sandbox per visitor.
@@ -62,8 +63,9 @@ export function loadSandboxStatus(force = false): Promise<SandboxStatus> {
       listeners.forEach(listener => listener(status));
       return status;
     },
-    () => {
+    error => {
       loading = null;
+      noteFailure('demo sandbox status; showing the password sign-in only', error);
       // Unreachable or an older IAM: behave as if there were no sandboxes.
       const off = { enabled: false, lifetimeMinutes: 0 };
       latest = off;

@@ -20,7 +20,7 @@ export async function purgeSandboxShoppers(
     { customerId: { $in: userIds } },
     { fields: ['id'] }
   );
-  return purgeRows(em, [
+  return purgeRows({ shared: em }, [
     { property: 'orderId', values: orders.map((order) => order.id) },
     { property: 'customerId', values: userIds }
   ]);

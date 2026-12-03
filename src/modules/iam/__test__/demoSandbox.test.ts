@@ -2,6 +2,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { isSandboxEmail } from '@launch-clinic/core';
 import type { EntityManager } from '@mikro-orm/core';
+import { wrapEmWithTenantContext } from '@forklaunch/core/persistence';
 import type * as SandboxServiceModule from '../domain/services/demoSandbox.service';
 import type * as SandboxEntityModule from '../persistence/entities/demoSandbox.entity';
 import {
@@ -37,14 +38,30 @@ describe('demo sandboxes (IAM)', () => {
       typeof SandboxServiceModule.DemoSandboxService
     >[2]['limits']
   ) =>
-    new DemoSandboxService(auth, () => orm.em.fork() as EntityManager, {
-      enabled: true,
-      hmacSecretKey: process.env.HMAC_SECRET_KEY as string,
-      visitsUrl,
-      log: () => undefined,
-      now: () => clock,
-      limits
-    });
+    new DemoSandboxService(
+      auth,
+      {
+        // Bound as IAM's controller binds them.
+        shared: () =>
+          wrapEmWithTenantContext(
+            orm.em.fork(),
+            'iam:identity-service:v1'
+          ) as EntityManager,
+        forTenant: (organizationId) =>
+          wrapEmWithTenantContext(
+            orm.em.fork(),
+            organizationId
+          ) as EntityManager
+      },
+      {
+        enabled: true,
+        hmacSecretKey: process.env.HMAC_SECRET_KEY as string,
+        visitsUrl,
+        log: () => undefined,
+        now: () => clock,
+        limits
+      }
+    );
 
   const request = (path: string, body: unknown, cookie: string) =>
     auth.handler(
@@ -203,6 +220,104 @@ describe('demo sandboxes (IAM)', () => {
       .findOneOrFail(DemoSandbox, started.sandboxId);
     const session = await sessionOf(cookieOf(switched.cookies));
     expect(session?.user.id).toBe(row.bothUserId);
+    expect(await sessionOf(cookie)).toBeNull();
+  });
+
+  it('switching gives the target a new password and ends every session of both people', async () => {
+    const started = await service().start({
+      role: 'maple',
+      clientAddress: '203.0.113.1'
+    });
+    const row = await orm.em
+      .fork()
+      .findOneOrFail(DemoSandbox, started.sandboxId);
+    const { withAuthEncryptionPolicy } =
+      await import('../domain/utils/authEncryptionPolicy.util');
+    // Another device signed in as each of them.
+    const other = await withAuthEncryptionPolicy(async () => {
+      const { internalAdapter } = await auth.$context;
+      return {
+        maple: await internalAdapter.createSession(row.mapleUserId!),
+        nurse: await internalAdapter.createSession(row.bothUserId!)
+      };
+    });
+    const live = async (token: string) =>
+      withAuthEncryptionPolicy(async () =>
+        Boolean(await (await auth.$context).internalAdapter.findSession(token))
+      );
+    expect(await live(other.maple.token)).toBe(true);
+    await service().switchRole(
+      new Headers({ cookie: cookieOf(started.cookies) }),
+      'both'
+    );
+    expect(await live(other.maple.token)).toBe(false);
+    expect(await live(other.nurse.token)).toBe(false);
+  });
+
+  it('switches only within the caller’s own sandbox, and only for someone signed in to one', async () => {
+    const SandboxModule =
+      await import('../domain/services/demoSandbox.service');
+    // No session: refused as unauthenticated.
+    await expect(
+      service().switchRole(new Headers(), 'harbor')
+    ).rejects.toBeInstanceOf(SandboxModule.DemoSandboxUnauthorizedError);
+
+    const mine = await service().start({
+      role: 'maple',
+      clientAddress: '203.0.113.1'
+    });
+    const theirs = await service().start({
+      role: 'maple',
+      clientAddress: '203.0.113.2'
+    });
+    const myRow = await orm.em
+      .fork()
+      .findOneOrFail(DemoSandbox, mine.sandboxId);
+    const theirRow = await orm.em
+      .fork()
+      .findOneOrFail(DemoSandbox, theirs.sandboxId);
+    // The caller names a person; the user is looked up in the caller's own
+    // sandbox, so the same request from each caller lands in their own.
+    const switched = await service().switchRole(
+      new Headers({ cookie: cookieOf(mine.cookies) }),
+      'harbor'
+    );
+    const session = await sessionOf(cookieOf(switched.cookies));
+    expect(session?.user.id).toBe(myRow.harborUserId);
+    expect([
+      theirRow.mapleUserId,
+      theirRow.harborUserId,
+      theirRow.bothUserId
+    ]).not.toContain(session?.user.id);
+    // And nothing about the other sandbox's people changed.
+    expect(await sessionOf(cookieOf(theirs.cookies))).not.toBeNull();
+  });
+
+  it('the nightly reset of the shared demo ends sessions when it restores a password', async () => {
+    Object.assign(process.env, {
+      DEMO_MAPLE_PASSWORD: 'first-maple-password',
+      DEMO_HARBOR_PASSWORD: 'first-harbor-password',
+      DEMO_BOTH_PASSWORD: 'first-both-password'
+    });
+    const { DemoSeedService } =
+      await import('../domain/services/demoSeed.service');
+    await new DemoSeedService(auth).seed();
+    const { withAuthEncryptionPolicy } =
+      await import('../domain/utils/authEncryptionPolicy.util');
+    const signedIn = await withAuthEncryptionPolicy(() =>
+      auth.api.signInEmail({
+        body: {
+          email: 'maple.frontdesk@example.com',
+          password: 'first-maple-password'
+        },
+        returnHeaders: true
+      })
+    );
+    const cookie = cookieOf(signedIn.headers.getSetCookie());
+    expect(await sessionOf(cookie)).not.toBeNull();
+    process.env.DEMO_MAPLE_PASSWORD = 'second-maple-password';
+    const result = await new DemoSeedService(auth).seed();
+    expect(result.passwordsRestored).toBe(1);
     expect(await sessionOf(cookie)).toBeNull();
   });
 

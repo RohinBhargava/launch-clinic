@@ -45,14 +45,15 @@ export function createSandboxPurgeRouter<
   Metrics extends MetricsDefinition
 >(options: {
   service: string;
-  entityManager: () => EntityManager;
+  /**
+   * An entity manager bound to one clinic, from the service's own DI factory
+   * (`scopedResolver(tokens.EntityManager)({ context: { tenantId } })`).
+   */
+  entityManagerFor: (organizationId: string) => EntityManager;
   hmacSecretKey: string;
   openTelemetryCollector: OpenTelemetryCollector<Metrics>;
   /** Rows that do not carry the clinic, found some other way (by user id). */
-  extra?: (
-    em: EntityManager,
-    request: SandboxPurgeRequest
-  ) => Promise<PurgeCounts>;
+  extra?: (request: SandboxPurgeRequest) => Promise<PurgeCounts>;
 }) {
   const purge = handlers.post(
     schemaValidator,
@@ -67,18 +68,20 @@ export function createSandboxPurgeRouter<
       responses: { 200: SandboxPurgeResponseSchema }
     },
     async (req, res) => {
-      const em = options.entityManager();
       const request = req.body as SandboxPurgeRequest;
       const rows: PurgeCounts = {
-        ...(options.extra ? await options.extra(em, request) : {})
+        ...(options.extra ? await options.extra(request) : {})
       };
-      const byClinic = await purgeRows(em, [
-        {
-          property: 'organizationId',
-          values: request.organizationIds,
-          tenant: true
-        }
-      ]);
+      const byClinic = await purgeRows(
+        { forTenant: options.entityManagerFor },
+        [
+          {
+            property: 'organizationId',
+            values: request.organizationIds,
+            tenant: true
+          }
+        ]
+      );
       for (const [table, count] of Object.entries(byClinic))
         rows[table] = (rows[table] ?? 0) + count;
       options.openTelemetryCollector.info('Demo sandbox purged', {

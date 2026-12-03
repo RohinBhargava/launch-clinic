@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { messageOf } from './api';
+import { noteFailure } from './failures';
 import { switchClinic, type useClinics } from './clinic';
 import { productName, dataMapUrl, reportCardUrl } from './product';
 import { ForkLaunchMark, Icon, type IconName } from './brand';
@@ -15,10 +16,13 @@ export const ClinicsContext = createContext<Clinics | null>(null);
 const useShellClinics = () => useContext(ClinicsContext);
 
 // ---- storage: a convenience only, so every read and write may fail --------------
+// A private window or blocked site data makes these throw; the page works
+// without them, and the failure is noted rather than lost.
 export const remembered = (key: string) => {
   try {
     return window.localStorage.getItem(key);
-  } catch {
+  } catch (error) {
+    noteFailure(`read saved setting ${key}; using the default`, error);
     return null;
   }
 };
@@ -26,8 +30,8 @@ export const remember = (key: string, value: string | null) => {
   try {
     if (value === null) window.localStorage.removeItem(key);
     else window.localStorage.setItem(key, value);
-  } catch {
-    /* private window or blocked storage: nothing to keep */
+  } catch (error) {
+    noteFailure(`save setting ${key}; it lasts until the page closes`, error);
   }
 };
 

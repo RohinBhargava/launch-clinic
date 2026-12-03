@@ -1,4 +1,10 @@
-import { array, number, string } from '@forklaunch/validator/zod';
+import {
+  array,
+  boolean,
+  number,
+  optional,
+  string
+} from '@forklaunch/validator/zod';
 
 // Shared by runtime handlers and the build-time exporter. Keep this module free
 // of registrations, environment access, database connections and server imports.
@@ -37,6 +43,8 @@ export const demoSandboxContract = {
       access: 'public',
       responses: {
         200: {
+          // Another sweep was still running, so this one did nothing.
+          skipped: optional(boolean),
           due: number,
           purged: number,
           failed: array({ sandboxId: string, error: string }),

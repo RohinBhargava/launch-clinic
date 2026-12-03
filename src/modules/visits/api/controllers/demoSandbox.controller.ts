@@ -13,12 +13,14 @@ const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
 const HMAC_SECRET_KEY = ci.resolve(tokens.HMAC_SECRET_KEY);
 const SCHEDULE_SECRET = ci.resolve(tokens.FORKLAUNCH_SCHEDULE_SECRET);
 const DEMO_SEED_SECRET = ci.resolve(tokens.DEMO_SEED_SECRET);
-// Not bound to a clinic: the seed and the purge bind each sandbox clinic
-// themselves, one at a time.
+// The seed and the purge work one sandbox clinic at a time, each through a
+// manager this factory binds to that clinic.
 const entityManagerFactory = ci.scopedResolver(tokens.EntityMgr);
+const entityManagerFor = (organizationId: string) =>
+  entityManagerFactory({ context: { tenantId: organizationId } });
 
 const service = () =>
-  new DemoSandboxService(entityManagerFactory(), openTelemetryCollector, {
+  new DemoSandboxService(entityManagerFor, openTelemetryCollector, {
     iamUrl: ci.resolve(tokens.IAM_URL),
     urls: {
       cac: ci.resolve(tokens.CAC_URL),
@@ -77,6 +79,6 @@ export const sweepDemoSandboxes = handlers.post(
       res.status(401).send('Not a scheduled call');
       return;
     }
-    res.status(200).json(await service().sweep());
+    res.status(200).json(await service().sweepExclusively());
   }
 );

@@ -176,6 +176,8 @@ export class DemoSeedService {
           found.user.id,
           await password.hash(person.password)
         );
+        // A password change ends every session signed in with the old one.
+        await internalAdapter.deleteUserSessions(found.user.id);
         result.passwordsRestored++;
       }
     }

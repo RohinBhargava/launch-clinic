@@ -15,12 +15,10 @@ import {
 
 describe('Assistant Routes E2E Tests', () => {
   let orm: TestSetupResult['orm'];
-  
 
   beforeAll(async () => {
     const setup = await setupTestDatabase();
     orm = setup.orm;
-    
   });
 
   beforeEach(async () => {
@@ -36,11 +34,10 @@ describe('Assistant Routes E2E Tests', () => {
 
   describe('GET /assistant - assistantGet', () => {
     it('should handle assistant get request successfully', async () => {
-      const { assistantGetRoute } = await import(
-        '../api/routes/assistant.routes'
-      );
+      const { assistantGetRoute } =
+        await import('../api/routes/assistant.routes');
 
-      const response = await assistantGetRoute.sdk.assistantGet({ 
+      const response = await assistantGetRoute.sdk.assistantGet({
         headers: {
           authorization: `Bearer test-token`
         }
@@ -53,9 +50,8 @@ describe('Assistant Routes E2E Tests', () => {
 
   describe('POST /assistant - assistantPost', () => {
     it('refuses a message with no clinic session', async () => {
-      const { assistantPostRoute } = await import(
-        '../api/routes/assistant.routes'
-      );
+      const { assistantPostRoute } =
+        await import('../api/routes/assistant.routes');
 
       const response = await assistantPostRoute.sdk.assistantPost({
         body: mockAssistantData,
@@ -68,9 +64,8 @@ describe('Assistant Routes E2E Tests', () => {
     });
 
     it('should handle validation errors', async () => {
-      const { assistantPostRoute } = await import(
-        '../api/routes/assistant.routes'
-      );
+      const { assistantPostRoute } =
+        await import('../api/routes/assistant.routes');
 
       const invalidData = {
         message: ''
@@ -88,26 +83,19 @@ describe('Assistant Routes E2E Tests', () => {
         expect(error).toBeDefined();
       }
     });
-    
 
-    it('stores the message encrypted under the sender\'s clinic', async () => {
+    it("stores the message encrypted under the sender's clinic", async () => {
       if (!orm) throw new Error('ORM not initialized');
-      const { wrapEmWithTenantContext } = await import(
-        '@forklaunch/core/persistence'
-      );
-      const { BaseAssistantService } = await import(
-        '../domain/services/assistant.service'
-      );
-      const { AssistantRecord } = await import(
-        '../persistence/entities/assistantRecord.entity'
-      );
+      const { wrapEmWithTenantContext } =
+        await import('@forklaunch/core/persistence');
+      const { BaseAssistantService } =
+        await import('../domain/services/assistant.service');
+      const { AssistantRecord } =
+        await import('../persistence/entities/assistantRecord.entity');
       const organizationId = '00000000-0000-4000-8000-000000000002';
       const em = wrapEmWithTenantContext(orm.em.fork(), organizationId);
       const otel = { info() {}, warn() {}, error() {}, debug() {} };
-      const service = new BaseAssistantService(
-        em as never,
-        otel as never
-      );
+      const service = new BaseAssistantService(em as never, otel as never);
 
       const reply = await service.assistantPost(mockAssistantData, {
         organizationId,
@@ -118,13 +106,18 @@ describe('Assistant Routes E2E Tests', () => {
       const [row] = (await orm.em
         .getConnection()
         .execute(
-          `select "message_sealed", "message", "organization_id" from "assistant_record" where "user_id" = 'user-1'`
-        )) as Array<{ message_sealed: string; message: string; organization_id: string }>;
+          `select "message_sealed", "organization_id" from "assistant_record" where "user_id" = 'user-1'`
+        )) as Array<{ message_sealed: string; organization_id: string }>;
       expect(row.organization_id).toBe(organizationId);
       expect(row.message_sealed).not.toContain(mockAssistantData.message);
-      // Expand/contract: the previous release's plaintext column is kept
-      // current until the contract step drops it.
-      expect(row.message).toBe(mockAssistantData.message);
+      // The contract step dropped the plaintext column: the message is only
+      // ever stored sealed.
+      const plaintext = (await orm.em
+        .getConnection()
+        .execute(
+          `select 1 from information_schema.columns where table_name = 'assistant_record' and column_name = 'message'`
+        )) as unknown[];
+      expect(plaintext).toHaveLength(0);
 
       const records = await wrapEmWithTenantContext(
         orm.em.fork(),
@@ -137,9 +130,11 @@ describe('Assistant Routes E2E Tests', () => {
   describe('retention', () => {
     it('the scheduled retention run deletes assistant messages past their retention period', async () => {
       if (!orm) throw new Error('ORM not initialized');
-      const { wrapEmWithTenantContext } = await import('@forklaunch/core/persistence');
+      const { wrapEmWithTenantContext } =
+        await import('@forklaunch/core/persistence');
       const { RetentionService } = await import('@forklaunch/core/services');
-      const { AssistantRecord } = await import('../persistence/entities/assistantRecord.entity');
+      const { AssistantRecord } =
+        await import('../persistence/entities/assistantRecord.entity');
       const organizationId = '00000000-0000-4000-8000-000000000003';
       const em = wrapEmWithTenantContext(orm.em.fork(), organizationId);
       const old = em.create(AssistantRecord, {
@@ -160,8 +155,17 @@ describe('Assistant Routes E2E Tests', () => {
           [old.id]
         );
 
-      const otel = { info() {}, warn() {}, error() {}, debug() {}, getMetric: () => ({ add() {}, record() {} }) };
-      const result = await new RetentionService(orm as never, otel as never).enforce({
+      const otel = {
+        info() {},
+        warn() {},
+        error() {},
+        debug() {},
+        getMetric: () => ({ add() {}, record() {} })
+      };
+      const result = await new RetentionService(
+        orm as never,
+        otel as never
+      ).enforce({
         entities: ['AssistantRecord'],
         tenantIds: [organizationId]
       });
@@ -169,7 +173,9 @@ describe('Assistant Routes E2E Tests', () => {
 
       const left = (await orm.em
         .getConnection()
-        .execute(`select "id" from "assistant_record" where "user_id" = 'retention-user'`)) as Array<{ id: string }>;
+        .execute(
+          `select "id" from "assistant_record" where "user_id" = 'retention-user'`
+        )) as Array<{ id: string }>;
       expect(left.map((row) => row.id)).toEqual([recent.id]);
     });
   });

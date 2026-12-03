@@ -131,9 +131,12 @@ item says what to do and what it unlocks.
   second, separate component for the same module, so the web process keeps
   running the summary worker until ForkLaunch supports one (or a worker entry
   that keeps the service's name).
-- **Assistant migration contract step.** After every assistant instance runs
-  this release, ship the follow-up that makes `assistant_record.organization_id`
-  and `user_id` NOT NULL (`docs/runbooks/database-migrations.md`).
+- **Assistant migration contract step.** `Migration20261203034143` (assistant)
+  drops the plaintext `assistant_record.message` and makes `organization_id`,
+  `user_id` and `message_sealed` NOT NULL. Before releasing it, confirm every
+  assistant instance (demo, lab copies, managed instances) already runs the
+  release with `Migration20261202234500`; after it, the release before that
+  must not be redeployed (`docs/runbooks/database-migrations.md`).
 - Development-only advisories (glob 10.5.0, minimatch 9.0.9 / 10.2.6) come
   from `testcontainers` → `archiver` → `archiver-utils` (latest still pins
   `glob@^10`) and `typedoc` (latest pins `minimatch@^10`). No released parent

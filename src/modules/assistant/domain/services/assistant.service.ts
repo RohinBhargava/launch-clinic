@@ -4,7 +4,6 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { readSealed } from '@launch-clinic/core';
 import { OpenTelemetryCollector } from '@forklaunch/core/http';
 import { EntityManager } from '@mikro-orm/core';
 
@@ -23,17 +22,20 @@ import { AssistantRecord, PhiAuditEvent } from '../../persistence/entities';
 
 // When not using mappers, work directly with schema-validated types
 type AssistantRequest = Schema<typeof AssistantRequestSchema, SchemaValidator>;
-type AssistantResponse = Schema<typeof AssistantResponseSchema, SchemaValidator>;
+type AssistantResponse = Schema<
+  typeof AssistantResponseSchema,
+  SchemaValidator
+>;
 
 // BaseAssistantService class that implements the AssistantService interface
-export class BaseAssistantService implements AssistantService { 
+export class BaseAssistantService implements AssistantService {
   private entityManager: EntityManager;
   private readonly openTelemetryCollector: OpenTelemetryCollector<Metrics>;
 
   constructor(
     entityManager: EntityManager,
     openTelemetryCollector: OpenTelemetryCollector<Metrics>
-  ) { 
+  ) {
     this.entityManager = entityManager;
     this.openTelemetryCollector = openTelemetryCollector;
   }
@@ -63,6 +65,6 @@ export class BaseAssistantService implements AssistantService {
     );
     await this.entityManager.flush();
 
-    return { message: readSealed(entity.message, entity.legacyMessage) ?? '' };
+    return { message: entity.message.deanon };
   };
 }

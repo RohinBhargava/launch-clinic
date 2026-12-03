@@ -9,6 +9,7 @@ import {
   SANDBOX_EMAIL_DOMAIN
 } from '@launch-clinic/core';
 import type { EntityManager } from '@mikro-orm/core';
+import { wrapEmWithTenantContext } from '@forklaunch/core/persistence';
 import {
   call,
   cleanupTestDatabase,
@@ -46,6 +47,7 @@ describe('demo sandboxes (visits)', () => {
     userIds: string[];
   }[] = [];
   let failing = '';
+  let dueDelayMs = 0;
 
   const service = async (
     urls: Partial<Peers['urls']> = {
@@ -58,8 +60,10 @@ describe('demo sandboxes (visits)', () => {
     const { DemoSandboxService } =
       await import('../domain/services/demoSandbox.service');
     const { ci, tokens } = await import('../bootstrapper');
+    const entityManagerFactory = ci.scopedResolver(tokens.EntityMgr);
     return new DemoSandboxService(
-      orm().em.fork() as EntityManager,
+      (organizationId) =>
+        entityManagerFactory({ context: { tenantId: organizationId } }),
       ci.resolve(tokens.OtelCollector),
       {
         iamUrl: peersUrl,
@@ -79,9 +83,16 @@ describe('demo sandboxes (visits)', () => {
     return setup.orm;
   };
   const rowsOf = (organizationIds: string[]) =>
-    countRows(orm().em.fork() as EntityManager, [
-      { property: 'organizationId', values: organizationIds, tenant: true }
-    ]);
+    countRows(
+      {
+        forTenant: (organizationId) =>
+          wrapEmWithTenantContext(
+            orm().em.fork(),
+            organizationId
+          ) as EntityManager
+      },
+      [{ property: 'organizationId', values: organizationIds, tenant: true }]
+    );
 
   beforeAll(async () => {
     setup = await setupTestDatabase();
@@ -98,8 +109,10 @@ describe('demo sandboxes (visits)', () => {
           res.end(JSON.stringify(value));
         };
         if (!req.headers.authorization) return answer(401, 'unsigned');
-        if (req.url === '/internal/demo-sandbox/due')
-          return answer(200, { sandboxes: due });
+        if (req.url === '/internal/demo-sandbox/due') {
+          setTimeout(() => answer(200, { sandboxes: due }), dueDelayMs);
+          return;
+        }
         if (req.url === '/internal/demo-sandbox/purge-accounts')
           return answer(200, { rows: { user: 3, organization: 2 } });
         if (failing && req.url === '/internal/demo-sandbox/purge')
@@ -116,6 +129,7 @@ describe('demo sandboxes (visits)', () => {
     received.length = 0;
     due = [];
     failing = '';
+    dueDelayMs = 0;
   });
 
   afterAll(async () => {
@@ -337,6 +351,33 @@ describe('demo sandboxes (visits)', () => {
         assistant: { cart: 1 }
       }
     });
+  });
+
+  it('runs one sweep at a time: a sweep that overlaps a running one does nothing', async () => {
+    dueDelayMs = 1500;
+    const [first, second] = await Promise.all([
+      (await service()).sweepExclusively(),
+      (async () => {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        return (await service()).sweepExclusively();
+      })()
+    ]);
+    expect(first.skipped).toBeUndefined();
+    expect(second).toEqual({
+      skipped: true,
+      due: 0,
+      purged: 0,
+      failed: [],
+      rows: 0
+    });
+    expect(
+      received.filter((r) => r.path === '/internal/demo-sandbox/due')
+    ).toHaveLength(1);
+    // Once it is done, the next sweep runs.
+    dueDelayMs = 0;
+    expect(
+      (await (await service()).sweepExclusively()).skipped
+    ).toBeUndefined();
   });
 
   it('leaves a sandbox for the next sweep when a service could not delete its rows', async () => {

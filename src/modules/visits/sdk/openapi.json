@@ -11597,6 +11597,13 @@
                       "object"
                     ],
                     "properties": {
+                      "skipped": {
+                        "type": [
+                          "boolean"
+                        ],
+                        "title": "Boolean",
+                        "example": true
+                      },
                       "due": {
                         "type": [
                           "number"
