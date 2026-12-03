@@ -137,6 +137,15 @@ export class ClaimService {
       this.em.clear();
       const winner = await this.findClaimForEncounter(organizationId, encounter.id);
       if (!winner) throw error;
+      // The caller is answered with the winning claim: a read of that record.
+      recordPhiAudit(this.em, {
+        organizationId,
+        actorId,
+        action: 'read',
+        entityType: 'Claim',
+        recordId: winner.id
+      });
+      await this.em.flush();
       return winner;
     }
 

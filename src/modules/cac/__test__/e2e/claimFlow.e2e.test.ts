@@ -1029,6 +1029,37 @@ describe('cac-base end-to-end (real Postgres + Redis via testcontainers)', () =>
       expect(codeSetTypeAfterFlip).toBe('mock');
     });
 
+    it('a CPT claim is not checked against CPT data once the license is no longer active', async () => {
+      const em = forkPostgresEm(setup);
+      await activateCptLicense(em);
+      const encounterId = await seedEncounter(em, {
+        mrn: 'E2E-LICENSE-LAPSED-001',
+        icd10Code: 'J06.9',
+        procedureCode: 'PROC-001'
+      });
+      const built = await call(baseUrl, '/claim/build', {
+        method: 'POST',
+        body: { encounterId },
+        token: jwt
+      });
+      expect((built.body as { codeSetType: string }).codeSetType).toBe('cpt');
+      const claimId = (built.body as { id: string }).id;
+
+      // The license lapses: CPT (licensed data) is not read for this claim,
+      // and no mock data stands in for it.
+      await forkPostgresEm(setup)
+        .getConnection()
+        .execute(
+          `update "code_set_license" set "status" = 'none' where "organization_id" = ?`,
+          [TEST_ORGANIZATION_ID]
+        );
+      const scrubbed = await call(baseUrl, `/claim/${claimId}/scrub`, {
+        method: 'POST',
+        token: jwt
+      });
+      expect(scrubbed.status).toBe(409);
+    });
+
     it('a license active for one organization never affects another organization\'s claims', async () => {
       const em = forkPostgresEm(setup);
       const otherOrgId = '88888888-8888-8888-8888-888888888888';

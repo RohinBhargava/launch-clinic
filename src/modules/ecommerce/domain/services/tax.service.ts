@@ -9,7 +9,7 @@ import {
   TaxLineDto,
   ShippingAddressDto
 } from '@forklaunch/interfaces-ecommerce/types';
-import { Metrics } from '@launch-clinic/monitoring';
+import { Metrics, safeErrorFields } from '@launch-clinic/monitoring';
 import { OpenTelemetryCollector } from '@forklaunch/core/http';
 import Stripe from 'stripe';
 
@@ -104,7 +104,9 @@ export class StripeTaxService implements TaxService {
       // tax line, not $0 — but this must be visible, not silent.
       this.openTelemetryCollector.warn(
         'Stripe Tax unreachable — falling back to a flat estimated rate',
-        { error }
+        // The request carried the shipping address: log what failed, never
+        // the error object itself (it can echo the request).
+        safeErrorFields(error)
       );
       const subtotalCents = params.lineItemCents.reduce((a, b) => a + b, 0);
       const taxCents = Math.round(subtotalCents * FALLBACK_TAX_RATE);

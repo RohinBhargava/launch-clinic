@@ -3,6 +3,7 @@
  * File: claim.controller.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
+import { CodeSetLicenseRequiredError } from '../../services/codeSetProviderResolver.service';
 import { recordRef } from '@launch-clinic/monitoring';
 
 import {
@@ -126,16 +127,28 @@ export const scrubClaim = handlers.post(
           code: optional(string)
         })
       },
-      404: string
+      404: string,
+      409: string
     }
   },
   async (req, res) => {
     const { id } = req.params;
     const organizationId = req.session?.organizationId;
     openTelemetryCollector.debug('Scrubbing claim', { recordRef: recordRef(id) });
-    const result = await serviceFactory({
-      context: { tenantId: organizationId }
-    }).scrubClaim(organizationId, id, req.session.sub);
+    let result;
+    try {
+      result = await serviceFactory({
+        context: { tenantId: organizationId }
+      }).scrubClaim(organizationId, id, req.session.sub);
+    } catch (error) {
+      if (!(error instanceof CodeSetLicenseRequiredError)) throw error;
+      res
+        .status(409)
+        .send(
+          "This claim was built under CPT, and the organization's CPT license is not active. Activate the license to check it."
+        );
+      return;
+    }
     if (!result) {
       res.status(404).send(`Claim '${id}' not found`);
       return;
