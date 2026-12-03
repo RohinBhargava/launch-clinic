@@ -10,6 +10,7 @@ import {
   serviceTools,
   type ToolSource
 } from '@forklaunch/core/agent';
+import { createModelGatewayClient } from '@forklaunch/core/http';
 import { askBeforeActing } from './tools/approvals';
 import { currentTime } from './tools/currentTime.tool';
 import { evidenceEngine } from './tools/evidence';
@@ -94,9 +95,46 @@ export const toolSources = (
  * `readOnlyHint: true` run without asking; every other tool waits for the
  * user's approval. Read the `agents` skill before adding tools.
  */
+/**
+ * The managed model gateway client, with failures written to the service log.
+ * The agent turns every gateway failure into one generic 502 and logs nothing,
+ * so this records why: error name, status, message, cause code, the gateway
+ * host and the instance id's prefix. Never the request or the reply.
+ */
+function loggedGatewayClient() {
+  const client = createModelGatewayClient();
+  const create = client.chat.completions.create.bind(client.chat.completions);
+  client.chat.completions.create = (async (...args: Parameters<typeof create>) => {
+    try {
+      return await create(...args);
+    } catch (error) {
+      const e = error as { name?: string; status?: number; message?: string; cause?: { code?: string; message?: string } };
+      let gatewayHost = 'unset';
+      try {
+        gatewayHost = new URL(process.env.PLATFORM_GATEWAY_URL ?? '').host;
+      } catch {
+        // leave as unset
+      }
+      console.warn(
+        `[assistant] Model gateway request failed ${JSON.stringify({
+          name: e?.name,
+          status: e?.status,
+          message: String(e?.message ?? '').slice(0, 300),
+          cause: e?.cause?.code ?? String(e?.cause?.message ?? '').slice(0, 120),
+          gatewayHost,
+          instance: (process.env.INSTANCE_ID ?? 'unset').slice(0, 8)
+        })}`
+      );
+      throw error;
+    }
+  }) as typeof create;
+  return client;
+}
+
 export const agent = defineAgent({
   name: 'assistant',
   instructions,
+  client: loggedGatewayClient,
   // Optional: model (default AGENT_MODEL) and limits, e.g. { maxSteps: 8 }.
   sources: toolSources()
 });
