@@ -264,6 +264,7 @@ const tours: Record<string, Tour> = {
     points: [
       'Get a price asks a separate service written in Rust.',
       'Send reminder sends an email through ForkLaunch, so the app holds no email company key. It never says why the patient is coming. Text reminders are coming.',
+      'In a demo sandbox you can also send the reminder to your own inbox, up to 3 times.',
       'Write a summary asks an AI model for two plain sentences, also through ForkLaunch.',
     ],
   },
@@ -273,6 +274,7 @@ const tours: Record<string, Tour> = {
     points: [
       'Products, cart, checkout and orders all come from one ready-made module.',
       'You pay on Stripe’s own page. The app never sees a card number and holds no Stripe key.',
+      'A clinic sets up payments once, by connecting its Stripe account through a Stripe Connect link from the ForkLaunch portal.',
       'It is test mode. Use the card 4242 4242 4242 4242, any future date and any 3 numbers.',
     ],
   },

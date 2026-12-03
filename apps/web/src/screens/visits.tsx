@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useContext, useEffect, useMemo, useState } from 'react';
 import { NavLink, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { visitsApi, type CompleteVisit, type NewVisit, type Visit, type VisitEstimate, type VisitReminder, type VisitSummary, type VisitType } from '../api';
+import { visitsApi, type CompleteVisit, type NewVisit, type OwnInboxReminder, type Visit, type VisitEstimate, type VisitReminder, type VisitSummary, type VisitType } from '../api';
 import { Empty, Failed, Loading, Note, Pill, dateTimeOf, dayKey, dayOf, money, timeOf, useAction, useLoad, visitTypes } from '../ui';
-import { PageHead } from '../shell';
+import { ClinicsContext, PageHead } from '../shell';
+import { useInSandbox } from '../sandboxBanner';
 import { CodesAndClaim } from './coding';
 import { ApprovalCard, useAssistant } from './assistant';
 import { noteFailure } from '../failures';
@@ -119,6 +120,47 @@ function NewVisitForm({ patientId, onDone, onClose }: { patientId?: string; onDo
 }
 
 /** One numbered step on a visit page. */
+// Demo sandboxes only: every patient here has a made-up address, so this lets
+// the visitor see the real email in their own inbox. The service allows 3 per
+// sandbox and uses the address only to send it.
+function OwnInboxReminder({ visitId, disabled }: { visitId: string; disabled: boolean }) {
+  const [email, setEmail] = useState('');
+  const send = useAction<OwnInboxReminder>();
+  return (
+    <form
+      className="stack"
+      onSubmit={async event => {
+        event.preventDefault();
+        const result = await send.run(() => visitsApi.remindVisitToMe(visitId, email));
+        if (result) setEmail('');
+      }}
+    >
+      <p className="muted small">
+        Want to see the email? This demo can send this reminder to your own inbox, up to 3 per sandbox. We only use your
+        address to send it, and we don’t keep it.
+      </p>
+      <div className="inline-form">
+        <label className="grow">
+          <span className="sr-only">Your email</span>
+          <input type="email" autoComplete="email" required maxLength={254} placeholder="you@example.com" value={email} onChange={event => setEmail(event.target.value)} />
+        </label>
+        <button type="submit" className="btn" disabled={disabled || send.busy}>
+          {send.busy ? 'Sending…' : 'Send to me'}
+        </button>
+      </div>
+      {send.result && (
+        <Note tone="ok">
+          Sent. Check your inbox. It uses a made-up clinic name.{' '}
+          {send.result.remaining > 0
+            ? `You can send ${send.result.remaining} more from this sandbox.`
+            : 'That was the last one for this sandbox.'}
+        </Note>
+      )}
+      {send.error && <Note tone="bad">Could not send it. {send.error}</Note>}
+    </form>
+  );
+}
+
 function Step({ n, title, done, children }: { n: number; title: string; done?: boolean; children: React.ReactNode }) {
   return (
     <section className={done ? 'step done' : 'step'} aria-labelledby={`step-${n}`}>
@@ -149,6 +191,7 @@ export function VisitPage() {
   const [confirmCancel, setConfirmCancel] = useState(false);
   const estimate = useAction<VisitEstimate>();
   const reminder = useAction<VisitReminder>();
+  const inSandbox = useInSandbox(useContext(ClinicsContext));
   const complete = useAction<Visit>();
   const summary = useAction<Visit>();
   const cancel = useAction<Visit>();
@@ -303,10 +346,13 @@ export function VisitPage() {
                 {reminder.result.queued ? 'Reminder queued' : 'A reminder is already waiting to be sent'}
                 {' by '}
                 {[reminder.result.channels.email && 'email', reminder.result.channels.sms && 'text'].filter(Boolean).join(' and ')}.
-                {' It goes out within a minute.'}
+                {inSandbox
+                  ? ' In this sandbox it stays inside the demo and reaches no one. Use "Send to me" below to get one in your inbox.'
+                  : ' It goes out within a minute.'}
               </Note>
             )}
             {reminder.error && <Note tone="bad">Could not send the reminder. {reminder.error}</Note>}
+            {inSandbox && <OwnInboxReminder visitId={id} disabled={anyBusy} />}
           </Step>
         )}
 

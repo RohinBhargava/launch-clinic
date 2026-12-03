@@ -12,8 +12,12 @@ import {
 import {
   SANDBOX_SHARED_TENANT,
   sandboxAiRefusal,
-  takeSandboxAiAllowance
+  sandboxOfSession,
+  sandboxOwnEmailRefusal,
+  takeSandboxAiAllowance,
+  takeSandboxOwnEmail
 } from '@launch-clinic/core';
+import { ownEmailAddress } from '../../domain/utils/sandboxOwnEmail.util';
 import { visitsContract } from '../contracts/visits.contract';
 import { ci, tokens } from '../../bootstrapper';
 import { ClinicError } from '../../domain/utils/clinicError.util';
@@ -174,6 +178,55 @@ export const sendVisitReminder = handlers.post(
       res
         .status(200)
         .json(await forClinic(req.session).sendVisitReminder(req.params.id));
+    } catch (error) {
+      if (!(error instanceof ClinicError)) throw error;
+      res.status(error.status).send(error.message);
+    }
+  }
+);
+
+// Demo sandboxes only: emails the visit's reminder to one address the visitor
+// types in, up to SANDBOX_OWN_EMAIL_LIMIT per sandbox (counted in Postgres,
+// failing closed). Outside a sandbox it is refused and nothing else changes.
+// The address is checked, used for the one send and dropped: it is not
+// stored, and never logged.
+export const sendVisitReminderToOwnEmail = handlers.post(
+  schemaValidator,
+  visitsContract.sendVisitReminderToOwnEmail.path,
+  bindRuntimeAuth(visitsContract.sendVisitReminderToOwnEmail.details, {
+    jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL
+  }),
+  async (req, res) => {
+    const sandbox = sandboxOfSession(req.session);
+    if (!sandbox) {
+      const refusal = sandboxOwnEmailRefusal('outside');
+      res.status(refusal.status).send(refusal.message);
+      return;
+    }
+    const to = ownEmailAddress(req.body.email);
+    if (!to) {
+      res.status(400).send('Enter one email address, like name@example.com.');
+      return;
+    }
+    try {
+      const visits = forClinic(req.session);
+      const reminder = await visits.ownEmailReminderFor(req.params.id);
+      const allowance = await takeSandboxOwnEmail(
+        sandboxCounts,
+        req.session,
+        allowanceLog
+      );
+      if (!allowance.allowed) {
+        const refusal = sandboxOwnEmailRefusal(allowance.reason);
+        res.status(refusal.status).send(refusal.message);
+        return;
+      }
+      await visits.sendOwnEmailReminder(to, reminder, allowance.sandbox);
+      res.status(200).json({
+        visitId: reminder.visitId,
+        sent: true,
+        remaining: allowance.remaining
+      });
     } catch (error) {
       if (!(error instanceof ClinicError)) throw error;
       res.status(error.status).send(error.message);

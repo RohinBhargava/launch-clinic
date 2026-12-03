@@ -303,6 +303,20 @@ const runtimeDependencies = environmentConfig.chain({
         { channel: 'email', log: (message, meta) => OtelCollector.info(message, meta) }
       )
   },
+  // Email that skips the demo sink. Used only for the one address a demo
+  // sandbox visitor types in to get a visit's reminder in their own inbox
+  // (sendVisitReminderToOwnEmail: sandbox sessions only, capped per sandbox
+  // and per hour, fixed message text). Nothing else may use it.
+  SandboxVisitorEmailClient: {
+    lifetime: Lifetime.Scoped,
+    type: type<EmailClient>(),
+    factory: ({ PLATFORM_GATEWAY_URL, INSTANCE_ID, INSTANCE_HMAC_KEY }) =>
+      createEmailClient({
+        gatewayUrl: PLATFORM_GATEWAY_URL,
+        instanceId: INSTANCE_ID,
+        hmacKey: INSTANCE_HMAC_KEY
+      })
+  },
   SmsClient: {
     lifetime: Lifetime.Singleton,
     type: SmsClient,
@@ -405,7 +419,10 @@ const serviceDependencies = runtimeDependencies.chain({
         coding: CodingClient,
         pricing: PricingClient,
         reminders: ReminderQueueClient,
-        summaryModel: VISIT_SUMMARY_MODEL || 'luna'
+        summaryModel: VISIT_SUMMARY_MODEL || 'luna',
+        // Built on first use, like models: only the sandbox own-inbox route needs it.
+        sandboxVisitorEmail: () =>
+          resolve('SandboxVisitorEmailClient', context)
         },
         { actorId: (context as { actorId?: string } | undefined)?.actorId }
       )

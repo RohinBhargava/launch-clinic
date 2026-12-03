@@ -15,6 +15,8 @@ import {
   PatientVisitsRequestSchema,
   VisitEstimateResponseSchema,
   VisitReminderResponseSchema,
+  OwnEmailReminderRequestSchema,
+  OwnEmailReminderResponseSchema,
   VisitResponseSchema,
   VisitCodeSchema,
   VisitSummarySchema
@@ -63,5 +65,13 @@ export type VisitEstimateResponseDto = Schema<
 >;
 export type VisitReminderResponseDto = Schema<
   typeof VisitReminderResponseSchema,
+  SchemaValidator
+>;
+export type OwnEmailReminderRequestDto = Schema<
+  typeof OwnEmailReminderRequestSchema,
+  SchemaValidator
+>;
+export type OwnEmailReminderResponseDto = Schema<
+  typeof OwnEmailReminderResponseSchema,
   SchemaValidator
 >;

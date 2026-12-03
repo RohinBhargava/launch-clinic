@@ -192,6 +192,9 @@ export type VisitEstimate = { visitId: string; estimateCents: number; lines: { l
 // The reminder is queued; the reminders worker sends it on the channels the
 // patient agreed to.
 export type VisitReminder = { visitId: string; queued: boolean; channels: { email: boolean; sms: boolean } };
+// Demo sandboxes only: the reminder emailed to an address the visitor typed.
+// `remaining` is how many more this sandbox may send.
+export type OwnInboxReminder = { visitId: string; sent: boolean; remaining: number };
 export type PatientSummary = { id: string; name: string; birthYear: string; phoneMasked: string };
 export type Patient = {
   id: string;
@@ -243,6 +246,9 @@ export const visitsApi = {
     request<Visit>('visits', '/visits', { method: 'POST', body, headers: { 'idempotency-key': idempotencyKey } }),
   cancelVisit: (id: string) => request<Visit>('visits', `/visits/${id}/cancel`, { method: 'POST' }),
   remindVisit: (id: string) => request<VisitReminder>('visits', `/visits/${id}/remind`, { method: 'POST' }),
+  // The address goes in the body, never the URL, and the service does not keep it.
+  remindVisitToMe: (id: string, email: string) =>
+    request<OwnInboxReminder>('visits', `/visits/${id}/remind/own-email`, { method: 'POST', body: { email } }),
   completeVisit: (id: string, body: CompleteVisit) =>
     request<Visit>('visits', `/visits/${id}/complete`, { method: 'POST', body }),
   /** Checks a completed visit's codes the way a payer would. Nothing is submitted. */
