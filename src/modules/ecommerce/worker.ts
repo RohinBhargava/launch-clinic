@@ -4,6 +4,7 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
+import { splitErasedOrderEvents } from './domain/utils/erasedOrderEvents.util';
 import {
   WorkerFailureHandler,
   WorkerProcessFunction
@@ -60,7 +61,21 @@ const processOrderEvents: WorkerProcessFunction<OrderEventRecord> = async (
     return events.map((event) => ({ value: event, error: failure }));
   }
 
-  for (const event of events) {
+  const { live, erased } = splitErasedOrderEvents(
+    events,
+    new Set(itemsByOrder.keys())
+  );
+  for (const event of erased) {
+    // The order was erased (its customer asked to be forgotten) after this
+    // event was queued: nothing to do, and nothing of it is kept.
+    event.processed = true;
+    openTelemetryCollector.info('Order event for an erased order dropped', {
+      queue: ORDER_EVENTS_QUEUE,
+      jobId: event.id
+    });
+  }
+
+  for (const event of live) {
     const started = performance.now();
     try {
       await runJobInTraceContext(

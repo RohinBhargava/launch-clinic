@@ -27,7 +27,14 @@ export const DemoSandbox = defineComplianceEntity({
   },
   indexes: [
     { properties: ['status', 'expiresAt'] },
-    { properties: ['clientKey', 'createdAt'] }
+    { properties: ['clientKey', 'createdAt'] },
+    // The hourly creation limit counts every sandbox started in the last
+    // hour; the cap and the sweep read live, creating or ended sandboxes
+    // oldest first.
+    { properties: ['createdAt'] },
+    { properties: ['status', 'createdAt'] },
+    // The purge reads ended sandboxes in the order they ended.
+    { properties: ['status', 'endedAt'] }
   ],
   properties: {
     ...sqlBaseProperties,
