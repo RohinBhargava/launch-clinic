@@ -1,4 +1,3 @@
-import { readSealed } from '@launch-clinic/core';
 import { recordRef } from '@launch-clinic/monitoring';
 import { randomUUID } from 'node:crypto';
 /**
@@ -193,13 +192,13 @@ export class ClaimService {
     // the next.
     const lines = inEntryOrder(claim.encounter.charges.getItems()).map(
       (charge) => ({
-        procedureCode: normalizeCode(readSealed(charge.procedureCode, charge.legacyProcedureCode) ?? ''),
+        procedureCode: normalizeCode(charge.procedureCode.deanon),
         units: charge.units
       })
     );
     const diagnosisCodes = inEntryOrder(
       claim.encounter.diagnoses.getItems()
-    ).map((diagnosis) => normalizeCode(readSealed(diagnosis.icd10Code, diagnosis.legacyIcd10Code) ?? ''));
+    ).map((diagnosis) => normalizeCode(diagnosis.icd10Code.deanon));
 
     // Unknown-procedure-code check. ScrubbingService is a pure function
     // with no DB dependency (see the class comment above) and can't answer
@@ -338,8 +337,8 @@ export class ClaimService {
           id: denial.id,
           carcCode: denial.carcCode,
           category: denial.category,
-          message: readSealed(denial.message, denial.legacyMessage) ?? '',
-          code: readSealed(denial.code, denial.legacyCode),
+          message: denial.message.deanon,
+          code: denial.code?.deanon ?? null,
           chargeLine: denial.chargeLine ?? null
         }))
       }

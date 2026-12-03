@@ -30,18 +30,6 @@ export const Session = defineComplianceEntity({
       .nullable()
       .fieldName('user_agent_sealed')
       .compliance('pii'),
-    // The plaintext column the previous release reads, kept up to date until
-    // the contract step drops it (expand/contract; LegacyPlaintextSubscriber).
-    legacyIpAddress: fp
-      .string()
-      .nullable()
-      .fieldName('ip_address')
-      .compliance('none'),
-    legacyUserAgent: fp
-      .string()
-      .nullable()
-      .fieldName('user_agent')
-      .compliance('none'),
     activeOrganizationId: fp.string().nullable().compliance('none'),
     activeTeamId: fp.string().nullable().compliance('none')
   },

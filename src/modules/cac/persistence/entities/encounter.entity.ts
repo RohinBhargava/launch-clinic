@@ -5,7 +5,11 @@
  */
 
 import { sqlBaseProperties } from '@launch-clinic/core';
-import { defineComplianceEntity, fp, RetentionDuration } from '@forklaunch/core/persistence';
+import {
+  defineComplianceEntity,
+  fp,
+  RetentionDuration
+} from '@forklaunch/core/persistence';
 import { Charge } from './charge.entity';
 import { Diagnosis } from './diagnosis.entity';
 import { Patient } from './patient.entity';
@@ -15,19 +19,13 @@ export const Encounter = defineComplianceEntity({
   properties: {
     ...sqlBaseProperties,
     organizationId: fp.uuid().index().compliance('none'),
-    patient: () => fp.manyToOne(Patient).deleteRule('cascade').updateRule('cascade').index(),
+    patient: () =>
+      fp.manyToOne(Patient).deleteRule('cascade').updateRule('cascade').index(),
     // Provider is an IAM User (coder/biller-facing staff record lives in a
     // separate service) — stored as an id pointer, not a local relation.
     providerId: fp.uuid().compliance('none'),
     // The date of service (HIPAA Safe Harbor identifier #3), stored sealed.
     visitDate: fp.datetime().fieldName('visit_date_sealed').compliance('phi'),
-    // The plaintext column the previous release reads, kept up to date until
-    // the contract step drops it (expand/contract; LegacyPlaintextSubscriber).
-    legacyVisitDate: fp
-      .datetime()
-      .nullable()
-      .fieldName('visit_date')
-      .compliance('none'),
     diagnoses: () => fp.oneToMany(Diagnosis).mappedBy('encounter'),
     charges: () => fp.oneToMany(Charge).mappedBy('encounter')
   },

@@ -39,44 +39,30 @@ Pending contract steps:
   `message_sealed` not null; the assistant's `legacyMessage`, its
   `LegacyPlaintextSubscriber` and `readSealed` fallback are gone). It ships
   only once every assistant instance runs the expand release.
-- `encounter.visit_date` → `visit_date_sealed` (expanded in cac
-  `Migration20261201214402`/`214403`): copy and seal any encounter whose
-  `visit_date_sealed` is null (rows the old release wrote during the rollout,
-  same batched copy as `214403`), then `alter column "visit_date_sealed" set
-  not null` and drop `visit_date` and `Encounter.legacyVisitDate`.
+- IAM and cac encrypted columns, including `encounter.visit_date`: done in
+  iam and cac `Migration20261203120000` (each copies and seals any value
+  still only in plaintext, then drops the plaintext columns and the old
+  `user_email_unique` / `patient_organization_id_mrn_unique` constraints and
+  sets the required sealed columns not null). The `legacy*` properties,
+  `legacyPlaintextCopies.ts`, the `LegacyPlaintextSubscriber` registrations,
+  the `readSealed` fallbacks and the legacy email and MRN lookups are gone.
+  Shipped once the demo ran the expand release (0.1.7) everywhere. The Day 19
+  managed instances run an older template with neither step: their upgrade
+  applies the expand and contract migrations in order, which is safe only
+  with no instance of the old release left running (stop, migrate, start,
+  not a rolling deploy).
 
-### Encrypted columns: run after the new release is fully rolled out
+`LegacyPlaintextSubscriber` and `readSealed` stay in `@launch-clinic/core`
+for the next field that becomes encrypted. The procedure:
 
-Run these only once no instance of the release before the encryption change
-is left (check every service's running task definitions). Until then the old
-release reads and writes the plaintext columns, and this release keeps them
-current. Each is one release: a migration plus the code change.
-
-1. Backfill again, for rows the old release wrote during the rollout: a
-   migration that runs the same batched copy and seal as the expand step's
-   backfill (iam `Migration20261201191219`, cac `184904` and `193316`,
-   assistant `Migration20261202234500`; assistant's contract step is done,
-   see above). It is idempotent.
-2. Remove the plaintext copies from the code: the `legacy*` properties, the
-   `persistence/legacyPlaintextCopies.ts` maps and the
-   `LegacyPlaintextSubscriber` in each `mikro-orm.config.ts`, the `readSealed`
-   fallbacks, the legacy email lookup in iam `betterAuthAdapter.util.ts` and
-   the legacy MRN lookup in cac `encounterIntake.service.ts`. Make the sealed
-   properties that were required non-nullable again.
-3. `migrate:create` then gives the contract migration. Check it does exactly
-   this and nothing else:
-   - iam: drop `user_email_unique`; drop `user.email`, `name`, `first_name`,
-     `last_name`, `image`, `phone_number`, `invitation.email`,
-     `session.ip_address`, `user_agent`; set `user.email_sealed`,
-     `name_sealed`, `first_name_sealed`, `last_name_sealed` and
-     `invitation.email_sealed` not null.
-   - cac: drop `patient_organization_id_mrn_unique`; drop `patient.mrn`,
-     `diagnosis.icd10_code`, `charge.procedure_code`, `denial.message`,
-     `denial.code`; set `patient.mrn_sealed`, `diagnosis.icd10_code_sealed`,
-     `charge.procedure_code_sealed` and `denial.message_sealed` not null.
-   Dropping columns takes a brief lock; `set not null` scans the table, so on
-   a large table add a `check (... is not null) not valid` constraint,
-   `validate` it, then `set not null`.
+1. Expand: map the property to a new `<column>_sealed` column, keep the old
+   column as a plaintext `legacy*` property kept current by
+   `LegacyPlaintextSubscriber`, read with `readSealed(sealed, legacy)`, and
+   backfill (copy in batches, then `reencryptEncryptedColumns`).
+2. Contract, once no instance of the old release is left: copy and seal what
+   the old release wrote during the rollout, drop the plaintext columns and
+   their constraints, set required sealed columns not null, and remove the
+   legacy code (see the two contract migrations above).
 
 ## Pending contract steps (next release)
 

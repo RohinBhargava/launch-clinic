@@ -35,12 +35,7 @@ export const Denial = defineComplianceEntity({
     // share a CARC (CO-16 especially) and are otherwise indistinguishable.
     // The text names the claim's procedure and diagnosis codes, which are
     // the patient's health information, so it is stored encrypted like them.
-    // Nullable until the contract step: rows the previous release writes during
-    // the rollout have only the legacy column until the backfill runs again.
-    message: fp.text().nullable().fieldName('message_sealed').compliance('phi'),
-    // The plaintext column the previous release reads, kept up to date until
-    // the contract step drops it (expand/contract; LegacyPlaintextSubscriber).
-    legacyMessage: fp.text().nullable().fieldName('message').compliance('none'),
+    message: fp.text().fieldName('message_sealed').compliance('phi'),
     // 1-based position among the encounter's charges in entry order
     // (Charge.lineNumber, falling back to createdAt); null
     // when the finding is not about one charge line (a diagnosis, a unit
@@ -49,9 +44,6 @@ export const Denial = defineComplianceEntity({
     // The procedure or diagnosis code the finding is about, normalized;
     // null when there is none (a blank field, for instance).
     code: fp.string().nullable().fieldName('code_sealed').compliance('phi'),
-    // The plaintext column the previous release reads, kept up to date until
-    // the contract step drops it (expand/contract; LegacyPlaintextSubscriber).
-    legacyCode: fp.string().nullable().fieldName('code').compliance('none'),
     worklistStatus: fp
       .enum(() => WorklistStatus)
       .default(WorklistStatus.OPEN)

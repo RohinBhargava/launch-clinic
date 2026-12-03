@@ -32,25 +32,30 @@ describe('IAM personal data: encrypted at rest, exported and erased under the id
     const [user] = (await orm.em
       .getConnection()
       .execute(
-        `select "email_sealed", "email_sealed_idx", "first_name_sealed", "phone_number_sealed", "email", "first_name" from "user" where "id" = ?`,
+        `select "email_sealed", "email_sealed_idx", "first_name_sealed", "phone_number_sealed" from "user" where "id" = ?`,
         [USER_ID]
       )) as Array<Record<string, string>>;
     expect(user.email_sealed).not.toContain('test@example.com');
     expect(user.email_sealed_idx).toMatch(/^bi1:/);
     expect(user.first_name_sealed).not.toBe('John');
     expect(user.phone_number_sealed).not.toBe('+1234567890');
-    // Expand/contract: the plaintext columns the previous release reads are
-    // kept current until the contract step drops them.
-    expect(user.email).toBe('test@example.com');
-    expect(user.first_name).toBe('John');
 
     const [session] = (await orm.em
       .getConnection()
-      .execute(`select "ip_address_sealed", "ip_address" from "session"`)) as Array<
+      .execute(`select "ip_address_sealed" from "session"`)) as Array<
       Record<string, string>
     >;
     expect(session.ip_address_sealed).not.toBe('127.0.0.1');
-    expect(session.ip_address).toBe('127.0.0.1');
+
+    // No plaintext copy of these fields is left in the schema (contract step
+    // Migration20261203120000).
+    const plaintext = (await orm.em.getConnection().execute(
+      `select table_name, column_name from information_schema.columns
+        where (table_name = 'user' and column_name in ('email', 'name', 'first_name', 'last_name', 'image', 'phone_number'))
+           or (table_name = 'invitation' and column_name = 'email')
+           or (table_name = 'session' and column_name in ('ip_address', 'user_agent'))`
+    )) as unknown[];
+    expect(plaintext).toEqual([]);
   });
 
   it('finds a user by email in any case under the identity context', async () => {

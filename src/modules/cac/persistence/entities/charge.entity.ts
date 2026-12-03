@@ -5,7 +5,11 @@
  */
 
 import { sqlBaseProperties } from '@launch-clinic/core';
-import { defineComplianceEntity, fp, RetentionDuration } from '@forklaunch/core/persistence';
+import {
+  defineComplianceEntity,
+  fp,
+  RetentionDuration
+} from '@forklaunch/core/persistence';
 import { Encounter } from './encounter.entity';
 
 export const Charge = defineComplianceEntity({
@@ -13,25 +17,20 @@ export const Charge = defineComplianceEntity({
   properties: {
     ...sqlBaseProperties,
     organizationId: fp.uuid().index().compliance('none'),
-    encounter: () => fp.manyToOne(Encounter).deleteRule('cascade').updateRule('cascade').index(),
+    encounter: () =>
+      fp
+        .manyToOne(Encounter)
+        .deleteRule('cascade')
+        .updateRule('cascade')
+        .index(),
     // Either a MockProcedureCodeProvider code or, once an org's own real
     // connector is active (§5), a real CPT code supplied by that org. Tied
     // to a patient's encounter it says what was done to them, so it is
     // health information.
-    // Nullable until the contract step: rows the previous release writes during
-    // the rollout have only the legacy column until the backfill runs again.
     procedureCode: fp
       .string()
-      .nullable()
       .fieldName('procedure_code_sealed')
       .compliance('phi'),
-    // The plaintext column the previous release reads, kept up to date until
-    // the contract step drops it (expand/contract; LegacyPlaintextSubscriber).
-    legacyProcedureCode: fp
-      .string()
-      .nullable()
-      .fieldName('procedure_code')
-      .compliance('none'),
     // Matters for NCCI MUE unit-cap checks in the scrubbing engine (§6).
     units: fp.integer().compliance('none'),
     // numeric(12,2), not double precision: this is currency on a billable

@@ -24,127 +24,7 @@ function reveal(value: unknown): unknown {
   );
 }
 
-/**
- * Expand/contract window (persistence/legacyPlaintextCopies.ts): a row the
- * previous release wrote during the rollout has only the plaintext legacy
- * columns until the backfill seals it. Better Auth then gets those values in
- * the sealed fields' place (it never sees the legacy fields themselves).
- */
-const LEGACY_FIELDS: Record<
-  string,
-  { entity: string; fields: Record<string, string> }
-> = {
-  user: {
-    entity: 'User',
-    fields: {
-      email: 'legacyEmail',
-      name: 'legacyName',
-      firstName: 'legacyFirstName',
-      lastName: 'legacyLastName',
-      image: 'legacyImage',
-      phoneNumber: 'legacyPhoneNumber'
-    }
-  },
-  invitation: { entity: 'Invitation', fields: { email: 'legacyEmail' } },
-  session: {
-    entity: 'Session',
-    fields: { ipAddress: 'legacyIpAddress', userAgent: 'legacyUserAgent' }
-  }
-};
-
-async function fillFromLegacy(
-  orm: LegacyLookupOrm,
-  model: string | undefined,
-  result: unknown
-): Promise<void> {
-  const legacy = model ? LEGACY_FIELDS[model] : undefined;
-  if (!legacy) return;
-  const records = (Array.isArray(result) ? result : [result]).filter(
-    (record): record is Record<string, unknown> =>
-      !!record &&
-      typeof record === 'object' &&
-      typeof (record as { id?: unknown }).id === 'string'
-  );
-  for (const record of records) {
-    const missing = Object.keys(legacy.fields).filter(
-      (field) =>
-        field in record &&
-        (record[field] === null || record[field] === undefined)
-    );
-    if (missing.length === 0) continue;
-    const row = (await orm.em
-      .fork()
-      .findOne(
-        legacy.entity,
-        { id: record.id },
-        { fields: ['id', ...missing.map((field) => legacy.fields[field])] }
-      )) as Record<string, unknown> | null;
-    if (!row) continue;
-    for (const field of missing)
-      record[field] = row[legacy.fields[field]] ?? null;
-  }
-}
-
-type Where = Array<
-  { field: string; value?: unknown; operator?: string } & Record<
-    string,
-    unknown
-  >
->;
-
-type LegacyLookupOrm = {
-  em: {
-    fork(): {
-      findOne(
-        entityName: string,
-        where: Record<string, unknown>,
-        options: { fields: string[] }
-      ): Promise<{ id: string } | null>;
-    };
-  };
-};
-
-const LEGACY_EMAIL_MODELS: Record<string, string> = {
-  user: 'User',
-  invitation: 'Invitation'
-};
-
-/**
- * The id of a user or invitation the previous release created during the
- * rollout, found by its plaintext email (Better Auth cannot name that column).
- */
-async function legacyEmailMatch(
-  orm: LegacyLookupOrm,
-  args: unknown[]
-): Promise<unknown[] | undefined> {
-  const [query] = args as [{ model?: string; where?: Where } | undefined];
-  const entity = query?.model ? LEGACY_EMAIL_MODELS[query.model] : undefined;
-  if (!entity || !query?.where || query.where.length !== 1) return undefined;
-  const [clause] = query.where;
-  if (clause.field !== 'email' || typeof clause.value !== 'string')
-    return undefined;
-  if (clause.operator && clause.operator !== 'eq') return undefined;
-  const row = await orm.em
-    .fork()
-    .findOne(
-      entity,
-      { legacyEmail: clause.value.toLowerCase() },
-      { fields: ['id'] }
-    );
-  if (!row) return undefined;
-  return [
-    { ...query, where: [{ field: 'id', value: row.id, operator: 'eq' }] },
-    ...args.slice(1)
-  ];
-}
-
-const isEmpty = (result: unknown) =>
-  result === null ||
-  result === undefined ||
-  result === 0 ||
-  (Array.isArray(result) && result.length === 0);
-
-function revealAdapter<T extends object>(adapter: T, orm?: LegacyLookupOrm): T {
+function revealAdapter<T extends object>(adapter: T): T {
   return new Proxy(adapter, {
     get(target, property, receiver) {
       const method: unknown = Reflect.get(target, property, receiver);
@@ -152,36 +32,16 @@ function revealAdapter<T extends object>(adapter: T, orm?: LegacyLookupOrm): T {
       if (property === 'transaction') {
         return (callback: (transaction: object) => Promise<unknown>) =>
           Reflect.apply(method, target, [
-            (transaction: object) => callback(revealAdapter(transaction, orm))
+            (transaction: object) => callback(revealAdapter(transaction))
           ]);
       }
-      return async (...args: unknown[]) => {
-        let result = await Reflect.apply(method, target, args);
-        // A user or invitation the previous release created during the
-        // rollout is found by its plaintext email until the backfill seals it.
-        if (
-          orm &&
-          isEmpty(result) &&
-          (property === 'findOne' ||
-            property === 'findMany' ||
-            property === 'count')
-        ) {
-          const retry = await legacyEmailMatch(orm, args);
-          if (retry) result = await Reflect.apply(method, target, retry);
-        }
-        const revealed = reveal(result);
-        if (orm) {
-          const [query] = args as [{ model?: string } | undefined];
-          await fillFromLegacy(orm, query?.model, revealed);
-        }
-        return revealed;
-      };
+      return async (...args: unknown[]) =>
+        reveal(await Reflect.apply(method, target, args));
     }
   });
 }
 
 export const betterAuthMikroOrmAdapter: typeof mikroOrmAdapter = (...args) => {
   const factory = mikroOrmAdapter(...args);
-  return (options) =>
-    revealAdapter(factory(options), args[0] as unknown as LegacyLookupOrm);
+  return (options) => revealAdapter(factory(options));
 };

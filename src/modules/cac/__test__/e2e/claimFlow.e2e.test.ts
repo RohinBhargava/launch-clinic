@@ -1299,17 +1299,11 @@ describe('cac-base end-to-end (real Postgres + Redis via testcontainers)', () =>
   describe('schema', () => {
     it('the migrations match the entities, so a scaffolded app gets the same constraints', async () => {
       const diff = await setup.orm!.schema.getUpdateSchemaSQL({ wrap: false });
-      // The only difference allowed is the pending contract step of the
-      // visit-date expand/contract change (docs/runbooks/database-migrations.md):
-      // the sealed column is not yet NOT NULL.
-      const pendingContractStep = [
-        'alter table "encounter" alter column "visit_date_sealed" set not null;'
-      ];
       const statements = diff
         .split('\n')
         .map((line) => line.trim())
         .filter(Boolean);
-      expect(statements.sort()).toEqual([...pendingContractStep].sort());
+      expect(statements).toEqual([]);
     });
   });
 

@@ -5,7 +5,11 @@
  */
 
 import { sqlBaseProperties } from '@launch-clinic/core';
-import { defineComplianceEntity, fp, RetentionDuration } from '@forklaunch/core/persistence';
+import {
+  defineComplianceEntity,
+  fp,
+  RetentionDuration
+} from '@forklaunch/core/persistence';
 import { Encounter } from './encounter.entity';
 
 export const Diagnosis = defineComplianceEntity({
@@ -13,7 +17,12 @@ export const Diagnosis = defineComplianceEntity({
   properties: {
     ...sqlBaseProperties,
     organizationId: fp.uuid().index().compliance('none'),
-    encounter: () => fp.manyToOne(Encounter).deleteRule('cascade').updateRule('cascade').index(),
+    encounter: () =>
+      fp
+        .manyToOne(Encounter)
+        .deleteRule('cascade')
+        .updateRule('cascade')
+        .index(),
     // The code itself is public data (ICD-10-CM) — 'none', not 'phi'. See §4.
     //
     // .fieldName() is explicit, not decorative: MikroORM's default naming
@@ -28,20 +37,7 @@ export const Diagnosis = defineComplianceEntity({
     // WHERE/hydration touching this column found nothing). Pin it explicitly
     // so property and column agree with the migration and with every other
     // snake_case column in this schema.
-    // Nullable until the contract step: rows the previous release writes during
-    // the rollout have only the legacy column until the backfill runs again.
-    icd10Code: fp
-      .string()
-      .nullable()
-      .fieldName('icd10_code_sealed')
-      .compliance('phi'),
-    // The plaintext column the previous release reads, kept up to date until
-    // the contract step drops it (expand/contract; LegacyPlaintextSubscriber).
-    legacyIcd10Code: fp
-      .string()
-      .nullable()
-      .fieldName('icd10_code')
-      .compliance('none'),
+    icd10Code: fp.string().fieldName('icd10_code_sealed').compliance('phi'),
     // The diagnosis's position as the coder entered it (1, 2, 3...). Findings
     // number diagnoses in this order, so "Diagnosis 2" is the second one entered.
     // Optional: rows without one fall back to createdAt, then id, which is

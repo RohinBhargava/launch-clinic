@@ -23,11 +23,9 @@ import { Diagnosis } from '../persistence/entities/diagnosis.entity';
 // missed the real column — scrub() was reading zero diagnosis codes back
 // off the DB for every claim, regardless of what was actually diagnosed.
 // icd10Code pins its column explicitly; this test fails loudly if that pin is
-// ever removed. During the expand/contract change that encrypts it, the
-// sealed value lives in "icd10_code_sealed" and the plaintext copy the
-// previous release reads stays in "icd10_code".
+// ever removed. It is encrypted, in "icd10_code_sealed".
 describe('Diagnosis entity schema', () => {
-  it('maps icd10Code to icd10_code_sealed and its plaintext copy to icd10_code, not icd10code', () => {
+  it('maps icd10Code to icd10_code_sealed, not icd10code', () => {
     // `fieldName` (singular) is populated on the pre-discovery EntitySchema
     // metadata this test reads without a live DB connection; MikroORM's
     // EntityProperty type only declares the post-discovery `fieldNames`
@@ -36,9 +34,5 @@ describe('Diagnosis entity schema', () => {
       fieldName: string;
     };
     expect(icd10Code.fieldName).toBe('icd10_code_sealed');
-    const legacy = Diagnosis.meta.properties.legacyIcd10Code as unknown as {
-      fieldName: string;
-    };
-    expect(legacy.fieldName).toBe('icd10_code');
   });
 });
