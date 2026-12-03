@@ -129,6 +129,9 @@ importers:
       '@mikro-orm/seeder':
         specifier: 7.2.13
         version: 7.2.13(@mikro-orm/core@7.2.13)
+      '@opentelemetry/api':
+        specifier: ^1.10.0
+        version: 1.10.0
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
@@ -245,6 +248,9 @@ importers:
       '@mikro-orm/seeder':
         specifier: 7.2.13
         version: 7.2.13(@mikro-orm/core@7.2.13)
+      '@opentelemetry/api':
+        specifier: ^1.10.0
+        version: 1.10.0
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
@@ -486,6 +492,9 @@ importers:
       '@mikro-orm/seeder':
         specifier: 7.2.13
         version: 7.2.13(@mikro-orm/core@7.2.13)
+      '@opentelemetry/api':
+        specifier: ^1.10.0
+        version: 1.10.0
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
@@ -749,6 +758,9 @@ importers:
       '@mikro-orm/seeder':
         specifier: 7.2.13
         version: 7.2.13(@mikro-orm/core@7.2.13)
+      '@opentelemetry/api':
+        specifier: ^1.10.0
+        version: 1.10.0
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
@@ -867,6 +879,9 @@ importers:
       '@mikro-orm/seeder':
         specifier: 7.2.13
         version: 7.2.13(@mikro-orm/core@7.2.13)
+      '@opentelemetry/api':
+        specifier: ^1.10.0
+        version: 1.10.0
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
