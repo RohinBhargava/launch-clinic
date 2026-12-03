@@ -18,3 +18,4 @@ export { User } from './user.entity';
 export { Verification } from './verification.entity';
 export { HmacNonce } from './hmacNonce.entity';
 export { DemoSandbox } from './demoSandbox.entity';
+export { IdentityAuditEvent } from './identityAuditEvent.entity';

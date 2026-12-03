@@ -14,6 +14,7 @@ import { Platform, TextType, Type } from '@mikro-orm/core';
 import { defineConfig } from '@mikro-orm/postgresql';
 import dotenv from 'dotenv';
 import * as entities from './persistence/entities';
+import { IdentityAuditSubscriber } from './domain/utils/identityAudit.util';
 
 //! Load the environment variables
 dotenv.config({ path: getEnvVar('DOTENV_FILE_PATH') });
@@ -134,6 +135,8 @@ const mikroOrmOptionsConfig = defineConfig({
     tokens.NODE_ENV
   ) === 'development',
   extensions: [Migrator],
+  // Every write to a record holding personal or credential data is audited.
+  subscribers: [new IdentityAuditSubscriber()],
   discovery: {
     getMappedType(type: string, platform: Platform) {
       // override the mapping for string properties only
