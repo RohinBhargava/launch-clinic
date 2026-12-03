@@ -1,8 +1,11 @@
 import { getEnvVar } from '@forklaunch/common';
 
 /**
- * The interactive API reference and the live OpenAPI document are served
- * outside production only; API_DOCS_ENABLED=false also turns them off there.
+ * Whether the interactive API reference gets its custom sources (outside
+ * production only; API_DOCS_ENABLED=false also turns it off there). The
+ * OpenAPI document and its hash stay served everywhere: the universal SDK
+ * fetches them at runtime for service-to-service calls (IAM role lookups),
+ * and turning them off denied every signed-in request in production.
  */
 export function apiDocsEnabled(
   env: { NODE_ENV?: string; API_DOCS_ENABLED?: string } = {
