@@ -180,7 +180,8 @@ describe('Reminders Routes E2E Tests', () => {
       const everything = JSON.stringify([emails, texts]);
       expect(JSON.stringify(emails)).toContain('Hi Juniper');
       expect(texts[0].body).not.toContain('Juniper');
-      expect(everything).toContain('Maple Street Clinic');
+      // Which clinic can say what kind of care it is: it is never named.
+      expect(everything).not.toContain('Maple Street Clinic');
       // 15:30 UTC is 9:30 in the clinic's own time zone.
       expect(everything).toContain('9:30');
       expect(visits.getReminderContact).toHaveBeenCalledWith(job);

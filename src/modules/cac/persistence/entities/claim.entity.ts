@@ -22,12 +22,19 @@ export const Claim = defineComplianceEntity({
   properties: {
     ...sqlBaseProperties,
     organizationId: fp.uuid().index().compliance('none'),
-    patient: () => fp.manyToOne(Patient).deleteRule('cascade').updateRule('cascade').index(),
+    patient: () =>
+      fp.manyToOne(Patient).deleteRule('cascade').updateRule('cascade').index(),
     // One claim per encounter (see `uniques` below).
-    encounter: () => fp.manyToOne(Encounter).deleteRule('cascade').updateRule('cascade'),
+    encounter: () =>
+      fp.manyToOne(Encounter).deleteRule('cascade').updateRule('cascade'),
     // The payer being billed — nullable for self-pay claims.
     payer: () =>
-      fp.manyToOne(Insurance).nullable().deleteRule('set null').updateRule('cascade').index(),
+      fp
+        .manyToOne(Insurance)
+        .nullable()
+        .deleteRule('set null')
+        .updateRule('cascade')
+        .index(),
     status: fp
       .enum(() => ClaimStatus)
       .default(ClaimStatus.DRAFT)

@@ -27,16 +27,10 @@ export const Patient = defineComplianceEntity({
     // a HIPAA identifier, so it is stored encrypted. Lookups and the
     // (organizationId, mrn) uniqueness below use its blind index (mrn_idx),
     // which is keyed per organization.
-    // Nullable until the contract step: rows the previous release writes during
-    // the rollout have only the legacy column until the backfill runs again.
     mrn: fp
       .string()
-      .nullable()
       .fieldName('mrn_sealed')
       .compliance('phi', { queryable: true }),
-    // The plaintext column the previous release reads, kept up to date until
-    // the contract step drops it (expand/contract; LegacyPlaintextSubscriber).
-    legacyMrn: fp.string().nullable().fieldName('mrn').compliance('none'),
     // Launch Clinic: name and date of birth are optional. This module only
     // checks codes and never submits a claim, so the visits service records
     // an encounter with the patient's reference alone (minimum necessary)
@@ -60,12 +54,7 @@ export const Patient = defineComplianceEntity({
   },
   // On the entity, not only in migrations/: a scaffolded app generates its
   // schema from the entities, so this is the source of truth.
-  uniques: [
-    { properties: ['organizationId', 'mrn'] },
-    // The previous release's uniqueness, on the plaintext column; dropped by
-    // the contract step.
-    { properties: ['organizationId', 'legacyMrn'] }
-  ],
+  uniques: [{ properties: ['organizationId', 'mrn'] }],
   // Claims and the records behind them are kept seven years (CMS record
   // retention), then the patient's identifying fields are cleared.
   retention: {

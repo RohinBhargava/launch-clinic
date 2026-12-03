@@ -7,7 +7,7 @@ import {
   type PurgeCounts
 } from '@launch-clinic/core';
 import { EntityManager } from '@mikro-orm/core';
-import { Metrics } from '@launch-clinic/monitoring';
+import { Metrics, safeErrorFields } from '@launch-clinic/monitoring';
 import { applyDemoData } from '../../persistence/demoData';
 import { buildSeedClinics, type SeedClinic } from '../../persistence/seed.data';
 
@@ -198,7 +198,7 @@ export class DemoSandboxService {
           {
             operation: 'demo-sandbox.purge',
             sandboxId: sandbox.sandboxId,
-            error
+            ...safeErrorFields(error)
           }
         );
         result.failed.push({

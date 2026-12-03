@@ -80,6 +80,12 @@ export async function clearDatabase(options?: {
   orm?: TestSetupResult['orm'];
   redis?: TestSetupResult['redis'];
 }): Promise<void> {
+  // The audit table refuses row deletes; TRUNCATE (a test-only reset) is a
+  // table operation that its row trigger does not see.
+  await options?.orm?.em
+    .fork()
+    .getConnection()
+    .execute('truncate table "identity_audit_event"');
   await clearTestDatabase(options);
 }
 

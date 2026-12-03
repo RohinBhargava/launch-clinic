@@ -3,6 +3,7 @@
  * File: server.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
+import { apiDocsEnabled } from '@launch-clinic/core';
 import { demoRoutesEnabled, installGracefulShutdown } from '@launch-clinic/core';
 import {
   forklaunchExpress,
@@ -83,6 +84,8 @@ async function startServer() {
    */
   const app = forklaunchExpress(SchemaValidator(), openTelemetryCollector, {
     cors: 'environment',
+    // The API reference is served outside production only.
+    ...(apiDocsEnabled() ? {} : { openapi: false as const }),
     auth: rememberCallerRoles(authOptions)
   });
   //! resolves the protocol, host, port, and version from the configuration

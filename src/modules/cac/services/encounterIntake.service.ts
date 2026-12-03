@@ -1,4 +1,3 @@
-import { readSealed } from '@launch-clinic/core';
 import { recordRef } from '@launch-clinic/monitoring';
 import {
   MetricsDefinition,
@@ -55,17 +54,10 @@ export class EncounterIntakeService {
     id: string,
     command: RecordEncounterCommand
   ): Promise<RecordedEncounter | null> {
-    // During the expand/contract window a patient the previous release
-    // recorded has only the plaintext MRN until the backfill seals it.
-    let patient =
-      (await this.em.findOne(Patient, {
-        organizationId,
-        mrn: command.patientReference
-      })) ??
-      (await this.em.findOne(Patient, {
-        organizationId,
-        legacyMrn: command.patientReference
-      }));
+    let patient = await this.em.findOne(Patient, {
+      organizationId,
+      mrn: command.patientReference
+    });
     if (patient) {
       recordPhiAudit(this.em, {
         organizationId,
@@ -108,14 +100,12 @@ export class EncounterIntakeService {
         recordId: id,
         changedFields: ['visitDate', 'diagnoses', 'charges'],
         previousValues: {
-          visitDate:
-            readSealed(existing.visitDate, existing.legacyVisitDate)?.toISOString() ??
-            null,
+          visitDate: existing.visitDate.deanon.toISOString(),
           diagnoses: existing.diagnoses
             .getItems()
-            .map((diagnosis) => readSealed(diagnosis.icd10Code, diagnosis.legacyIcd10Code)),
+            .map((diagnosis) => diagnosis.icd10Code.deanon),
           charges: existing.charges.getItems().map((charge) => ({
-            procedureCode: readSealed(charge.procedureCode, charge.legacyProcedureCode),
+            procedureCode: charge.procedureCode.deanon,
             units: charge.units,
             amount: charge.amount
           }))
@@ -130,8 +120,8 @@ export class EncounterIntakeService {
           entityType: 'Diagnosis',
           recordId: diagnosis.id,
           previousValues: {
-              icd10Code: readSealed(diagnosis.icd10Code, diagnosis.legacyIcd10Code)
-            }
+            icd10Code: diagnosis.icd10Code.deanon
+          }
         });
       }
       for (const charge of existing.charges.getItems()) {
@@ -142,7 +132,7 @@ export class EncounterIntakeService {
           entityType: 'Charge',
           recordId: charge.id,
           previousValues: {
-            procedureCode: readSealed(charge.procedureCode, charge.legacyProcedureCode),
+            procedureCode: charge.procedureCode.deanon,
             units: charge.units,
             amount: charge.amount
           }
@@ -229,7 +219,10 @@ export class EncounterIntakeService {
       throw error;
     }
 
-    const claim = await this.em.findOne(Claim, { encounter: id, organizationId });
+    const claim = await this.em.findOne(Claim, {
+      encounter: id,
+      organizationId
+    });
     if (claim) {
       recordPhiAudit(this.em, {
         organizationId,

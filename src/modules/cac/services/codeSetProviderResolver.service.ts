@@ -68,12 +68,19 @@ export class CodeSetProviderResolver {
   }
 
   /**
-   * The provider of the code set a claim was built under, whatever the
-   * organization's license says now: §5's "historical claims are never
-   * retroactively recoded" rule.
+   * The provider of the code set a claim was built under: §5's "historical
+   * claims are never retroactively recoded" rule. A claim built under CPT is
+   * checked against CPT, which is licensed data: it is read only while the
+   * organization's CPT license is active. Without one the claim cannot be
+   * checked, and the caller is told so (CodeSetLicenseRequiredError) rather
+   * than given mock data in its place.
    */
-  forCodeSet(organizationId: string, codeSetType: CodeSetProviderType): CodeSetProvider {
+  async forCodeSet(
+    organizationId: string,
+    codeSetType: CodeSetProviderType
+  ): Promise<CodeSetProvider> {
     if (codeSetType === CodeSetProviderType.CPT) {
+      await this.requireActiveLicense(organizationId, CodeSetType.CPT);
       return new CptCodeProvider(
         new EntityManagerCptCodeSource(this.em, organizationId),
         this.otel
@@ -92,10 +99,33 @@ export class CodeSetProviderResolver {
     codes: string[]
   ): Promise<CodeSetProvider> {
     if (codeSetType === CodeSetProviderType.CPT) {
+      await this.requireActiveLicense(organizationId, CodeSetType.CPT);
       const source = new EntityManagerCptCodeSource(this.em, organizationId);
       await source.preload(codes);
       return new CptCodeProvider(source, this.otel);
     }
     return new MockProcedureCodeProvider(this.otel);
+  }
+
+  /** Refuses licensed data to an organization without an active license. */
+  private async requireActiveLicense(
+    organizationId: string,
+    codeSetType: CodeSetType
+  ): Promise<void> {
+    const license = await this.em.findOne(
+      CodeSetLicense,
+      { organizationId, codeSetType, status: LicenseStatus.ACTIVE },
+      { fields: ['id'] }
+    );
+    if (!license) throw new CodeSetLicenseRequiredError(codeSetType);
+  }
+}
+/** A licensed code set was needed and the organization holds no active license for it. */
+export class CodeSetLicenseRequiredError extends Error {
+  constructor(readonly codeSetType: CodeSetType) {
+    super(
+      `An active ${codeSetType} license is required for this claim's code set`
+    );
+    this.name = 'CodeSetLicenseRequiredError';
   }
 }

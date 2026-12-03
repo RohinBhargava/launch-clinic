@@ -74,7 +74,6 @@ export class ReminderDeliveryService {
     }
 
     const when = {
-      clinicName: contact.clinicName,
       scheduledAt: new Date(contact.scheduledAt),
       timezone: contact.timezone
     };

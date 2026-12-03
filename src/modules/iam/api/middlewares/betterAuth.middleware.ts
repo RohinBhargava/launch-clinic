@@ -18,7 +18,11 @@ import {
 } from '@forklaunch/core/http';
 import { context, trace } from '@opentelemetry/api';
 import { betterAuth, BetterAuthOptions } from 'better-auth';
-import { toNodeHandler } from 'better-auth/node';
+import { fromNodeHeaders, toNodeHandler } from 'better-auth/node';
+import {
+  ANONYMOUS_ACTOR,
+  withAuditActor
+} from '../../domain/utils/identityAudit.util';
 import { withAuthEncryptionPolicy } from '../../domain/utils/authEncryptionPolicy.util';
 import {
   Request as ExpressRequest,
@@ -63,17 +67,30 @@ export function enrichBetterAuthApi<T extends BetterAuthOptions>(
     // Scope covers reads, writes, transaction commits and session creation.
     // Only this identity handler uses the service-owned encryption policy.
     const startTime = process.hrtime();
-    await withAuthEncryptionPolicy(() =>
-      // The core Request/Response are Express's or hyper-express's, depending
-      // on the app's HTTP framework. Hyper-express's declare no overlap with
-      // Node's IncomingMessage/ServerResponse, so a direct assertion is
-      // rejected there (TS2352). This is the cast the handler had before the
-      // Express-only direct assertion.
-      toNodeHandler(auth)(
-        req as unknown as ExpressRequest,
-        res as unknown as ExpressResponse
-      )
-    );
+    await withAuthEncryptionPolicy(async () => {
+      // Who is acting, for the identity audit trail: the signed-in user, or
+      // no one yet (sign-in, sign-up, a password reset link).
+      const sessions = auth.api as unknown as {
+        getSession(input: {
+          headers: Headers;
+        }): Promise<{ user: { id: string } } | null>;
+      };
+      const current = await sessions
+        .getSession({
+          headers: fromNodeHeaders((req as unknown as ExpressRequest).headers)
+        })
+        .catch(() => null);
+      return withAuditActor(current?.user.id ?? ANONYMOUS_ACTOR, () =>
+        // The core Request/Response are Express's or hyper-express's,
+        // depending on the app's HTTP framework. Hyper-express's declare no
+        // overlap with Node's IncomingMessage/ServerResponse, so a direct
+        // assertion is rejected there (TS2352).
+        toNodeHandler(auth)(
+          req as unknown as ExpressRequest,
+          res as unknown as ExpressResponse
+        )
+      );
+    });
 
     const attributes = {
       [ATTR_SERVICE_NAME]: getEnvVar('OTEL_SERVICE_NAME'),
