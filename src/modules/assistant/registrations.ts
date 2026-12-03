@@ -179,32 +179,12 @@ const runtimeDependencies = environmentConfig.chain({
   ModelGatewayClient: {
     lifetime: Lifetime.Scoped,
     type: type<ModelGatewayClient>(),
-    factory: ({ PLATFORM_GATEWAY_URL, INSTANCE_ID, INSTANCE_HMAC_KEY, OtelCollector }) => {
-      const client = createModelGatewayClient({
+    factory: ({ PLATFORM_GATEWAY_URL, INSTANCE_ID, INSTANCE_HMAC_KEY }) =>
+      createModelGatewayClient({
         gatewayUrl: PLATFORM_GATEWAY_URL,
         instanceId: INSTANCE_ID,
         hmacKey: INSTANCE_HMAC_KEY
-      });
-      // The agent turns every gateway failure into one generic 502 without
-      // logging it. Record why (status, error name and message, cause code;
-      // never the request or the reply) before passing the error on.
-      const create = client.chat.completions.create.bind(client.chat.completions);
-      client.chat.completions.create = (async (...args: Parameters<typeof create>) => {
-        try {
-          return await create(...args);
-        } catch (error) {
-          const e = error as { name?: string; status?: number; message?: string; cause?: { code?: string } };
-          OtelCollector.warn('Model gateway request failed', {
-            'error.name': e?.name,
-            'http.status_code': e?.status,
-            'error.message': String(e?.message ?? '').slice(0, 300),
-            'error.cause': e?.cause?.code
-          });
-          throw error;
-        }
-      }) as typeof create;
-      return client;
-    }
+      })
   },
 });
 
