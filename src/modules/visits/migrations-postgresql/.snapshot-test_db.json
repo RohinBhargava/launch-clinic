@@ -739,7 +739,7 @@
             "update"
           ],
           "forEach": "row",
-          "body": "raise exception 'phi_audit_event rows cannot be changed or deleted'"
+          "body": "if tg_op = 'DELETE' then\n    raise exception 'phi_audit_event rows cannot be deleted';   end if;   if new.previous_values is null\n    and new.retention_anonymized_at is not null\n    and old.retention_anonymized_at is null\n    and (new.id, new.created_at, new.organization_id, new.actor_id, new.action, new.recipient, new.entity_type, new.record_id, new.occurred_at, new.changed_fields::text, new.previous_values_digest)\n      is not distinct from\n      (old.id, old.created_at, old.organization_id, old.actor_id, old.action, old.recipient, old.entity_type, old.record_id, old.occurred_at, old.changed_fields::text, old.previous_values_digest)\n  then\n    return new;   end if;   raise exception 'phi_audit_event rows cannot be changed'"
         }
       ],
       "foreignKeys": {},

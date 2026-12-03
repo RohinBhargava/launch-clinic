@@ -18,9 +18,8 @@ vi.mock('@forklaunch/universal-sdk', () => ({
   }))
 }));
 
-function fakeAuthCacheService(
-  overrides: Partial<AuthCacheService> = {}
-): AuthCacheService {
+// Every method is a plain vi.fn, so tests can assert on it directly.
+function fakeAuthCacheService(overrides: Partial<AuthCacheService> = {}) {
   return {
     getCachedRoles: vi.fn(async () => null),
     setCachedRoles: vi.fn(async () => {}),
