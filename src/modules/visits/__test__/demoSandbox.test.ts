@@ -5,6 +5,7 @@ import { generateHmacAuthHeaders } from '@forklaunch/core/http';
 import {
   countRows,
   SANDBOX_AI_ALLOWANCE,
+  SANDBOX_AI_ALLOWANCE_UNAVAILABLE,
   SANDBOX_AI_ALLOWANCE_USED,
   SANDBOX_EMAIL_DOMAIN
 } from '@launch-clinic/core';
@@ -92,6 +93,23 @@ describe('demo sandboxes (visits)', () => {
           ) as EntityManager
       },
       [{ property: 'organizationId', values: organizationIds, tenant: true }]
+    );
+
+  // The demo sandbox AI allowance counts in this service's database.
+  const sql = (text: string, params: unknown[] = []) =>
+    orm().em.fork().getConnection().execute(text, params, 'all') as Promise<
+      Record<string, unknown>[]
+    >;
+  const allowanceCounts = async () =>
+    Object.fromEntries(
+      (
+        await sql(
+          'select "sandbox_id", "use", "count" from "demo_sandbox_ai_usage"'
+        )
+      ).map((row) => [
+        `${String(row.sandbox_id)}:${String(row.use)}`,
+        Number(row.count)
+      ])
     );
 
   beforeAll(async () => {
@@ -304,6 +322,17 @@ describe('demo sandboxes (visits)', () => {
     // Every write of health data was audited (seed and the visitor's addition).
     expect(ended.phi_audit_event).toBeGreaterThan(0);
     const before = await rowsOf(stayingIds);
+    // Allowance counts of both sandboxes: only the ended one's are deleted.
+    for (const [short, use] of [
+      [ending.sandboxId.slice(0, 8), 'assistant'],
+      [ending.sandboxId.slice(0, 8), 'summary'],
+      [staying.sandboxId.slice(0, 8), 'summary']
+    ])
+      await sql(
+        `insert into "demo_sandbox_ai_usage" ("id", "created_at", "updated_at", "sandbox_id", "use", "count", "window_ends_at")
+         values (?, now(), now(), ?, ?, 3, now() + interval '1 hour')`,
+        [randomUUID(), short, use]
+      );
 
     const userIds = [randomUUID(), randomUUID(), randomUUID()];
     due = [
@@ -311,7 +340,12 @@ describe('demo sandboxes (visits)', () => {
     ];
     const result = await (await service()).sweep();
 
-    expect(result).toEqual({ due: 1, purged: 1, failed: [], rows: 23 + 4 + 5 });
+    expect(result).toEqual({
+      due: 1,
+      purged: 1,
+      failed: [],
+      rows: 23 + 2 + 4 + 5
+    });
     // Everything of the sandbox is gone except its audit trail, which is
     // append-only and kept (the IAM registry marks these clinics as a sandbox).
     expect(await rowsOf(endingIds)).toEqual({
@@ -323,6 +357,9 @@ describe('demo sandboxes (visits)', () => {
       phi_audit_event: ended.phi_audit_event
     });
     expect(await rowsOf(stayingIds)).toEqual(before);
+    expect(await allowanceCounts()).toEqual({
+      [`${staying.sandboxId.slice(0, 8)}:summary`]: 3
+    });
 
     // Every other service was asked, with the sandbox's clinics and sign-ins,
     // and IAM last, with what each one deleted.
@@ -343,7 +380,8 @@ describe('demo sandboxes (visits)', () => {
           patient: 7,
           visit: 14,
           phi_record_history: 0,
-          visit_summary_job: 0
+          visit_summary_job: 0,
+          demo_sandbox_ai_usage: 2
         },
         cac: { cart: 1 },
         ecommerce: { cart: 1 },
@@ -529,6 +567,10 @@ describe('demo sandboxes (visits)', () => {
       authorization: nurse
     });
     expect(over).toEqual({ status: 429, body: SANDBOX_AI_ALLOWANCE_USED });
+    // Counted in this service's database, one row for the sandbox's summaries.
+    expect(await allowanceCounts()).toEqual({
+      [`${short}:summary`]: SANDBOX_AI_ALLOWANCE.summary + 1
+    });
     // Nothing was queued, so no model is called.
     expect(await runSummaryWorker()).toBe(0);
     expect(await modelCalls()).toBe(usedCalls);
@@ -565,5 +607,66 @@ describe('demo sandboxes (visits)', () => {
         })
       ).status
     ).toBe(202);
+  });
+
+  it('refuses a sandbox summary when its use cannot be counted, and leaves everyone else alone', async () => {
+    const visitor = sandbox();
+    await (await service()).seed(visitor);
+    const short = visitor.sandboxId.slice(0, 8);
+    const sandboxMaple = await setup.jwt!.bearer({
+      sub: randomUUID(),
+      sessionId: randomUUID(),
+      activeOrganizationId: visitor.organizations.maple,
+      roles: ['owner'],
+      email: `maple.frontdesk.${short}@${SANDBOX_EMAIL_DOMAIN}`
+    });
+    const shared = await setup.jwt!.bearer({
+      sub: randomUUID(),
+      sessionId: randomUUID(),
+      activeOrganizationId: visitor.organizations.maple,
+      roles: ['owner'],
+      email: 'maple.frontdesk@example.com'
+    });
+    const [visit] = (
+      await call('GET', '/visits', { authorization: sandboxMaple })
+    ).body;
+    const queued = async () =>
+      Number((await sql('select count(*) as n from "visit_summary_job"'))[0].n);
+
+    // The count's table is gone, as good as a database that cannot be written.
+    await sql(
+      'alter table "demo_sandbox_ai_usage" rename to "demo_sandbox_ai_usage_away"'
+    );
+    try {
+      expect(
+        await call('POST', `/visits/${visit.id}/summary`, {
+          authorization: sandboxMaple
+        })
+      ).toEqual({ status: 503, body: SANDBOX_AI_ALLOWANCE_UNAVAILABLE });
+      // Refused before anything was queued, so no model is called.
+      expect(await queued()).toBe(0);
+      // The shared password demo never counts, so it is not held back.
+      expect(
+        (
+          await call('POST', `/visits/${visit.id}/summary`, {
+            authorization: shared
+          })
+        ).status
+      ).toBe(202);
+      expect(await queued()).toBe(1);
+    } finally {
+      await sql(
+        'alter table "demo_sandbox_ai_usage_away" rename to "demo_sandbox_ai_usage"'
+      );
+    }
+    // Once the count can be written again, the sandbox goes on.
+    expect(
+      (
+        await call('POST', `/visits/${visit.id}/summary`, {
+          authorization: sandboxMaple
+        })
+      ).status
+    ).toBe(202);
+    expect(await allowanceCounts()).toEqual({ [`${short}:summary`]: 1 });
   });
 });

@@ -5153,6 +5153,20 @@
                   }
                 }
               }
+            },
+            "503": {
+              "description": "Service Unavailable",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
             }
           },
           "operationId": "visits.summarizeVisit",

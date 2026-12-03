@@ -13,6 +13,7 @@ import {
   string
 } from '../registrations';
 import { SANDBOX_ROUTER_BASE } from './sandbox.constants';
+import { purgeSandboxAiUsage, SANDBOX_SHARED_TENANT } from './aiAllowance';
 import { purgeRows, type PurgeCounts } from './tenantPurge';
 
 /** What the sweep sends every service for one sandbox. */
@@ -37,7 +38,8 @@ export const SandboxPurgeResponseSchema = {
 /**
  * `POST /internal/demo-sandbox/purge` for one service: deletes every row of
  * one sandbox's clinics (each table with an `organizationId`, found from the
- * ORM's metadata) plus whatever `extra` deletes, and answers with the row
+ * ORM's metadata), the sandbox's AI allowance counts (purgeSandboxAiUsage)
+ * plus whatever `extra` deletes, and answers with the row
  * counts. Only the visits service's sweep calls it, with the key services use
  * between themselves. It never deletes audit rows (see tenantPurge.ts).
  */
@@ -70,7 +72,12 @@ export function createSandboxPurgeRouter<
     async (req, res) => {
       const request = req.body as SandboxPurgeRequest;
       const rows: PurgeCounts = {
-        ...(options.extra ? await options.extra(request) : {})
+        ...(options.extra ? await options.extra(request) : {}),
+        // The sandbox's AI allowance counts, where this service keeps them.
+        ...(await purgeSandboxAiUsage(
+          options.entityManagerFor(SANDBOX_SHARED_TENANT),
+          request.sandboxId
+        ))
       };
       const byClinic = await purgeRows(
         { forTenant: options.entityManagerFor },

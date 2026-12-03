@@ -9,3 +9,4 @@ export * from './visit.entity';
 export * from './phiAuditEvent.entity';
 export * from './visitSummaryJob.entity';
 export * from './phiRecordHistory.entity';
+export * from './demoSandboxAiUsage.entity';
