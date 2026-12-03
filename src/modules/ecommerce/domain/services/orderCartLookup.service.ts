@@ -47,15 +47,40 @@ export class OrderCartLookupService {
    * there from the order it was handed.
    */
   async findCartIdByOrderId(orderId: string): Promise<string | null> {
-    const order = await this.em.findOne(Order, { id: orderId });
+    const order = await this.em.findOne(
+      Order,
+      { id: orderId },
+      { fields: ['id', 'cartId'] }
+    );
     return order?.cartId ?? null;
   }
 
+  /** The order a POST /order with this Idempotency-Key already created. */
+  /** The ids of the most recent orders, newest first. */
+  async listRecentOrderIds(limit: number): Promise<string[]> {
+    const rows = await this.em.find(
+      Order,
+      {},
+      { fields: ['id'], orderBy: { createdAt: 'desc', id: 'desc' }, limit }
+    );
+    return rows.map((row) => row.id);
+  }
+
+  async findOrderIdByIdempotencyKey(key: string): Promise<string | null> {
+    const order = await this.em.findOne(
+      Order,
+      { idempotencyKey: key },
+      { fields: ['id'] }
+    );
+    return order?.id ?? null;
+  }
+
   async findPendingOrderIdByCartId(cartId: string): Promise<string | null> {
-    const order = await this.em.findOne(Order, {
-      cartId,
-      status: OrderStatus.PENDING
-    });
+    const order = await this.em.findOne(
+      Order,
+      { cartId, status: OrderStatus.PENDING },
+      { fields: ['id'] }
+    );
     return order?.id ?? null;
   }
 }

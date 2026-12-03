@@ -11,12 +11,17 @@ import {
   handlers,
   IdSchema,
   IdsSchema,
+  MAX_IDS_PER_REQUEST,
   schemaValidator,
   string
 } from '../../schema';
 import { OrderStatus } from '@forklaunch/interfaces-ecommerce/types';
 import { IllegalOrderTransitionError } from '@forklaunch/implementation-ecommerce-base/services';
+import { UniqueConstraintViolationException } from '@mikro-orm/core';
 import { ci, tokens } from '../../bootstrapper';
+import { captureJobTraceContext } from '@launch-clinic/monitoring';
+import { Order } from '../../persistence/entities/order.entity';
+import { errorFields } from '../../domain/utils/errorFields.util';
 import {
   CreateOrderMapper,
   OrderMapper
@@ -25,7 +30,12 @@ import {
 const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
 const serviceFactory = ci.scopedResolver(tokens.OrderService);
 const orderEventProducerFactory = ci.scopedResolver(tokens.OrderEventProducer);
+const entityManagerFactory = ci.scopedResolver(tokens.EntityManager);
+const orderCartLookupServiceFactory = ci.scopedResolver(
+  tokens.OrderCartLookupService
+);
 const HMAC_SECRET_KEY = ci.resolve(tokens.HMAC_SECRET_KEY);
+const HMAC_NONCE_STORE = ci.resolve(tokens.HmacNonceStore);
 
 export const createOrder = handlers.post(
   schemaValidator,
@@ -34,12 +44,48 @@ export const createOrder = handlers.post(
     name: 'Create Order',
     access: 'internal',
     summary: 'Create an order',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
     body: CreateOrderMapper.schema,
-    responses: { 200: OrderMapper.schema }
+    requestHeaders: { 'idempotency-key': string.min(1).max(255) },
+    responses: { 200: OrderMapper.schema, 400: string }
   },
   async (req, res) => {
-    res.status(200).json(await serviceFactory().createOrder(req.body));
+    const key = req.headers['idempotency-key'];
+    const existingId =
+      await orderCartLookupServiceFactory().findOrderIdByIdempotencyKey(key);
+    if (existingId) {
+      res.status(200).json(await serviceFactory().getOrder({ id: existingId }));
+      return;
+    }
+    // The order and its key are written in one transaction: a concurrent
+    // request with the same key fails on the key's unique constraint and
+    // rolls its order back, then returns the order that won.
+    try {
+      const createdId = await entityManagerFactory().transactional(
+        async (em) => {
+          const order = await serviceFactory().createOrder(req.body, em);
+          await em.nativeUpdate(
+            Order,
+            { id: order.id },
+            { idempotencyKey: key }
+          );
+          return order.id;
+        }
+      );
+      // Answered through the order mapper, like every other order read.
+      res.status(200).json(await serviceFactory().getOrder({ id: createdId }));
+    } catch (error) {
+      if (!(error instanceof UniqueConstraintViolationException)) throw error;
+      const winnerId =
+        await orderCartLookupServiceFactory().findOrderIdByIdempotencyKey(key);
+      if (!winnerId) throw error;
+      res.status(200).json(await serviceFactory().getOrder({ id: winnerId }));
+    }
   }
 );
 
@@ -50,7 +96,12 @@ export const getOrder = handlers.get(
     name: 'Get Order',
     access: 'internal',
     summary: 'Get an order',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
     params: IdSchema,
     responses: { 200: OrderMapper.schema }
   },
@@ -66,18 +117,24 @@ export const listOrders = handlers.get(
     name: 'List Orders',
     access: 'internal',
     summary: 'List orders',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
     query: IdsSchema,
     responses: { 200: array(OrderMapper.schema) }
   },
   async (req, res) => {
+    const ids = req.query.ids?.length
+      ? req.query.ids
+      : await orderCartLookupServiceFactory().listRecentOrderIds(
+          MAX_IDS_PER_REQUEST
+        );
     res
       .status(200)
-      .json(
-        await serviceFactory().listOrders(
-          req.query.ids ? (req.query as { ids: string[] }) : undefined
-        )
-      );
+      .json(ids.length ? await serviceFactory().listOrders({ ids }) : []);
   }
 );
 
@@ -94,7 +151,12 @@ export const transitionOrder = handlers.put(
     name: 'Transition Order',
     access: 'internal',
     summary: 'Transition an order to a new status',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
     params: IdSchema,
     body: { to: enum_(OrderStatus) },
     responses: { 200: OrderMapper.schema, 400: string }
@@ -114,7 +176,11 @@ export const transitionOrder = handlers.put(
       // error handler and surface as a 5xx; reporting it as 400 hides a
       // service fault from every dashboard that watches for them.
       if (error instanceof IllegalOrderTransitionError) {
-        openTelemetryCollector.warn('Illegal order transition', error);
+        openTelemetryCollector.warn('Illegal order transition', {
+          orderId: req.params.id,
+          to: req.body.to,
+          ...errorFields(error)
+        });
         return res.status(400).send(error.message);
       }
       throw error;
@@ -126,12 +192,14 @@ export const transitionOrder = handlers.put(
       orderId: updated.id,
       fromStatus: before.status,
       toStatus: updated.status,
-      items: updated.items,
+      // A reference, not the data: the worker reads the order's items.
+      items: [],
       processed: false,
       retryCount: 0,
       retentionAnonymizedAt: null,
       createdAt: now,
-      updatedAt: now
+      updatedAt: now,
+      traceContext: captureJobTraceContext()
     });
 
     res.status(200).json(updated);

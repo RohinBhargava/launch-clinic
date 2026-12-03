@@ -26,6 +26,7 @@ export {
   number,
   optional,
   PERMISSIONS,
+  PLATFORM_ADMIN_ROLES,
   PLATFORM_VIEWER_ROLES,
   record,
   ROLES,
@@ -36,11 +37,18 @@ export {
 } from '@launch-clinic/core';
 export type { SchemaValidator } from '@launch-clinic/core';
 
-export const IdSchema = { id: string };
+export const IdSchema = { id: string.max(64) };
 // Optional — every "list all" endpoint (Review, Subscription, PromoCode,
 // GiftCard, ...) uses this as its query type, and "list everything, no
 // filter" is the common case. Without `optional()` here, calling any of
 // those endpoints with no `ids` query param always 400s — this was a real,
 // pre-existing bug affecting every list-all endpoint in the module, not
 // something specific to one feature.
-export const IdsSchema = { ids: optional(array(string)) };
+/** Different items one cart may hold, and units of one item. */
+export const MAX_CART_LINES = 100;
+export const MAX_ITEM_QUANTITY = 999;
+/** At most this many ids in one list request. */
+export const MAX_IDS_PER_REQUEST = 200;
+export const IdsSchema = {
+  ids: optional(array(string.max(64)).max(MAX_IDS_PER_REQUEST))
+};

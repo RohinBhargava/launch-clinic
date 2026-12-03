@@ -4,11 +4,14 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { uuid } from '@forklaunch/validator/zod';
+import { string, uuid } from '@forklaunch/validator/zod';
 import {
   CreatePatientRequestSchema,
+  ListPatientsQuerySchema,
   PatientListResponseSchema,
-  PatientResponseSchema
+  PatientResponseSchema,
+  ReminderPreferencesResponseSchema,
+  SetReminderPreferencesRequestSchema
 } from '../../domain/schemas/patients.schema';
 import { failures, staffRead, staffWrite } from './session.contract';
 
@@ -23,9 +26,10 @@ export const patientsContract = {
     details: {
       name: 'List Patients',
       summary:
-        'Lists the clinic’s patients: name, birth year and the last four digits of the phone number',
+        'Lists one page of the clinic’s patients: name, birth year and the last four digits of the phone number',
       access: 'protected',
       auth: staffRead,
+      query: ListPatientsQuerySchema,
       responses: { 200: PatientListResponseSchema, ...failures }
     }
   },
@@ -36,10 +40,26 @@ export const patientsContract = {
     details: {
       name: 'Get Patient',
       summary:
-        'Reads one patient’s full record: contact details, date of birth and notes',
+        'Reads one patient’s record: contact details, date of birth and notes for staff who edit records, the name only for viewers',
       access: 'protected',
       auth: staffRead,
       params: { id: uuid },
+      responses: { 200: PatientResponseSchema, ...failures }
+    }
+  },
+  // The same read with the patient id in the body, so it stays out of URLs,
+  // browser history and access logs. The web app reads records this way.
+  readPatientRecord: {
+    method: 'post',
+    path: '/record',
+    operationId: 'patients.readPatientRecord',
+    details: {
+      name: 'Read Patient Record',
+      summary:
+        'Reads one patient’s record by an id sent in the body: the full record for staff who edit records, the name only for viewers',
+      access: 'protected',
+      auth: staffRead,
+      body: { id: uuid },
       responses: { 200: PatientResponseSchema, ...failures }
     }
   },
@@ -52,8 +72,24 @@ export const patientsContract = {
       summary: 'Adds a patient to the clinic',
       access: 'protected',
       auth: staffWrite,
+      requestHeaders: { 'idempotency-key': string.min(8).max(128) },
       body: CreatePatientRequestSchema,
       responses: { 201: PatientResponseSchema, ...failures }
+    }
+  },
+  setReminderPreferences: {
+    method: 'put',
+    path: '/:id/reminder-preferences',
+    operationId: 'patients.setReminderPreferences',
+    details: {
+      name: 'Set Reminder Preferences',
+      summary:
+        'Records the patient’s choice of appointment reminders by email and by text, with when and how it was given',
+      access: 'protected',
+      auth: staffWrite,
+      params: { id: uuid },
+      body: SetReminderPreferencesRequestSchema,
+      responses: { 200: ReminderPreferencesResponseSchema, ...failures }
     }
   }
 } as const;

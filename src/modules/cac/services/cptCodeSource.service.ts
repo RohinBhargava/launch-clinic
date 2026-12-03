@@ -25,12 +25,39 @@ export class EntityManagerCptCodeSource implements CptCodeSource {
   // The loader stores codes normalized (see normalizeCode), so the lookup
   // has to use the same form or a code typed with a stray space or in
   // lower case would read as unknown.
+  private preloaded: Map<string, string> | undefined;
+
+  /**
+   * Reads every given code in one query, so the lookups that follow (one
+   * per charge line) are answered without going back to the database.
+   */
+  async preload(rawCodes: string[]): Promise<void> {
+    const codes = [...new Set(rawCodes.map(normalizeCode))].filter(Boolean);
+    const rows =
+      codes.length === 0
+        ? []
+        : await this.em.find(
+            CptCode,
+            { code: { $in: codes }, organizationId: this.organizationId },
+            { fields: ['code', 'description'] }
+          );
+    this.preloaded = new Map(rows.map((row) => [row.code, row.description]));
+    for (const code of codes) {
+      if (!this.preloaded.has(code)) this.preloaded.set(code, '');
+    }
+  }
+
   async lookup(rawCode: string) {
     const code = normalizeCode(rawCode);
-    const found = await this.em.findOne(CptCode, {
-      code,
-      organizationId: this.organizationId
-    });
+    if (this.preloaded?.has(code)) {
+      const description = this.preloaded.get(code);
+      return description ? { code, description } : undefined;
+    }
+    const found = await this.em.findOne(
+      CptCode,
+      { code, organizationId: this.organizationId },
+      { fields: ['code', 'description'] }
+    );
     return found ? { code, description: found.description } : undefined;
   }
 }

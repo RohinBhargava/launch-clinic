@@ -5,3 +5,4 @@
  */
 
 export * from "./assistantRecord.entity";
+export * from "./phiAuditEvent.entity";

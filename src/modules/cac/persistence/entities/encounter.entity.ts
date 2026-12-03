@@ -5,7 +5,7 @@
  */
 
 import { sqlBaseProperties } from '@launch-clinic/core';
-import { defineComplianceEntity, fp } from '@forklaunch/core/persistence';
+import { defineComplianceEntity, fp, RetentionDuration } from '@forklaunch/core/persistence';
 import { Charge } from './charge.entity';
 import { Diagnosis } from './diagnosis.entity';
 import { Patient } from './patient.entity';
@@ -14,20 +14,29 @@ export const Encounter = defineComplianceEntity({
   name: 'Encounter',
   properties: {
     ...sqlBaseProperties,
-    organizationId: fp.uuid().compliance('none'),
-    patient: () => fp.manyToOne(Patient).deleteRule('cascade').updateRule('cascade'),
+    organizationId: fp.uuid().index().compliance('none'),
+    patient: () => fp.manyToOne(Patient).deleteRule('cascade').updateRule('cascade').index(),
     // Provider is an IAM User (coder/biller-facing staff record lives in a
     // separate service) — stored as an id pointer, not a local relation.
     providerId: fp.uuid().compliance('none'),
-    // Deliberately plaintext, not compliance('phi'): a visit date is a date
-    // directly related to an individual (HIPAA Safe Harbor identifier #3),
-    // so this is a real trade-off, not an oversight. The scrubbing engine
-    // and analytics (§11's date-range summary) both need range queries
-    // against this column, which an EncryptedType column can't support.
-    // Recorded here per plan/cac/ §4's compliance-classification review.
-    visitDate: fp.datetime().compliance('none'),
+    // The date of service (HIPAA Safe Harbor identifier #3), stored sealed.
+    visitDate: fp.datetime().fieldName('visit_date_sealed').compliance('phi'),
+    // The plaintext column the previous release reads, kept up to date until
+    // the contract step drops it (expand/contract; LegacyPlaintextSubscriber).
+    legacyVisitDate: fp
+      .datetime()
+      .nullable()
+      .fieldName('visit_date')
+      .compliance('none'),
     diagnoses: () => fp.oneToMany(Diagnosis).mappedBy('encounter'),
     charges: () => fp.oneToMany(Charge).mappedBy('encounter')
   },
-  userIdField: 'patient'
+  userIdField: 'patient',
+  // An encounter and everything billed from it (its diagnoses, charges,
+  // claim and denials, by cascade) are kept seven years (CMS record
+  // retention), then deleted.
+  retention: {
+    duration: RetentionDuration.years(7),
+    action: 'delete'
+  }
 });

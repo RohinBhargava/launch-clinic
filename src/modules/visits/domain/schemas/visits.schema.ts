@@ -10,7 +10,8 @@ import {
   enum_,
   number,
   optional,
-  string
+  string,
+  uuid
 } from '@forklaunch/validator/zod';
 import { VisitCodeKind } from '../enum/visitCodeKind.enum';
 import { VisitCodeStatus } from '../enum/visitCodeStatus.enum';
@@ -35,21 +36,37 @@ export const VisitCodeSchema = {
   units: optional(number)
 };
 
+// Upper bounds on what one request may carry.
+export const MAX_REASON_LENGTH = 2_000;
+export const MAX_NOTE_LENGTH = 20_000;
+export const MAX_CODES_PER_VISIT = 50;
+export const MAX_VISIT_PAGE_SIZE = 200;
+
 export const CreateVisitRequestSchema = {
-  patientId: string,
+  patientId: uuid,
   // ISO 8601 date and time, for example 2026-12-01T17:30:00Z
-  scheduledAt: string,
+  scheduledAt: string.max(40),
   visitType: enum_(VisitType),
   durationMinutes: number,
-  reason: string
+  reason: string.min(1).max(MAX_REASON_LENGTH)
 };
 
 export const ListVisitsQuerySchema = {
   status: optional(enum_(VisitStatus)),
-  patientId: optional(string),
   // ISO 8601 bounds on scheduledAt
-  from: optional(string),
-  to: optional(string)
+  from: optional(string.max(40)),
+  to: optional(string.max(40)),
+  // One page of the schedule: at most MAX_VISIT_PAGE_SIZE visits.
+  limit: optional(string.regex(/^\d{1,4}$/)),
+  // Keyset paging: the id of the last visit of the previous page.
+  after: optional(uuid),
+  offset: optional(string.regex(/^\d{1,7}$/))
+};
+
+// One patient's visits: the patient is named in the body, never in the URL.
+export const PatientVisitsRequestSchema = {
+  patientId: uuid,
+  ...ListVisitsQuerySchema
 };
 
 // The schedule view: who, when and what kind of visit. No health details.
@@ -67,21 +84,29 @@ export const VisitSummarySchema = {
 
 export const VisitListResponseSchema = array(VisitSummarySchema);
 
-// One visit with its health details, read on purpose.
+// One visit with its health details, read on purpose. Staff who only view
+// the schedule get the visit without its health details (minimum necessary).
 export const VisitResponseSchema = {
   ...VisitSummarySchema,
-  reason: string,
+  reason: optional(string),
   clinicianNote: optional(string),
   codes: array(VisitCodeSchema),
-  summary: optional(string)
+  summary: optional(string),
+  // pending while the summary worker writes it; failed when it gave up.
+  summaryStatus: optional(string)
 };
 
 export const CompleteVisitRequestSchema = {
-  clinicianNote: string,
+  clinicianNote: string.max(MAX_NOTE_LENGTH),
   // The codes for the visit, chosen by a person. When both are left out,
   // codes written out in the note ("J06.9", "PROC-001 x2") are used.
-  diagnosisCodes: optional(array(string)),
-  procedures: optional(array({ code: string, units: optional(number) }))
+  diagnosisCodes: optional(array(string.max(16)).max(MAX_CODES_PER_VISIT)),
+  procedures: optional(
+    array({
+      code: string.max(16),
+      units: optional(number)
+    }).max(MAX_CODES_PER_VISIT)
+  )
 };
 
 // What the claim check found. Findings are for a person to read and act on;
@@ -121,15 +146,11 @@ export const VisitEstimateResponseSchema = {
   lines: array({ label: string, cents: number })
 };
 
-const ChannelResultSchema = {
-  sent: boolean,
-  messageId: optional(string),
-  error: optional(string)
-};
-
+// A reminder asked for by a person is queued for the reminders worker, which
+// sends it on the channels the patient agreed to.
 export const VisitReminderResponseSchema = {
   visitId: string,
-  reminderSentAt: string,
-  email: ChannelResultSchema,
-  sms: ChannelResultSchema
+  // false when a reminder for this visit was already waiting to be sent
+  queued: boolean,
+  channels: { email: boolean, sms: boolean }
 };

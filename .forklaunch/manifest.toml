@@ -6,7 +6,7 @@ sdkTargets = [
 ]
 cargoWorkspace = "Cargo.toml"
 id = "946cd835-5bef-4f39-a9ce-ac2e61661892"
-cli_version = "1.39.0"
+cli_version = "1.42.0"
 app_name = "launch-clinic"
 modules_path = "src/modules"
 git_repository = "https://github.com/RohinBhargava/launch-clinic"

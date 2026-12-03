@@ -4,16 +4,37 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { defineComplianceEntity, fp } from '@forklaunch/core/persistence';
+import {
+  defineComplianceEntity,
+  fp,
+  RetentionDuration
+} from '@forklaunch/core/persistence';
 import type { InferEntity } from '@mikro-orm/core';
 import { sqlBaseProperties } from '@launch-clinic/core';
 
+// A message sent to the clinic assistant. Staff type free text here, which
+// can name a patient or describe their care, so it is stored as health
+// information: encrypted per clinic and removed after a year.
 export const AssistantRecord = defineComplianceEntity({
   name: 'AssistantRecord',
   properties: {
     ...sqlBaseProperties,
-    message: fp.string().compliance('none'),
+    // Nullable in the database until the contract step of the expand/contract
+    // change (Migration20261201100000); every message this release writes has
+    // both.
+    organizationId: fp.uuid().nullable().index().compliance('none'),
+    userId: fp.string().nullable().index().compliance('none'),
+    // Nullable until the contract step: rows the previous release writes during
+    // the rollout have only the legacy column until the backfill runs again.
+    message: fp.string().nullable().fieldName('message_sealed').compliance('phi'),
+    // The plaintext column the previous release reads, kept up to date until
+    // the contract step drops it (expand/contract; LegacyPlaintextSubscriber).
+    legacyMessage: fp.string().nullable().fieldName('message').compliance('none')
   },
+  retention: {
+    duration: RetentionDuration.years(1),
+    action: 'delete'
+  }
 });
 
 export type AssistantRecord = InferEntity<typeof AssistantRecord>;

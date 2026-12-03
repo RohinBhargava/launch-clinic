@@ -13,14 +13,25 @@ import { InternalService } from '../interfaces/internal.interface';
 import {
   ReminderContactResponseDto,
   ReminderSentResponseDto,
-  ReminderSweepResponseDto
+  ReminderSweepResponseDto,
+  FailedSummaryJobDto,
+  RequeueSummaryJobResponseDto
 } from '../types/internal.types';
 import { loadClinic } from '../utils/clinic.util';
 import { firstNameOf } from '../utils/reminderMessage.util';
 import type { ReminderQueueClient } from '../utils/reminderQueueClient.util';
-import { Visit } from '../../persistence/entities';
+import { Visit, VisitSummaryJob } from '../../persistence/entities';
+import { SummaryJobStatus } from '../enum/summaryJobStatus.enum';
+import { recordPhiAudit } from '../utils/phiAudit.util';
+
+/** The audit trail's actor for reads made by the reminders worker. */
+export const REMINDERS_WORKER_ACTOR = 'service:reminders-worker';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+export const SWEEP_BATCH_SIZE = 100;
+// Postgres advisory lock id for the reminder sweep (any fixed number unique
+// in this database).
+export const SWEEP_LOCK_KEY = 7_401_220_001;
 
 // BaseInternalService class that implements the InternalService interface
 export class BaseInternalService implements InternalService {
@@ -40,52 +51,151 @@ export class BaseInternalService implements InternalService {
 
   // Runs across every clinic, so its entity manager is bound to none. It
   // selects only the two id columns: no protected field is loaded, and what
-  // goes on the queue is ids, never patient data.
-  sweepReminders = async (
+  // goes on the queue is ids, never patient data. Due visits are read in
+  // pages of SWEEP_BATCH_SIZE, and the whole run holds a transaction-scoped
+  // advisory lock: a run that starts while another is still going returns
+  // at once instead of queueing the same visits a second time.
+  sweepRemindersExclusively = async (
     now: Date = new Date()
-  ): Promise<ReminderSweepResponseDto> => {
-    const due = await this.entityManager.find(
-      Visit,
-      {
+  ): Promise<ReminderSweepResponseDto> =>
+    this.entityManager.transactional(async (em) => {
+      const [{ locked }] = (await (
+        em as unknown as {
+          execute: (
+            sql: string,
+            params: unknown[]
+          ) => Promise<Array<{ locked: boolean }>>;
+        }
+      ).execute('select pg_try_advisory_xact_lock(?) as locked', [
+        SWEEP_LOCK_KEY
+      ])) ?? [{ locked: false }];
+      if (!locked) {
+        this.openTelemetryCollector.info(
+          'Reminder sweep skipped: another sweep is still running'
+        );
+        return { due: 0, queued: 0, skipped: true };
+      }
+
+      const window = {
         status: VisitStatus.SCHEDULED,
         reminderSentAt: null,
+        // Only patients who agreed to reminders on at least one channel.
+        patient: { $or: [{ emailReminders: true }, { smsReminders: true }] },
         scheduledAt: { $gte: now, $lte: new Date(now.getTime() + DAY_MS) }
-      },
-      { fields: ['id', 'organizationId'], orderBy: { scheduledAt: 'ASC' } }
-    );
-    let queued = 0;
-    for (const visit of due) {
-      if (
-        await this.reminderQueue.enqueue({
-          visitId: visit.id,
-          organizationId: visit.organizationId
-        })
-      )
-        queued++;
-    }
-    this.openTelemetryCollector.info('Reminder sweep finished', {
-      due: due.length,
-      queued
+      };
+      let due = 0;
+      let queued = 0;
+      let after: { scheduledAt: Date; id: string } | undefined;
+      for (;;) {
+        const page = await em.find(
+          Visit,
+          after
+            ? {
+                $and: [
+                  window,
+                  {
+                    $or: [
+                      { scheduledAt: { $gt: after.scheduledAt } },
+                      { scheduledAt: after.scheduledAt, id: { $gt: after.id } }
+                    ]
+                  }
+                ]
+              }
+            : window,
+          {
+            fields: ['id', 'organizationId', 'scheduledAt'],
+            orderBy: { scheduledAt: 'ASC', id: 'ASC' },
+            limit: SWEEP_BATCH_SIZE
+          }
+        );
+        for (const visit of page) {
+          if (
+            await this.reminderQueue.enqueue({
+              visitId: visit.id,
+              organizationId: visit.organizationId
+            })
+          )
+            queued++;
+        }
+        due += page.length;
+        em.clear();
+        if (page.length < SWEEP_BATCH_SIZE) break;
+        const last = page[page.length - 1];
+        after = { scheduledAt: last.scheduledAt, id: last.id };
+      }
+      this.openTelemetryCollector.info('Reminder sweep finished', {
+        due,
+        queued
+      });
+      return { due, queued, skipped: false };
     });
-    return { due: due.length, queued };
-  };
 
   // The two methods below run with the entity manager bound to the job's
-  // clinic, so a visit of any other clinic is simply not found.
+  // clinic and name that clinic in the query, so a visit of any other clinic
+  // is simply not found.
   getReminderContact = async (
+    organizationId: string,
     visitId: string
   ): Promise<ReminderContactResponseDto | null> => {
+    // Only what a reminder needs: no reason, notes, codes or date of birth.
     const visit = await this.entityManager.findOne(
       Visit,
-      { id: visitId },
-      { populate: ['patient'] }
+      { id: visitId, organizationId },
+      {
+        populate: ['patient'],
+        fields: [
+          'id',
+          'organizationId',
+          'status',
+          'scheduledAt',
+          'reminderSentAt',
+          'patient.id',
+          'patient.name',
+          'patient.email',
+          'patient.phone',
+          'patient.emailReminders',
+          'patient.smsReminders'
+        ]
+      }
     );
     if (!visit) return null;
     const clinic = await loadClinic(this.entityManager);
+    // The worker reads the visit and the patient's name and contact details.
+    for (const [entityType, recordId] of [
+      ['Visit', visit.id],
+      ['Patient', visit.patient.id]
+    ] as const) {
+      recordPhiAudit(this.entityManager, {
+        organizationId: visit.organizationId,
+        actorId: REMINDERS_WORKER_ACTOR,
+        action: 'read',
+        entityType,
+        recordId
+      });
+    }
+    // The patient's name and contact details leave this service for the
+    // reminders service, which sends them to the email and SMS gateways the
+    // patient consented to.
+    recordPhiAudit(this.entityManager, {
+      organizationId: visit.organizationId,
+      actorId: REMINDERS_WORKER_ACTOR,
+      action: 'disclose',
+      entityType: 'Patient',
+      recordId: visit.patient.id,
+      recipient: [
+        'reminders',
+        ...(visit.patient.emailReminders ? ['forklaunch-email-gateway'] : []),
+        ...(visit.patient.smsReminders ? ['forklaunch-sms-gateway'] : [])
+      ].join(','),
+      changedFields: ['name', 'email', 'phone']
+    });
+    await this.entityManager.flush();
     return {
       visitId: visit.id,
       status: visit.status,
       alreadySent: visit.reminderSentAt != null,
+      emailConsent: visit.patient.emailReminders,
+      smsConsent: visit.patient.smsReminders,
       firstName: firstNameOf(visit.patient.name.deanon),
       email: visit.patient.email.deanon,
       phone: visit.patient.phone.deanon,
@@ -96,13 +206,73 @@ export class BaseInternalService implements InternalService {
   };
 
   markReminderSent = async (
+    organizationId: string,
     visitId: string
   ): Promise<ReminderSentResponseDto | null> => {
-    const visit = await this.entityManager.findOne(Visit, { id: visitId });
+    const visit = await this.entityManager.findOne(
+      Visit,
+      { id: visitId, organizationId },
+      { fields: ['id', 'organizationId', 'reminderSentAt', 'version'] }
+    );
     if (!visit) return null;
+    const previous = visit.reminderSentAt?.toISOString() ?? null;
     const reminderSentAt = visit.reminderSentAt ?? new Date();
     this.entityManager.assign(visit, { reminderSentAt });
+    if (previous === null) {
+      recordPhiAudit(this.entityManager, {
+        organizationId: visit.organizationId,
+        actorId: REMINDERS_WORKER_ACTOR,
+        action: 'update',
+        entityType: 'Visit',
+        recordId: visit.id,
+        changedFields: ['reminderSentAt'],
+        previousValues: { reminderSentAt: previous }
+      });
+    }
     await this.entityManager.flush();
     return { visitId: visit.id, reminderSentAt: reminderSentAt.toISOString() };
   };
+
+  listFailedSummaryJobs = async (
+    organizationId: string
+  ): Promise<FailedSummaryJobDto[]> => {
+    const jobs = await this.entityManager.find(
+      VisitSummaryJob,
+      { organizationId, status: SummaryJobStatus.FAILED },
+      {
+        fields: ['id', 'visitId', 'attempts', 'lastError', 'updatedAt'],
+        orderBy: { updatedAt: 'DESC', id: 'DESC' },
+        limit: FAILED_JOB_LIST_LIMIT
+      }
+    );
+    return jobs.map((job) => ({
+      id: job.id,
+      visitId: job.visitId,
+      attempts: job.attempts,
+      lastError: job.lastError ?? undefined,
+      failedAt: job.updatedAt.toISOString()
+    }));
+  };
+
+  requeueSummaryJob = async (
+    organizationId: string,
+    id: string
+  ): Promise<RequeueSummaryJobResponseDto> => {
+    const requeued = await this.entityManager.nativeUpdate(
+      VisitSummaryJob,
+      { id, organizationId, status: SummaryJobStatus.FAILED },
+      {
+        status: SummaryJobStatus.PENDING,
+        attempts: 0,
+        nextAttemptAt: null,
+        lastError: null
+      }
+    );
+    if (requeued > 0)
+      this.openTelemetryCollector.info('Failed summary job requeued', { jobId: id });
+    return { id, requeued: requeued > 0 };
+  };
 }
+
+/** At most this many failed summary jobs are listed at once. */
+export const FAILED_JOB_LIST_LIMIT = 100;

@@ -13,22 +13,30 @@ import { array, boolean, number, optional, record, string } from '../../schema';
  * stays HTTP concerns only, matching how billing/iam keep schema definitions
  * out of their controllers.
  */
+/** Most products one import request may carry; larger catalogs import in batches. */
+export const MAX_IMPORT_PRODUCTS = 500;
+export const MAX_VARIANTS_PER_PRODUCT = 250;
+const ID_MAX = 255;
+const TITLE_MAX = 500;
+const URL_MAX = 2048;
+const DESCRIPTION_MAX = 100_000;
+
 export const ImportOptionSchema = {
-  name: string,
+  name: string.max(ID_MAX),
   isPackQuantity: boolean,
-  values: array(string)
+  values: array(string.max(ID_MAX)).max(100)
 };
 
 export const ImportImageSchema = {
-  src: string,
+  src: string.max(URL_MAX),
   position: number
 };
 
 export const ImportVariantSchema = {
-  externalId: string,
-  sku: optional(string),
-  title: string,
-  optionValues: optional(record(string, string)),
+  externalId: string.max(ID_MAX),
+  sku: optional(string.max(ID_MAX)),
+  title: string.max(TITLE_MAX),
+  optionValues: optional(record(string.max(ID_MAX), string.max(ID_MAX))),
   priceCents: number,
   compareAtPriceCents: optional(number),
   requiresShipping: optional(boolean),
@@ -37,15 +45,15 @@ export const ImportVariantSchema = {
 };
 
 export const ImportProductSchema = {
-  externalId: string,
-  handle: string,
-  sourceUrl: optional(string),
-  title: string,
-  descriptionHtml: optional(string),
-  vendor: optional(string),
-  productType: optional(string),
-  tags: optional(array(string)),
-  options: optional(array(ImportOptionSchema)),
-  images: optional(array(ImportImageSchema)),
-  variants: array(ImportVariantSchema)
+  externalId: string.max(ID_MAX),
+  handle: string.max(ID_MAX),
+  sourceUrl: optional(string.max(URL_MAX)),
+  title: string.max(TITLE_MAX),
+  descriptionHtml: optional(string.max(DESCRIPTION_MAX)),
+  vendor: optional(string.max(ID_MAX)),
+  productType: optional(string.max(ID_MAX)),
+  tags: optional(array(string.max(ID_MAX)).max(100)),
+  options: optional(array(ImportOptionSchema).max(20)),
+  images: optional(array(ImportImageSchema).max(50)),
+  variants: array(ImportVariantSchema).max(MAX_VARIANTS_PER_PRODUCT)
 };

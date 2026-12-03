@@ -9,17 +9,10 @@ import type { PlatformEvent } from '@forklaunch/core/http';
  *                     the platform (a later send to the address answers 422)
  *   email.complained  the recipient marked it as spam; also suppressed
  *
- * `data.messageId` is what EmailClient.send returned. Deliveries can repeat,
- * so dedupe on `event.id`.
+ * `data.messageId` is what EmailClient.send returned. Deliveries can repeat;
+ * nothing here changes state, so a repeat has no effect.
  */
-const seen = new Set<string>();
-
 export async function handle(event: PlatformEvent): Promise<void> {
-  // TODO: dedupe in the database when the service runs more than one replica.
-  if (seen.has(event.id)) return;
-  seen.add(event.id);
-  if (seen.size > 10_000) seen.delete(seen.values().next().value as string);
-
   switch (event.type) {
     case 'email.delivered':
       break;

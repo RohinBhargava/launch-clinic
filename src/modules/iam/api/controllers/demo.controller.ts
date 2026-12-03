@@ -8,6 +8,8 @@ import {
 import { demoContract } from '../contracts/demo.contract';
 
 const HMAC_SECRET_KEY = ci.resolve(tokens.HMAC_SECRET_KEY);
+// Replay nonces are shared by every IAM instance (in the database).
+const HMAC_NONCE_STORE = ci.resolve(tokens.HmacNonceStore);
 const demoSeedService = new DemoSeedService(
   ci.resolve(tokens.BetterAuth) as BetterAuth
 );
@@ -16,7 +18,8 @@ export const seedDemo = handlers.post(
   schemaValidator,
   demoContract.seedDemo.path,
   bindRuntimeAuth(demoContract.seedDemo.details, {
-    secretKeys: { default: HMAC_SECRET_KEY }
+    secretKeys: { default: HMAC_SECRET_KEY },
+    nonceStore: HMAC_NONCE_STORE
   }),
   async (_req, res) => {
     try {

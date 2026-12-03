@@ -3,8 +3,12 @@
  * File: tax.service.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
+import { createHash } from 'node:crypto';
 
-import { TaxLineDto, ShippingAddressDto } from '@forklaunch/interfaces-ecommerce/types';
+import {
+  TaxLineDto,
+  ShippingAddressDto
+} from '@forklaunch/interfaces-ecommerce/types';
 import { Metrics } from '@launch-clinic/monitoring';
 import { OpenTelemetryCollector } from '@forklaunch/core/http';
 import Stripe from 'stripe';
@@ -23,7 +27,20 @@ export interface TaxService {
   calculate(params: {
     lineItemCents: number[];
     shippingAddress: ShippingAddressDto;
+    /** Stable per checkout attempt, so a retried call is not calculated twice. */
+    idempotencyKey?: string;
   }): Promise<TaxCalculationResult>;
+}
+
+/** A key derived from what is being taxed, when the caller gives none. */
+function taxIdempotencyKey(params: {
+  lineItemCents: number[];
+  shippingAddress: ShippingAddressDto;
+}): string {
+  return `tax-${createHash('sha256')
+    .update(JSON.stringify([params.lineItemCents, params.shippingAddress]))
+    .digest('hex')
+    .slice(0, 48)}`;
 }
 
 /** A flat percentage used only when Stripe Tax itself is unreachable —
@@ -41,27 +58,31 @@ export class StripeTaxService implements TaxService {
   async calculate(params: {
     lineItemCents: number[];
     shippingAddress: ShippingAddressDto;
+    idempotencyKey?: string;
   }): Promise<TaxCalculationResult> {
     try {
-      const calculation = await this.stripe.tax.calculations.create({
-        currency: 'usd',
-        line_items: params.lineItemCents.map((amount, i) => ({
-          amount,
-          reference: `line-${i}`,
-          tax_behavior: 'exclusive'
-        })),
-        customer_details: {
-          address: {
-            line1: params.shippingAddress.line1,
-            line2: params.shippingAddress.line2,
-            city: params.shippingAddress.city,
-            state: params.shippingAddress.state,
-            postal_code: params.shippingAddress.postalCode,
-            country: params.shippingAddress.country
-          },
-          address_source: 'shipping'
-        }
-      });
+      const calculation = await this.stripe.tax.calculations.create(
+        {
+          currency: 'usd',
+          line_items: params.lineItemCents.map((amount, i) => ({
+            amount,
+            reference: `line-${i}`,
+            tax_behavior: 'exclusive'
+          })),
+          customer_details: {
+            address: {
+              line1: params.shippingAddress.line1,
+              line2: params.shippingAddress.line2,
+              city: params.shippingAddress.city,
+              state: params.shippingAddress.state,
+              postal_code: params.shippingAddress.postalCode,
+              country: params.shippingAddress.country
+            },
+            address_source: 'shipping'
+          }
+        },
+        { idempotencyKey: params.idempotencyKey ?? taxIdempotencyKey(params) }
+      );
 
       const breakdown: TaxLineDto[] = (calculation.tax_breakdown ?? []).map(
         (line) => ({

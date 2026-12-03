@@ -6,9 +6,9 @@
 
 import { createAuthCacheService, type AuthCacheService, function_, number, optional, SchemaValidator, string, type } from "@launch-clinic/core";
 import { keepInDemoSink } from "@launch-clinic/core";
-import { metrics } from "@launch-clinic/monitoring";
+import { effectiveLogLevel, metrics, withRequestContext } from "@launch-clinic/monitoring";
 import { RedisTtlCache } from "@forklaunch/infrastructure-redis";
-import { type EmailClient, OpenTelemetryCollector, SmsClient, createEmailClient, createSmsClient } from "@forklaunch/core/http";
+import { type EmailClient, type HmacNonceStore, OpenTelemetryCollector, SmsClient, createEmailClient, createSmsClient, ttlCacheHmacNonceStore } from "@forklaunch/core/http";
 import {
   ComplianceDataService,
   createConfigInjector,
@@ -17,10 +17,9 @@ import {
   RetentionService,
 } from "@forklaunch/core/services";
 import { FieldEncryptor, parseEncryptionKeyList, wrapEmWithTenantContext } from "@forklaunch/core/persistence";
-import { DatabaseWorkerConsumer } from '@forklaunch/implementation-worker-database/consumers';
+import { BoundedWorkerConsumer, DEFAULT_WORKER_LIMITS } from './domain/utils/boundedWorkerConsumer';
 import { DatabaseWorkerProducer } from '@forklaunch/implementation-worker-database/producers';
 import { DatabaseWorkerSchemas } from '@forklaunch/implementation-worker-database/schemas';
-import { DatabaseWorkerOptions } from '@forklaunch/implementation-worker-database/types';
 import { WorkerProcessFunction, WorkerFailureHandler } from '@forklaunch/interfaces-worker/types';
 
 import { ForkOptions } from "@mikro-orm/core";
@@ -161,18 +160,20 @@ const runtimeDependencies = environmentConfig.chain({
       validator: SchemaValidator()
     }),
     value: {
-  retries: 3,
-  interval: 5000
-}
+      retries: DEFAULT_WORKER_LIMITS.retries,
+      interval: DEFAULT_WORKER_LIMITS.interval
+    }
   },
   OtelCollector: {
     lifetime: Lifetime.Singleton,
     type: OpenTelemetryCollector,
     factory: ({ OTEL_SERVICE_NAME, OTEL_LEVEL }) =>
-      new OpenTelemetryCollector(
-        OTEL_SERVICE_NAME,
-        OTEL_LEVEL || "info",
-        metrics
+      withRequestContext(
+        new OpenTelemetryCollector(
+          OTEL_SERVICE_NAME,
+          effectiveLogLevel(OTEL_LEVEL),
+          metrics
+        )
       ),
   },
   TtlCache: {
@@ -187,6 +188,15 @@ const runtimeDependencies = environmentConfig.chain({
       }, {
         encryptor: new FieldEncryptor(ENCRYPTION_KEY, { previousKeys: parseEncryptionKeyList(LEGACY_ENCRYPTION_KEYS) }),
       }),
+  },
+  // Nonces of signed internal requests, shared by every copy of the service
+  // (Redis SET NX with a TTL), so a captured request cannot be replayed on
+  // another one.
+  HmacNonceStore: {
+    lifetime: Lifetime.Singleton,
+    type: type<HmacNonceStore>(),
+    factory: ({ TtlCache }) =>
+      ttlCacheHmacNonceStore(TtlCache, 'hmac-nonce:reminders:')
   },
   EntityMgr: {
     lifetime: Lifetime.Scoped,
@@ -203,7 +213,7 @@ const runtimeDependencies = environmentConfig.chain({
   AuthCacheService: {
     lifetime: Lifetime.Singleton,
     type: type<AuthCacheService>(),
-    factory: ({ TtlCache }) => createAuthCacheService(TtlCache)
+    factory: ({ TtlCache, OtelCollector }) => createAuthCacheService(TtlCache, OtelCollector)
   },
   SmsClient: {
     lifetime: Lifetime.Singleton,
@@ -236,8 +246,12 @@ const runtimeDependencies = environmentConfig.chain({
   VisitsClient: {
     lifetime: Lifetime.Singleton,
     type: type<VisitsClient>(),
-    factory: ({ VISITS_URL, HMAC_SECRET_KEY }) =>
-      createVisitsClient({ visitsUrl: VISITS_URL, hmacSecretKey: HMAC_SECRET_KEY })
+    factory: ({ VISITS_URL, HMAC_SECRET_KEY, OtelCollector }) =>
+      createVisitsClient({
+        visitsUrl: VISITS_URL,
+        hmacSecretKey: HMAC_SECRET_KEY,
+        otel: OtelCollector
+      })
   },
 });
 
@@ -249,22 +263,20 @@ const serviceDependencies = runtimeDependencies.chain({
       type<WorkerProcessFunction<RemindersEventRecord>>(),
       type<WorkerFailureHandler<RemindersEventRecord>>()
     ],
-      type<DatabaseWorkerConsumer<RemindersEventRecord, DatabaseWorkerOptions>>()
+      type<BoundedWorkerConsumer>()
     ),
-    factory:
-      
-({ EntityMgr, WorkerOptions }) =>
-  (
-    processEventsFunction: WorkerProcessFunction<RemindersEventRecord>,
-    failureHandler: WorkerFailureHandler<RemindersEventRecord>
-  ) =>
-    new DatabaseWorkerConsumer(
-      RemindersEventRecord,
-      EntityMgr,
-      WorkerOptions,
-      processEventsFunction,
-      failureHandler
-    )
+    factory: ({ EntityMgr, OtelCollector }) =>
+      (
+        processEventsFunction: WorkerProcessFunction<RemindersEventRecord>,
+        failureHandler: WorkerFailureHandler<RemindersEventRecord>
+      ) =>
+        new BoundedWorkerConsumer(
+          EntityMgr,
+          DEFAULT_WORKER_LIMITS,
+          processEventsFunction,
+          failureHandler,
+          OtelCollector
+        )
   },
   WorkerProducer: {
     lifetime: Lifetime.Scoped,

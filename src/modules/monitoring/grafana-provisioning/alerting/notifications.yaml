@@ -1,0 +1,47 @@
+# Where local alerts go: the webhook in ALERT_WEBHOOK_URL (for example a Slack
+# incoming webhook or a local receiver). Critical alerts repeat hourly.
+{
+  "apiVersion": 1,
+  "contactPoints": [
+    {
+      "orgId": 1,
+      "name": "on-call",
+      "receivers": [
+        {
+          "uid": "lc-on-call-webhook",
+          "type": "webhook",
+          "settings": {
+            "url": "$__env{ALERT_WEBHOOK_URL}",
+            "httpMethod": "POST"
+          }
+        }
+      ]
+    }
+  ],
+  "policies": [
+    {
+      "orgId": 1,
+      "receiver": "on-call",
+      "group_by": [
+        "alertname",
+        "service_name"
+      ],
+      "group_wait": "30s",
+      "group_interval": "5m",
+      "repeat_interval": "4h",
+      "routes": [
+        {
+          "receiver": "on-call",
+          "object_matchers": [
+            [
+              "severity",
+              "=",
+              "critical"
+            ]
+          ],
+          "repeat_interval": "1h"
+        }
+      ]
+    }
+  ]
+}

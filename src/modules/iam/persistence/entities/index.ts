@@ -13,6 +13,8 @@ export { OrganizationRole } from './organizationRole.entity';
 export { Session } from './session.entity';
 export { Team } from './team.entity';
 export { TeamMember } from './teamMember.entity';
+export { TwoFactor } from './twoFactor.entity';
 export { User } from './user.entity';
 export { Verification } from './verification.entity';
+export { HmacNonce } from './hmacNonce.entity';
 export { DemoSandbox } from './demoSandbox.entity';

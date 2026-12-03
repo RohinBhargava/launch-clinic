@@ -7,36 +7,36 @@ settings:
 
 overrides:
   '@forklaunch/better-auth-mikro-orm-fork': 0.5.12
-  '@forklaunch/bunrun': 1.2.25
-  '@forklaunch/common': 1.2.32
-  '@forklaunch/core': 4.1.0
-  '@forklaunch/express': 2.2.0
-  '@forklaunch/hyper-express': 2.2.0
-  '@forklaunch/implementation-billing-base': 2.0.0
-  '@forklaunch/implementation-billing-stripe': 2.0.0
-  '@forklaunch/implementation-ecommerce-base': 2.0.0
-  '@forklaunch/implementation-ecommerce-paypal': 2.0.0
-  '@forklaunch/implementation-ecommerce-stripe': 2.0.0
-  '@forklaunch/implementation-iam-base': 2.0.0
-  '@forklaunch/implementation-messaging-base': 2.0.0
-  '@forklaunch/implementation-messaging-twilio': 2.0.0
-  '@forklaunch/implementation-cac-base': 0.3.1
-  '@forklaunch/implementation-worker-bullmq': 2.0.0
-  '@forklaunch/implementation-worker-redis': 2.0.0
-  '@forklaunch/implementation-worker-database': 2.0.0
-  '@forklaunch/implementation-worker-kafka': 2.0.0
-  '@forklaunch/infrastructure-redis': 1.5.0
+  '@forklaunch/bunrun': 1.2.27
+  '@forklaunch/common': 2.0.0
+  '@forklaunch/core': 4.1.1
+  '@forklaunch/express': 2.2.1
+  '@forklaunch/hyper-express': 2.2.1
+  '@forklaunch/implementation-billing-base': 2.0.1
+  '@forklaunch/implementation-billing-stripe': 2.0.1
+  '@forklaunch/implementation-ecommerce-base': 2.0.1
+  '@forklaunch/implementation-ecommerce-paypal': 2.0.1
+  '@forklaunch/implementation-ecommerce-stripe': 2.0.1
+  '@forklaunch/implementation-iam-base': 2.0.1
+  '@forklaunch/implementation-messaging-base': 2.0.1
+  '@forklaunch/implementation-messaging-twilio': 2.0.1
+  '@forklaunch/implementation-cac-base': 0.3.2
+  '@forklaunch/implementation-worker-bullmq': 2.0.1
+  '@forklaunch/implementation-worker-redis': 2.0.1
+  '@forklaunch/implementation-worker-database': 2.0.1
+  '@forklaunch/implementation-worker-kafka': 2.0.1
+  '@forklaunch/infrastructure-redis': 1.5.1
   '@forklaunch/infrastructure-s3': 1.5.5
-  '@forklaunch/interfaces-billing': 2.0.0
-  '@forklaunch/interfaces-ecommerce': 2.0.0
-  '@forklaunch/interfaces-iam': 2.0.0
-  '@forklaunch/interfaces-messaging': 2.0.0
-  '@forklaunch/interfaces-cac': 0.3.0
-  '@forklaunch/interfaces-worker': 1.0.37
-  '@forklaunch/internal': 1.2.37
+  '@forklaunch/interfaces-billing': 2.0.1
+  '@forklaunch/interfaces-ecommerce': 2.0.1
+  '@forklaunch/interfaces-iam': 2.0.1
+  '@forklaunch/interfaces-messaging': 2.0.1
+  '@forklaunch/interfaces-cac': 0.3.1
+  '@forklaunch/interfaces-worker': 1.0.38
+  '@forklaunch/internal': 1.2.38
   '@forklaunch/testing': 1.3.2
-  '@forklaunch/universal-sdk': 1.4.1
-  '@forklaunch/validator': 1.3.0
+  '@forklaunch/universal-sdk': 1.4.2
+  '@forklaunch/validator': 1.3.1
 
 importers:
 
@@ -45,6 +45,9 @@ importers:
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.11
+      '@vitest/coverage-v8':
+        specifier: 5.1.2
+        version: 5.1.2(vitest@5.1.2)
       esbuild:
         specifier: 0.25.12
         version: 0.25.12
@@ -80,34 +83,34 @@ importers:
         version: 7.0.2
       vitest:
         specifier: ^5.1.1
-        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.25.12)(tsx@4.23.15)(yaml@2.9.1))
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.25.12)(tsx@4.23.15)(yaml@2.9.1))
 
   src/modules/assistant:
     dependencies:
       '@forklaunch/common':
-        specifier: 1.2.32
-        version: 1.2.32
+        specifier: 2.0.0
+        version: 2.0.0
       '@forklaunch/core':
-        specifier: 4.1.0
-        version: 4.1.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
+        specifier: 4.1.1
+        version: 4.1.1(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
       '@forklaunch/express':
-        specifier: 2.2.0
-        version: 2.2.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(jose@6.2.17)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)(zod@4.6.7)
+        specifier: 2.2.1
+        version: 2.2.1(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(jose@6.2.18)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)(zod@4.6.7)
       '@forklaunch/infrastructure-redis':
-        specifier: 1.5.0
-        version: 1.5.0(@opentelemetry/api@1.10.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
+        specifier: 1.5.1
+        version: 1.5.1(@opentelemetry/api@1.10.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
       '@forklaunch/internal':
-        specifier: 1.2.37
-        version: 1.2.37
+        specifier: 1.2.38
+        version: 1.2.38
       '@forklaunch/universal-sdk':
-        specifier: 1.4.1
-        version: 1.4.1
+        specifier: 1.4.2
+        version: 1.4.2
       '@forklaunch/validator':
-        specifier: 1.3.0
-        version: 1.3.0
+        specifier: 1.3.1
+        version: 1.3.1
       '@launch-clinic/core':
         specifier: workspace:*
-        version: file:src/modules/core(ajv-formats@3.0.1(ajv@8.20.0))(jose@6.2.17)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
+        version: link:../core
       '@launch-clinic/iam':
         specifier: workspace:*
         version: link:../iam
@@ -115,26 +118,17 @@ importers:
         specifier: workspace:*
         version: link:../monitoring
       '@mikro-orm/core':
-        specifier: 7.2.10
-        version: 7.2.10
+        specifier: 7.2.13
+        version: 7.2.13
       '@mikro-orm/migrations':
-        specifier: 7.2.10
-        version: 7.2.10(@mikro-orm/core@7.2.10)
+        specifier: 7.2.13
+        version: 7.2.13(@mikro-orm/core@7.2.13)
       '@mikro-orm/postgresql':
-        specifier: 7.2.10
-        version: 7.2.10(@mikro-orm/core@7.2.10)
+        specifier: 7.2.13
+        version: 7.2.13(@mikro-orm/core@7.2.13)
       '@mikro-orm/seeder':
-        specifier: 7.2.10
-        version: 7.2.10(@mikro-orm/core@7.2.10)
-      '@types/express':
-        specifier: ^5.0.6
-        version: 5.0.6
-      '@types/express-serve-static-core':
-        specifier: ^5.1.3
-        version: 5.1.3
-      '@types/qs':
-        specifier: ^6.15.1
-        version: 6.15.1
+        specifier: 7.2.13
+        version: 7.2.13(@mikro-orm/core@7.2.13)
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
@@ -163,13 +157,22 @@ importers:
     devDependencies:
       '@forklaunch/testing':
         specifier: 1.3.2
-        version: 1.3.2(@mikro-orm/core@7.2.10)(bare-buffer@3.7.3)(supports-color@7.2.0)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
+        version: 1.3.2(@mikro-orm/core@7.2.13)(bare-buffer@3.7.3)(supports-color@7.2.0)(vitest@5.1.2)
       '@mikro-orm/cli':
-        specifier: 7.2.10
-        version: 7.2.10
+        specifier: 7.2.13
+        version: 7.2.13
+      '@types/express':
+        specifier: ^5.0.6
+        version: 5.0.6
+      '@types/express-serve-static-core':
+        specifier: ^5.1.3
+        version: 5.1.3
       '@types/jest':
         specifier: ^30.0.0
         version: 30.0.0
+      '@types/qs':
+        specifier: ^6.15.1
+        version: 6.15.1
       '@types/uuid':
         specifier: ^11.0.0
         version: 11.0.0
@@ -195,32 +198,32 @@ importers:
   src/modules/cac:
     dependencies:
       '@forklaunch/common':
-        specifier: 1.2.32
-        version: 1.2.32
+        specifier: 2.0.0
+        version: 2.0.0
       '@forklaunch/core':
-        specifier: 4.1.0
-        version: 4.1.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
+        specifier: 4.1.1
+        version: 4.1.1(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
       '@forklaunch/express':
-        specifier: 2.2.0
-        version: 2.2.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(jose@6.2.18)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)(zod@4.6.7)
+        specifier: 2.2.1
+        version: 2.2.1(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(jose@6.2.18)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)(zod@4.6.7)
       '@forklaunch/implementation-cac-base':
-        specifier: 0.3.1
-        version: 0.3.1(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
+        specifier: 0.3.2
+        version: 0.3.2(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
       '@forklaunch/infrastructure-redis':
-        specifier: 1.5.0
-        version: 1.5.0(@opentelemetry/api@1.10.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
+        specifier: 1.5.1
+        version: 1.5.1(@opentelemetry/api@1.10.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
       '@forklaunch/interfaces-cac':
-        specifier: 0.3.0
-        version: 0.3.0
+        specifier: 0.3.1
+        version: 0.3.1
       '@forklaunch/internal':
-        specifier: 1.2.37
-        version: 1.2.37
+        specifier: 1.2.38
+        version: 1.2.38
       '@forklaunch/universal-sdk':
-        specifier: 1.4.1
-        version: 1.4.1
+        specifier: 1.4.2
+        version: 1.4.2
       '@forklaunch/validator':
-        specifier: 1.3.0
-        version: 1.3.0
+        specifier: 1.3.1
+        version: 1.3.1
       '@launch-clinic/core':
         specifier: workspace:*
         version: link:../core
@@ -231,26 +234,17 @@ importers:
         specifier: workspace:*
         version: link:../monitoring
       '@mikro-orm/core':
-        specifier: 7.2.10
-        version: 7.2.10
+        specifier: 7.2.13
+        version: 7.2.13
       '@mikro-orm/migrations':
-        specifier: 7.2.10
-        version: 7.2.10(@mikro-orm/core@7.2.10)
+        specifier: 7.2.13
+        version: 7.2.13(@mikro-orm/core@7.2.13)
       '@mikro-orm/postgresql':
-        specifier: 7.2.10
-        version: 7.2.10(@mikro-orm/core@7.2.10)
+        specifier: 7.2.13
+        version: 7.2.13(@mikro-orm/core@7.2.13)
       '@mikro-orm/seeder':
-        specifier: 7.2.10
-        version: 7.2.10(@mikro-orm/core@7.2.10)
-      '@types/express':
-        specifier: ^5.0.6
-        version: 5.0.6
-      '@types/express-serve-static-core':
-        specifier: ^5.1.3
-        version: 5.1.3
-      '@types/qs':
-        specifier: ^6.15.1
-        version: 6.15.1
+        specifier: 7.2.13
+        version: 7.2.13(@mikro-orm/core@7.2.13)
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
@@ -282,13 +276,22 @@ importers:
     devDependencies:
       '@forklaunch/testing':
         specifier: 1.3.2
-        version: 1.3.2(@mikro-orm/core@7.2.10)(bare-buffer@3.7.3)(supports-color@7.2.0)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
+        version: 1.3.2(@mikro-orm/core@7.2.13)(bare-buffer@3.7.3)(supports-color@7.2.0)(vitest@5.1.2)
       '@mikro-orm/cli':
-        specifier: 7.2.10
-        version: 7.2.10
+        specifier: 7.2.13
+        version: 7.2.13
+      '@types/express':
+        specifier: ^5.0.6
+        version: 5.0.6
+      '@types/express-serve-static-core':
+        specifier: ^5.1.3
+        version: 5.1.3
       '@types/jest':
         specifier: ^30.0.0
         version: 30.0.0
+      '@types/qs':
+        specifier: ^6.15.1
+        version: 6.15.1
       '@types/uuid':
         specifier: ^11.0.0
         version: 11.0.0
@@ -314,26 +317,20 @@ importers:
   src/modules/client-sdk:
     dependencies:
       '@forklaunch/common':
-        specifier: 1.2.32
-        version: 1.2.32
+        specifier: 2.0.0
+        version: 2.0.0
       '@forklaunch/core':
-        specifier: 4.1.0
-        version: 4.1.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
+        specifier: 4.1.1
+        version: 4.1.1(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
       '@forklaunch/universal-sdk':
-        specifier: 1.4.1
-        version: 1.4.1
+        specifier: 1.4.2
+        version: 1.4.2
       '@forklaunch/validator':
-        specifier: 1.3.0
-        version: 1.3.0
-      '@types/express':
-        specifier: ^5.0.6
-        version: 5.0.6
-      '@types/qs':
-        specifier: ^6.15.1
-        version: 6.15.1
+        specifier: 1.3.1
+        version: 1.3.1
       better-auth:
-        specifier: ^1.7.26
-        version: 1.7.28(@opentelemetry/api@1.10.0)(mongodb@7.9.0)(pg@8.23.1)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
+        specifier: ^1.7.28
+        version: 1.7.28(@opentelemetry/api@1.10.0)(mongodb@7.9.1)(pg@8.23.1)(vitest@5.1.2)
     dependenciesMeta:
       '@launch-clinic/assistant':
         injected: false
@@ -352,7 +349,7 @@ importers:
     devDependencies:
       '@launch-clinic/assistant':
         specifier: workspace:*
-        version: file:src/modules/assistant(@opentelemetry/api@1.10.0)(ajv-formats@3.0.1(ajv@8.20.0))(jose@6.2.18)(mongodb@7.9.0)(openapi-types@12.1.3)(pg@8.23.1)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
+        version: link:../assistant
       '@launch-clinic/cac':
         specifier: workspace:*
         version: link:../cac
@@ -371,39 +368,36 @@ importers:
       '@launch-clinic/visits':
         specifier: workspace:*
         version: link:../visits
+      '@types/express':
+        specifier: ^5.0.6
+        version: 5.0.6
+      '@types/qs':
+        specifier: ^6.15.1
+        version: 6.15.1
 
   src/modules/core:
     dependencies:
       '@forklaunch/common':
-        specifier: 1.2.32
-        version: 1.2.32
+        specifier: 2.0.0
+        version: 2.0.0
       '@forklaunch/core':
-        specifier: 4.1.0
-        version: 4.1.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
+        specifier: 4.1.1
+        version: 4.1.1(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
       '@forklaunch/express':
-        specifier: 2.2.0
-        version: 2.2.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(jose@6.2.18)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)(zod@4.6.7)
+        specifier: 2.2.1
+        version: 2.2.1(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(jose@6.2.18)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)(zod@4.6.7)
       '@forklaunch/validator':
-        specifier: 1.3.0
-        version: 1.3.0
+        specifier: 1.3.1
+        version: 1.3.1
       '@mikro-orm/core':
-        specifier: 7.2.10
-        version: 7.2.10
+        specifier: 7.2.13
+        version: 7.2.13
       '@mikro-orm/migrations':
-        specifier: 7.2.10
-        version: 7.2.10(@mikro-orm/core@7.2.10)
+        specifier: 7.2.13
+        version: 7.2.13(@mikro-orm/core@7.2.13)
       '@mikro-orm/postgresql':
-        specifier: 7.2.10
-        version: 7.2.10(@mikro-orm/core@7.2.10)
-      '@types/express':
-        specifier: ^5.0.6
-        version: 5.0.6
-      '@types/express-serve-static-core':
-        specifier: ^5.1.3
-        version: 5.1.3
-      '@types/qs':
-        specifier: ^6.15.1
-        version: 6.15.1
+        specifier: 7.2.13
+        version: 7.2.13(@mikro-orm/core@7.2.13)
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
@@ -417,69 +411,6 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@types/uuid':
-        specifier: ^11.0.0
-        version: 11.0.0
-
-  src/modules/ecommerce:
-    dependencies:
-      '@forklaunch/common':
-        specifier: 1.2.32
-        version: 1.2.32
-      '@forklaunch/core':
-        specifier: 4.1.0
-        version: 4.1.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
-      '@forklaunch/express':
-        specifier: 2.2.0
-        version: 2.2.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(jose@6.2.18)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)(zod@4.6.7)
-      '@forklaunch/implementation-ecommerce-base':
-        specifier: 2.0.0
-        version: 2.0.0(ajv-formats@3.0.1(ajv@8.20.0))(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
-      '@forklaunch/implementation-ecommerce-paypal':
-        specifier: 2.0.0
-        version: 2.0.0(ajv-formats@3.0.1(ajv@8.20.0))(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
-      '@forklaunch/implementation-ecommerce-stripe':
-        specifier: 2.0.0
-        version: 2.0.0(@types/node@26.6.11)(ajv-formats@3.0.1(ajv@8.20.0))(openapi-types@12.1.3)(supports-color@7.2.0)
-      '@forklaunch/implementation-worker-redis':
-        specifier: 2.0.0
-        version: 2.0.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
-      '@forklaunch/infrastructure-redis':
-        specifier: 1.5.0
-        version: 1.5.0(@opentelemetry/api@1.10.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
-      '@forklaunch/interfaces-ecommerce':
-        specifier: 2.0.0
-        version: 2.0.0
-      '@forklaunch/interfaces-worker':
-        specifier: 1.0.37
-        version: 1.0.37
-      '@forklaunch/internal':
-        specifier: 1.2.37
-        version: 1.2.37
-      '@forklaunch/universal-sdk':
-        specifier: 1.4.1
-        version: 1.4.1
-      '@forklaunch/validator':
-        specifier: 1.3.0
-        version: 1.3.0
-      '@launch-clinic/core':
-        specifier: workspace:*
-        version: link:../core
-      '@launch-clinic/monitoring':
-        specifier: workspace:*
-        version: link:../monitoring
-      '@mikro-orm/core':
-        specifier: 7.2.10
-        version: 7.2.10
-      '@mikro-orm/migrations':
-        specifier: 7.2.10
-        version: 7.2.10(@mikro-orm/core@7.2.10)
-      '@mikro-orm/postgresql':
-        specifier: 7.2.10
-        version: 7.2.10(@mikro-orm/core@7.2.10)
-      '@mikro-orm/seeder':
-        specifier: 7.2.10
-        version: 7.2.10(@mikro-orm/core@7.2.10)
       '@types/express':
         specifier: ^5.0.6
         version: 5.0.6
@@ -489,6 +420,72 @@ importers:
       '@types/qs':
         specifier: ^6.15.1
         version: 6.15.1
+      '@types/uuid':
+        specifier: ^11.0.0
+        version: 11.0.0
+
+  src/modules/ecommerce:
+    dependencies:
+      '@forklaunch/common':
+        specifier: 2.0.0
+        version: 2.0.0
+      '@forklaunch/core':
+        specifier: 4.1.1
+        version: 4.1.1(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
+      '@forklaunch/express':
+        specifier: 2.2.1
+        version: 2.2.1(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(jose@6.2.18)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)(zod@4.6.7)
+      '@forklaunch/implementation-ecommerce-base':
+        specifier: 2.0.1
+        version: 2.0.1(ajv-formats@3.0.1(ajv@8.20.0))(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
+      '@forklaunch/implementation-ecommerce-paypal':
+        specifier: 2.0.1
+        version: 2.0.1(ajv-formats@3.0.1(ajv@8.20.0))(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
+      '@forklaunch/implementation-ecommerce-stripe':
+        specifier: 2.0.1
+        version: 2.0.1(@types/node@26.6.11)(ajv-formats@3.0.1(ajv@8.20.0))(openapi-types@12.1.3)(supports-color@7.2.0)
+      '@forklaunch/implementation-worker-redis':
+        specifier: 2.0.1
+        version: 2.0.1(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
+      '@forklaunch/infrastructure-redis':
+        specifier: 1.5.1
+        version: 1.5.1(@opentelemetry/api@1.10.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
+      '@forklaunch/interfaces-ecommerce':
+        specifier: 2.0.1
+        version: 2.0.1
+      '@forklaunch/interfaces-worker':
+        specifier: 1.0.38
+        version: 1.0.38
+      '@forklaunch/internal':
+        specifier: 1.2.38
+        version: 1.2.38
+      '@forklaunch/universal-sdk':
+        specifier: 1.4.2
+        version: 1.4.2
+      '@forklaunch/validator':
+        specifier: 1.3.1
+        version: 1.3.1
+      '@launch-clinic/core':
+        specifier: workspace:*
+        version: link:../core
+      '@launch-clinic/iam':
+        specifier: workspace:*
+        version: link:../iam
+      '@launch-clinic/monitoring':
+        specifier: workspace:*
+        version: link:../monitoring
+      '@mikro-orm/core':
+        specifier: 7.2.13
+        version: 7.2.13
+      '@mikro-orm/migrations':
+        specifier: 7.2.13
+        version: 7.2.13(@mikro-orm/core@7.2.13)
+      '@mikro-orm/postgresql':
+        specifier: 7.2.13
+        version: 7.2.13(@mikro-orm/core@7.2.13)
+      '@mikro-orm/seeder':
+        specifier: 7.2.13
+        version: 7.2.13(@mikro-orm/core@7.2.13)
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
@@ -513,18 +510,29 @@ importers:
     dependenciesMeta:
       '@launch-clinic/core':
         injected: false
+      '@launch-clinic/iam':
+        injected: false
       '@launch-clinic/monitoring':
         injected: false
     devDependencies:
       '@forklaunch/testing':
         specifier: 1.3.2
-        version: 1.3.2(@mikro-orm/core@7.2.10)(bare-buffer@3.7.3)(supports-color@7.2.0)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
+        version: 1.3.2(@mikro-orm/core@7.2.13)(bare-buffer@3.7.3)(supports-color@7.2.0)(vitest@5.1.2)
       '@mikro-orm/cli':
-        specifier: 7.2.10
-        version: 7.2.10
+        specifier: 7.2.13
+        version: 7.2.13
+      '@types/express':
+        specifier: ^5.0.6
+        version: 5.0.6
+      '@types/express-serve-static-core':
+        specifier: ^5.1.3
+        version: 5.1.3
       '@types/jest':
         specifier: ^30.0.0
         version: 30.0.0
+      '@types/qs':
+        specifier: ^6.15.1
+        version: 6.15.1
       '@types/uuid':
         specifier: ^11.0.0
         version: 11.0.0
@@ -551,34 +559,34 @@ importers:
     dependencies:
       '@forklaunch/better-auth-mikro-orm-fork':
         specifier: 0.5.12
-        version: 0.5.12(@mikro-orm/core@7.2.10)(better-auth@1.7.28(@opentelemetry/api@1.10.0)(mongodb@7.9.0)(pg@8.23.1)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))
+        version: 0.5.12(@mikro-orm/core@7.2.13)(better-auth@1.7.28(@opentelemetry/api@1.10.0)(mongodb@7.9.1)(pg@8.23.1)(vitest@5.1.2))
       '@forklaunch/common':
-        specifier: 1.2.32
-        version: 1.2.32
-      '@forklaunch/core':
-        specifier: 4.1.0
-        version: 4.1.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
-      '@forklaunch/express':
-        specifier: 2.2.0
-        version: 2.2.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(jose@6.2.18)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)(zod@4.6.7)
-      '@forklaunch/implementation-iam-base':
-        specifier: 2.0.0
-        version: 2.0.0(ajv-formats@3.0.1(ajv@8.20.0))(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
-      '@forklaunch/infrastructure-redis':
-        specifier: 1.5.0
-        version: 1.5.0(@opentelemetry/api@1.10.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
-      '@forklaunch/interfaces-iam':
         specifier: 2.0.0
         version: 2.0.0
+      '@forklaunch/core':
+        specifier: 4.1.1
+        version: 4.1.1(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
+      '@forklaunch/express':
+        specifier: 2.2.1
+        version: 2.2.1(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(jose@6.2.18)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)(zod@4.6.7)
+      '@forklaunch/implementation-iam-base':
+        specifier: 2.0.1
+        version: 2.0.1(ajv-formats@3.0.1(ajv@8.20.0))(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
+      '@forklaunch/infrastructure-redis':
+        specifier: 1.5.1
+        version: 1.5.1(@opentelemetry/api@1.10.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
+      '@forklaunch/interfaces-iam':
+        specifier: 2.0.1
+        version: 2.0.1
       '@forklaunch/internal':
-        specifier: 1.2.37
-        version: 1.2.37
+        specifier: 1.2.38
+        version: 1.2.38
       '@forklaunch/universal-sdk':
-        specifier: 1.4.1
-        version: 1.4.1
+        specifier: 1.4.2
+        version: 1.4.2
       '@forklaunch/validator':
-        specifier: 1.3.0
-        version: 1.3.0
+        specifier: 1.3.1
+        version: 1.3.1
       '@launch-clinic/core':
         specifier: workspace:*
         version: link:../core
@@ -586,35 +594,26 @@ importers:
         specifier: workspace:*
         version: link:../monitoring
       '@mikro-orm/core':
-        specifier: 7.2.10
-        version: 7.2.10
+        specifier: 7.2.13
+        version: 7.2.13
       '@mikro-orm/migrations':
-        specifier: 7.2.10
-        version: 7.2.10(@mikro-orm/core@7.2.10)
+        specifier: 7.2.13
+        version: 7.2.13(@mikro-orm/core@7.2.13)
       '@mikro-orm/postgresql':
-        specifier: 7.2.10
-        version: 7.2.10(@mikro-orm/core@7.2.10)
+        specifier: 7.2.13
+        version: 7.2.13(@mikro-orm/core@7.2.13)
       '@mikro-orm/seeder':
-        specifier: 7.2.10
-        version: 7.2.10(@mikro-orm/core@7.2.10)
+        specifier: 7.2.13
+        version: 7.2.13(@mikro-orm/core@7.2.13)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
-      '@types/express':
-        specifier: ^5.0.6
-        version: 5.0.6
-      '@types/express-serve-static-core':
-        specifier: ^5.1.3
-        version: 5.1.3
-      '@types/qs':
-        specifier: ^6.15.1
-        version: 6.15.1
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
       better-auth:
-        specifier: ^1.7.26
-        version: 1.7.28(@opentelemetry/api@1.10.0)(mongodb@7.9.0)(pg@8.23.1)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
+        specifier: ^1.7.28
+        version: 1.7.28(@opentelemetry/api@1.10.0)(mongodb@7.9.1)(pg@8.23.1)(vitest@5.1.2)
       dotenv:
         specifier: ^18.0.10
         version: 18.0.10
@@ -641,13 +640,22 @@ importers:
     devDependencies:
       '@forklaunch/testing':
         specifier: 1.3.2
-        version: 1.3.2(@mikro-orm/core@7.2.10)(bare-buffer@3.7.3)(supports-color@7.2.0)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
+        version: 1.3.2(@mikro-orm/core@7.2.13)(bare-buffer@3.7.3)(supports-color@7.2.0)(vitest@5.1.2)
       '@mikro-orm/cli':
-        specifier: 7.2.10
-        version: 7.2.10
+        specifier: 7.2.13
+        version: 7.2.13
+      '@types/express':
+        specifier: ^5.0.6
+        version: 5.0.6
+      '@types/express-serve-static-core':
+        specifier: ^5.1.3
+        version: 5.1.3
       '@types/jest':
         specifier: ^30.0.0
         version: 30.0.0
+      '@types/qs':
+        specifier: ^6.15.1
+        version: 6.15.1
       '@types/uuid':
         specifier: ^11.0.0
         version: 11.0.0
@@ -673,47 +681,50 @@ importers:
   src/modules/monitoring:
     dependencies:
       '@forklaunch/core':
-        specifier: 4.1.0
-        version: 4.1.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
+        specifier: 4.1.1
+        version: 4.1.1(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
+      '@opentelemetry/api':
+        specifier: ^1.10.0
+        version: 1.10.0
 
   src/modules/pricing/sdk/typescript:
     devDependencies:
       '@forklaunch/universal-sdk':
-        specifier: 1.4.1
-        version: 1.4.1
+        specifier: 1.4.2
+        version: 1.4.2
       typescript:
-        specifier: 5.9.3
-        version: 5.9.3
+        specifier: ^7.0.2
+        version: 7.0.2
 
   src/modules/reminders:
     dependencies:
       '@forklaunch/common':
-        specifier: 1.2.32
-        version: 1.2.32
-      '@forklaunch/core':
-        specifier: 4.1.0
-        version: 4.1.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
-      '@forklaunch/express':
-        specifier: 2.2.0
-        version: 2.2.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(jose@6.2.18)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)(zod@4.6.7)
-      '@forklaunch/implementation-worker-database':
         specifier: 2.0.0
-        version: 2.0.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
+        version: 2.0.0
+      '@forklaunch/core':
+        specifier: 4.1.1
+        version: 4.1.1(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
+      '@forklaunch/express':
+        specifier: 2.2.1
+        version: 2.2.1(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(jose@6.2.18)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)(zod@4.6.7)
+      '@forklaunch/implementation-worker-database':
+        specifier: 2.0.1
+        version: 2.0.1(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
       '@forklaunch/infrastructure-redis':
-        specifier: 1.5.0
-        version: 1.5.0(@opentelemetry/api@1.10.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
+        specifier: 1.5.1
+        version: 1.5.1(@opentelemetry/api@1.10.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
       '@forklaunch/interfaces-worker':
-        specifier: 1.0.37
-        version: 1.0.37
+        specifier: 1.0.38
+        version: 1.0.38
       '@forklaunch/internal':
-        specifier: 1.2.37
-        version: 1.2.37
+        specifier: 1.2.38
+        version: 1.2.38
       '@forklaunch/universal-sdk':
-        specifier: 1.4.1
-        version: 1.4.1
+        specifier: 1.4.2
+        version: 1.4.2
       '@forklaunch/validator':
-        specifier: 1.3.0
-        version: 1.3.0
+        specifier: 1.3.1
+        version: 1.3.1
       '@launch-clinic/core':
         specifier: workspace:*
         version: link:../core
@@ -727,26 +738,17 @@ importers:
         specifier: workspace:*
         version: link:../visits
       '@mikro-orm/core':
-        specifier: 7.2.10
-        version: 7.2.10
+        specifier: 7.2.13
+        version: 7.2.13
       '@mikro-orm/migrations':
-        specifier: 7.2.10
-        version: 7.2.10(@mikro-orm/core@7.2.10)
+        specifier: 7.2.13
+        version: 7.2.13(@mikro-orm/core@7.2.13)
       '@mikro-orm/postgresql':
-        specifier: 7.2.10
-        version: 7.2.10(@mikro-orm/core@7.2.10)
+        specifier: 7.2.13
+        version: 7.2.13(@mikro-orm/core@7.2.13)
       '@mikro-orm/seeder':
-        specifier: 7.2.10
-        version: 7.2.10(@mikro-orm/core@7.2.10)
-      '@types/express':
-        specifier: ^5.0.6
-        version: 5.0.6
-      '@types/express-serve-static-core':
-        specifier: ^5.1.3
-        version: 5.1.3
-      '@types/qs':
-        specifier: ^6.15.1
-        version: 6.15.1
+        specifier: 7.2.13
+        version: 7.2.13(@mikro-orm/core@7.2.13)
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
@@ -777,13 +779,22 @@ importers:
     devDependencies:
       '@forklaunch/testing':
         specifier: 1.3.2
-        version: 1.3.2(@mikro-orm/core@7.2.10)(bare-buffer@3.7.3)(supports-color@7.2.0)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
+        version: 1.3.2(@mikro-orm/core@7.2.13)(bare-buffer@3.7.3)(supports-color@7.2.0)(vitest@5.1.2)
       '@mikro-orm/cli':
-        specifier: 7.2.10
-        version: 7.2.10
+        specifier: 7.2.13
+        version: 7.2.13
+      '@types/express':
+        specifier: ^5.0.6
+        version: 5.0.6
+      '@types/express-serve-static-core':
+        specifier: ^5.1.3
+        version: 5.1.3
       '@types/jest':
         specifier: ^30.0.0
         version: 30.0.0
+      '@types/qs':
+        specifier: ^6.15.1
+        version: 6.15.1
       '@types/uuid':
         specifier: ^11.0.0
         version: 11.0.0
@@ -809,26 +820,26 @@ importers:
   src/modules/visits:
     dependencies:
       '@forklaunch/common':
-        specifier: 1.2.32
-        version: 1.2.32
+        specifier: 2.0.0
+        version: 2.0.0
       '@forklaunch/core':
-        specifier: 4.1.0
-        version: 4.1.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
+        specifier: 4.1.1
+        version: 4.1.1(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
       '@forklaunch/express':
-        specifier: 2.2.0
-        version: 2.2.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(jose@6.2.18)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)(zod@4.6.7)
+        specifier: 2.2.1
+        version: 2.2.1(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(jose@6.2.18)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)(zod@4.6.7)
       '@forklaunch/infrastructure-redis':
-        specifier: 1.5.0
-        version: 1.5.0(@opentelemetry/api@1.10.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
+        specifier: 1.5.1
+        version: 1.5.1(@opentelemetry/api@1.10.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
       '@forklaunch/internal':
-        specifier: 1.2.37
-        version: 1.2.37
+        specifier: 1.2.38
+        version: 1.2.38
       '@forklaunch/universal-sdk':
-        specifier: 1.4.1
-        version: 1.4.1
+        specifier: 1.4.2
+        version: 1.4.2
       '@forklaunch/validator':
-        specifier: 1.3.0
-        version: 1.3.0
+        specifier: 1.3.1
+        version: 1.3.1
       '@launch-clinic/cac':
         specifier: workspace:*
         version: link:../cac
@@ -845,26 +856,17 @@ importers:
         specifier: workspace:*
         version: link:../pricing/sdk/typescript
       '@mikro-orm/core':
-        specifier: 7.2.10
-        version: 7.2.10
+        specifier: 7.2.13
+        version: 7.2.13
       '@mikro-orm/migrations':
-        specifier: 7.2.10
-        version: 7.2.10(@mikro-orm/core@7.2.10)
+        specifier: 7.2.13
+        version: 7.2.13(@mikro-orm/core@7.2.13)
       '@mikro-orm/postgresql':
-        specifier: 7.2.10
-        version: 7.2.10(@mikro-orm/core@7.2.10)
+        specifier: 7.2.13
+        version: 7.2.13(@mikro-orm/core@7.2.13)
       '@mikro-orm/seeder':
-        specifier: 7.2.10
-        version: 7.2.10(@mikro-orm/core@7.2.10)
-      '@types/express':
-        specifier: ^5.0.6
-        version: 5.0.6
-      '@types/express-serve-static-core':
-        specifier: ^5.1.3
-        version: 5.1.3
-      '@types/qs':
-        specifier: ^6.15.1
-        version: 6.15.1
+        specifier: 7.2.13
+        version: 7.2.13(@mikro-orm/core@7.2.13)
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
@@ -897,13 +899,22 @@ importers:
     devDependencies:
       '@forklaunch/testing':
         specifier: 1.3.2
-        version: 1.3.2(@mikro-orm/core@7.2.10)(bare-buffer@3.7.3)(supports-color@7.2.0)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
+        version: 1.3.2(@mikro-orm/core@7.2.13)(bare-buffer@3.7.3)(supports-color@7.2.0)(vitest@5.1.2)
       '@mikro-orm/cli':
-        specifier: 7.2.10
-        version: 7.2.10
+        specifier: 7.2.13
+        version: 7.2.13
+      '@types/express':
+        specifier: ^5.0.6
+        version: 5.0.6
+      '@types/express-serve-static-core':
+        specifier: ^5.1.3
+        version: 5.1.3
       '@types/jest':
         specifier: ^30.0.0
         version: 30.0.0
+      '@types/qs':
+        specifier: ^6.15.1
+        version: 6.15.1
       '@types/uuid':
         specifier: ^11.0.0
         version: 11.0.0
@@ -957,12 +968,29 @@ packages:
     resolution: {integrity: sha512-Aup7aUOfpbAUg2ROOJN6Iw5f9DMBlzu0mIkm/malLQFN/YQgO48wCj0Kxa3sEHJvPVFg7siR+qRInwXd2qhQKw==}
     engines: {node: '>=6.9.0'}
 
+  '@babel/helper-string-parser@7.29.15':
+    resolution: {integrity: sha512-C2FuapQ2Kh1OnVHAoLi5rD3GBJ8COb9Q609T6HEpLqaBAo560PDP5OxBE5dCI/h951MBO/+bCUYU5SZ+8ZlV+w==}
+    engines: {node: '>=6.9.0'}
+
   '@babel/helper-validator-identifier@7.29.7':
     resolution: {integrity: sha512-qehxGkRj55h/ff8EMaJ+cYhyaKlHIxqYDn682wQD7RNp9UujOQsHog2uS0r2vzr4pW+sXf90NeeayjcNaX3fFg==}
     engines: {node: '>=6.9.0'}
 
+  '@babel/parser@7.29.15':
+    resolution: {integrity: sha512-RpKWyisHoP81twtSCgmE02iU0RnPcq1DN5bBEbpUePrjA9Q3wXhufnCJrrayPpoZieqFh3zyZQqwtSK0gGccRA==}
+    engines: {node: '>=6.0.0'}
+    hasBin: true
+
+  '@babel/types@7.29.15':
+    resolution: {integrity: sha512-/XKpKDakL//LZ66bq1XsZOswuqeI5MZqPLDu18o3XdkU1fNJ7bdPtzgnc4ZNS+bBGHV0FJG8jjb8SwcC3nNVQQ==}
+    engines: {node: '>=6.9.0'}
+
   '@balena/dockerignore@1.0.2':
     resolution: {integrity: sha512-wMue2Sy4GAVTk6Ic4tJVcnfdau+gx2EnG7S+uAEe+TWJFqE4YoWN4/H8MSLj4eYJKxGg26lZwboEniNiNwZQ6Q==}
+
+  '@bcoe/v8-coverage@1.0.2':
+    resolution: {integrity: sha512-6zABk/ECA/QYSCQ1NGiVwwbQerUCZ+TQbp64Q3AgmfNvurHH0j8TtXa1qbShXA6qqkpAj4V5W8pP6mLe1mcMqA==}
+    engines: {node: '>=18'}
 
   '@better-auth/core@1.7.28':
     resolution: {integrity: sha512-hg2RD1FWup0zAbdVG+LqOquho7LW166OzcQXFp05a/GKlLZyYzhSDussFd5Rlzh8sNnwWKeiSK5Wz3QEBzoWWA==}
@@ -1402,11 +1430,11 @@ packages:
       '@mikro-orm/core': ^7.0.0
       better-auth: ^1.6.0
 
-  '@forklaunch/common@1.2.32':
-    resolution: {integrity: sha512-kQg61zNaqnqoGtBcctsKPfqj36fxyvLuXfONBpNVaNcO6V/1MQj4whg2iHkwrqu6QcBRThxsrzJmqx+f9d4qfA==}
+  '@forklaunch/common@2.0.0':
+    resolution: {integrity: sha512-Gf+Xek4qWy4eAjTjlokGYrIlFkNsB76+c8ZI7dVzBLa3sgdB614uY8xymt86ZVXavHCAcWar4p7DPnbNLwblNA==}
 
-  '@forklaunch/core@4.1.0':
-    resolution: {integrity: sha512-jnce272tEboNUiSgOoxnjPmtfdp8IH79tnow7mtIQRS6DECFOBSuyna4o89uQPzxWMPcP/0Krlrm3qzWEjVk+w==}
+  '@forklaunch/core@4.1.1':
+    resolution: {integrity: sha512-fQq/ndpmTzydjoopb16NHRrDam4lnY/w8pskuHF5k2s0FZRy1z8a49T9mzVCjwGZOLMC/0yzkzP2krJk125SYQ==}
     hasBin: true
     peerDependencies:
       stripe: ^22.0.0
@@ -1414,47 +1442,47 @@ packages:
       stripe:
         optional: true
 
-  '@forklaunch/express@2.2.0':
-    resolution: {integrity: sha512-RhGZ9clo61FDexzKDn4iiL5N4TZjxkjS/5eSnTWx13tmUuNrN1taujudMli2qrwJZSZwmuvM6fEj7aM5/1XjyQ==}
+  '@forklaunch/express@2.2.1':
+    resolution: {integrity: sha512-t0+tLjUXaSXJPuBQFp+HFuU/WS+gHxqv9/50bbGi5awZPyGaUFX6srsWo5Wtgyqf68F+yx8g7fVerXU4qQEj5A==}
 
-  '@forklaunch/implementation-cac-base@0.3.1':
-    resolution: {integrity: sha512-r0jc/n6zqBySDnkYuKUxxBfM50nJB1PzM1VT4IRaqHpq1e0Z9oWcQ0NkkbTaL+tGEy8WadNdFHJDn6PeQhE6aQ==}
+  '@forklaunch/implementation-cac-base@0.3.2':
+    resolution: {integrity: sha512-rGie/Fbo3RnCLkhs2ozM8X+JxRAVBLdDYh1Vr+z1G0Z8OQagKy73nIVyN8d77WfE/urvi9n1vDJz+ner1JU6zQ==}
 
-  '@forklaunch/implementation-ecommerce-base@2.0.0':
-    resolution: {integrity: sha512-bHGH37fy5Au2zFG86ff2e8iBgXd/vB4b35cNPxudE3JfaQbvc/I9t+U3jKFcDO4rBI99rSuXLvr/Lki82yGYNg==}
+  '@forklaunch/implementation-ecommerce-base@2.0.1':
+    resolution: {integrity: sha512-PoyVQX6eQoptYkFvLWetS6O6/iRZgVTS5R8uYsdT8isLD9iG3IgdrV2+VdiuVPq4vwvp8yfc0kkxDEeInx8+4g==}
 
-  '@forklaunch/implementation-ecommerce-paypal@2.0.0':
-    resolution: {integrity: sha512-bgYAIVnLrLCKNkOuNoCmKKIYwIQJ9qoAQQjuLzM4jX+X2EP14gSsr8I8dBbBDQbt0L0ELNRyauNkvb2xMmjLHg==}
+  '@forklaunch/implementation-ecommerce-paypal@2.0.1':
+    resolution: {integrity: sha512-0xWz9XyUxL47D0n8IxDiIl00LXJZaMwFzO2UUeumi2h9ier3Yg1f4HOIBlTjWAn+VWUHQRIr4ad0T3DSlzSZQA==}
 
-  '@forklaunch/implementation-ecommerce-stripe@2.0.0':
-    resolution: {integrity: sha512-cAcsJS6QvsjTO9sJFLw+TAJ7J+dFS4KJ7hZd9Oas23DlEmVFCkXZbL0rWB28/0JPqheVIoev0yqE+uOQuxPUqg==}
+  '@forklaunch/implementation-ecommerce-stripe@2.0.1':
+    resolution: {integrity: sha512-+6t4iN1rzih+S1tZSNTu9ynPYJKW15cGKpLg+Bjdoek6Y4KemiVCJwUc4Fwu8r9oHmhcJOV92PvP17htA3bYGA==}
 
-  '@forklaunch/implementation-iam-base@2.0.0':
-    resolution: {integrity: sha512-jwgsiBxCA/gCwo4PbdibGKlWJYLpD7ZbRspnz8VP+Q+roejfB0tnkG1r5YpuePFp0lxPkSoPZ4EGw22B7EWvpw==}
+  '@forklaunch/implementation-iam-base@2.0.1':
+    resolution: {integrity: sha512-N+CZ2Kn6IzCIiRdHxFDFAzZIZj98JGhaX7BUKZ4w+QSzg7A8CleWNQ76vSjs2TFK1NbdP4fm79wWBbyhBXhmsg==}
 
-  '@forklaunch/implementation-worker-database@2.0.0':
-    resolution: {integrity: sha512-T0nqfaiJ0i/2srxj+9JU4fyJmJxIkg5+boi4mf1DvJR224Rw260eqG+8bEmFTgnrTXq8MbhqDulJUNXyRlFhgQ==}
+  '@forklaunch/implementation-worker-database@2.0.1':
+    resolution: {integrity: sha512-urGA0QOEL4k3gyEbvfyBYqqF1XWmVsQVw6uBdqMYiI03XIP6fKr08J7ReSw2ePMfYbh4ihHJkfPyPJ9wCtClbQ==}
 
-  '@forklaunch/implementation-worker-redis@2.0.0':
-    resolution: {integrity: sha512-+7QbNqxhvK09OrOp7PHbSc8CPmCy3Ot3U9kibq4y0wrNSCBGMhm1tJtoMO8mVdoU+EgeslFOqtJuWzViBYW9Yg==}
+  '@forklaunch/implementation-worker-redis@2.0.1':
+    resolution: {integrity: sha512-sAkvxIg8uIJB4KxMcDpWkLoydWH1M9UxaKBYONSKu9hpN7BYu3TsbCiPlxm4lkW0n/HoDWRiMfAuXCLx8J5dug==}
 
-  '@forklaunch/infrastructure-redis@1.5.0':
-    resolution: {integrity: sha512-25XRFhlWDOeDOW6tx7qRWvq6RBvHmFEIf5/zTb9dGZVZZ9ITx5THGf5AO+XYhaUfoQW6Fm9cuWyxXSf04wXsfQ==}
+  '@forklaunch/infrastructure-redis@1.5.1':
+    resolution: {integrity: sha512-8b1uzTK6KJ2XnW1w3n6Fz1juS3+1XLv4EKioJFFnyW/Jw0adf5mUXkes3zU89kiMz/k+r7VlLFoS0H1gFlsNEA==}
 
-  '@forklaunch/interfaces-cac@0.3.0':
-    resolution: {integrity: sha512-ZBF6lLFET9hs79j3NneLSo6LAJ/oxz3hm1cdMW3g76/lp18+eGj1Zx2jQ1bUHyLme8U9MDV0He0xP6TohNiyvA==}
+  '@forklaunch/interfaces-cac@0.3.1':
+    resolution: {integrity: sha512-VsVerAnM+Aop3GjRCSksAgkI+qGvY3wlvmKSIk+tCuUFNM4hm+Eo1urM43EUIjp0WUB/XPW54PAveiIDwOpqsw==}
 
-  '@forklaunch/interfaces-ecommerce@2.0.0':
-    resolution: {integrity: sha512-f7tq5wpObT7SfyeewtNuW4EM/H/1E+OV8Mh2JLvhLnnceIjTiamaCjL1+lKt2lvJL0GMBq3B/84vL7s0jsap9w==}
+  '@forklaunch/interfaces-ecommerce@2.0.1':
+    resolution: {integrity: sha512-M3NIU5eeL/OAFtLF0kCdCjwdhqpcK7TMEkCmdncuxquPiBN5xcM9YxxvBi7Y94Xvscjtr3y77VGgfJbBSVGLMw==}
 
-  '@forklaunch/interfaces-iam@2.0.0':
-    resolution: {integrity: sha512-wpYmWsYYnqGQ51omHNq6lNEm0duNySDQCbn8KmZHlSBNoLkyQBbMH4vmpiwFfUC/KfmBAD4P82/H9YE4gJjtSg==}
+  '@forklaunch/interfaces-iam@2.0.1':
+    resolution: {integrity: sha512-eTcPT91MfAuInMpEZ2zbG+H1Ll5d+zDGhsLy1MLqsYL28v+0EJ5wrKBD9SaP4dZNvb8P5WNfon7/s5/WGPqG+w==}
 
-  '@forklaunch/interfaces-worker@1.0.37':
-    resolution: {integrity: sha512-m/mKgEzMtTsk31LwZPgjmiIEpiEC+Oi2g+5m2vHwjEBn/S0ssu+6Z7k5YlohqMeEFt/J4m2pHn5cwIuJkmONgg==}
+  '@forklaunch/interfaces-worker@1.0.38':
+    resolution: {integrity: sha512-BH7cmy+kK21pRyh34h5TS76V/RfYWVzybkhjawvlRbWzBCAdyzNtxheC64nhQ2TzkVGIhUA5ZjJip9Z/1SDcug==}
 
-  '@forklaunch/internal@1.2.37':
-    resolution: {integrity: sha512-0fTbWHDxZKiKtCFJhojNSsR9LlrM05w7C0ryVw/LTey88PQ8IcQvM+nO+wQ6MjcapSHYx5689DMc49sADD5PAg==}
+  '@forklaunch/internal@1.2.38':
+    resolution: {integrity: sha512-eYLgCTZOAGXyhq8uQ4A9Oe4dSDpcO3sNXz7j3jdSjWRfIJhNGyWH9GzBaRI+UjKZxRiil2/QGrjDgDzYvBNrsw==}
 
   '@forklaunch/opentelemetry-instrumentation-hyper-express@0.0.6':
     resolution: {integrity: sha512-BywVfkYOU/fM/Hgou27cbZSrTYSg8i0gxJ3T5PtYMqq/b69fM4zBL+PxNF9rghMKk70QdLz9Ry7ADtB1Lt2ahg==}
@@ -1468,11 +1496,11 @@ packages:
       '@mikro-orm/core': ^7.2.5
       vitest: ^3.0.0
 
-  '@forklaunch/universal-sdk@1.4.1':
-    resolution: {integrity: sha512-H7KuuPfhy+1vaxzuLdbx/mZmaO/2ImlhHaoUWgCD/4+Y6dCa07bqvvmUB/xTFMl8JW0xWxx/M73cTK33cUUhPQ==}
+  '@forklaunch/universal-sdk@1.4.2':
+    resolution: {integrity: sha512-VMdzxIB6jJscpV2ttRxLbTcznoQopluxtM3eNL81Lc8SW55EGBpFTzP46VummoxhEiriSziWDLmbeA+mj4xTfw==}
 
-  '@forklaunch/validator@1.3.0':
-    resolution: {integrity: sha512-usbakpy+ybch2R3ZOo55WkiMH7llWIOLX+iQldglzYQm4E4MeSOTQkak99HleAR56xDzTJ/DTnBtsEIGJlegWA==}
+  '@forklaunch/validator@1.3.1':
+    resolution: {integrity: sha512-NlGrRDsz1+EyWaP+/8m01774utEZqgx0xqoq22wALYyKhHg4q0v6bn6kurhGS2Go8KMdfdMT+g5ilZYgEaKkAw==}
 
   '@gerrit0/mini-shiki@3.23.0':
     resolution: {integrity: sha512-bEMORlG0cqdjVyCEuU0cDQbORWX+kYCeo0kV1lbxF5bt4r7SID2l9bqsxJEM0zndaxpOUT7riCyIVEuqq/Ynxg==}
@@ -1597,25 +1625,13 @@ packages:
   '@kwsites/file-exists@1.1.1':
     resolution: {integrity: sha512-m9/5YGR18lIwxSFDwfE3oA7bWuq9kdau6ugN4H2rJeyhFQZcG9AgSHkQtSD15a8WvTgfz9aikZMrKPHvbpqFiw==}
 
-  '@launch-clinic/assistant@file:src/modules/assistant':
-    resolution: {directory: src/modules/assistant, type: directory}
-
-  '@launch-clinic/core@file:src/modules/core':
-    resolution: {directory: src/modules/core, type: directory}
-
-  '@launch-clinic/iam@file:src/modules/iam':
-    resolution: {directory: src/modules/iam, type: directory}
-
-  '@launch-clinic/monitoring@file:src/modules/monitoring':
-    resolution: {directory: src/modules/monitoring, type: directory}
-
-  '@mikro-orm/cli@7.2.10':
-    resolution: {integrity: sha512-hGKD2QBKL74YQ8P+xY6iKSijc6RLuWxZ5341sxsum//eaOvJiuu1QQRmAL6aBcCVzoHGxbSLnYHpUgAaigMdWg==}
+  '@mikro-orm/cli@7.2.13':
+    resolution: {integrity: sha512-72+onkDjrZKSydaLJd83R3vnRB/70BWShvRG0rMeS62c/IN+dFfI0ELWxE/FP56vBmGJpmmG4EqCjtXtSzfdaQ==}
     engines: {node: '>= 22.17.0'}
     hasBin: true
 
-  '@mikro-orm/core@7.2.10':
-    resolution: {integrity: sha512-ZGRGWT6xmh92u3hdQ7hv9I4XtDTDVaDzKunlLi9T5k/abygY79MWrLeBG1a69991CwVPpQfnlNtGW47oQUlpWg==}
+  '@mikro-orm/core@7.2.13':
+    resolution: {integrity: sha512-KvSwvt3sHVh0tmd2cxfXcDdR4zDMKZR4daInDSRftODQAmcH42lkFhsDxrnM6MWAV2lsQgGDB5pRc3vTJNbm+A==}
     engines: {node: '>= 22.17.0'}
     peerDependencies:
       dataloader: 2.2.3
@@ -1623,35 +1639,35 @@ packages:
       dataloader:
         optional: true
 
-  '@mikro-orm/migrations@7.2.10':
-    resolution: {integrity: sha512-r+Dyftllq8CrrTaznixUkPd3Vl5FWIy++ZKamsVuw0jD0tEjVTHi2lA/87eGVxTbkNJsrs3Ov6ynI5B3/kJYZA==}
+  '@mikro-orm/migrations@7.2.13':
+    resolution: {integrity: sha512-abY1rC09HtnRN+LGzwgqiWcEUBjpfodEE2m9kHH9yIbrzKbc0urwSkJYW0OhhEdLmJBrRGvpwB4dCETiUpscRg==}
     engines: {node: '>= 22.17.0'}
     peerDependencies:
-      '@mikro-orm/core': 7.2.10
+      '@mikro-orm/core': 7.2.13
 
-  '@mikro-orm/mongodb@7.2.10':
-    resolution: {integrity: sha512-NrEj/WyXu8574pI94H1bZkmP9sQcHRgDz7265ren73yak+80BTFH5D+KXwt8F6hjiPRrJ2Kegncs03bWL4bc9A==}
+  '@mikro-orm/mongodb@7.2.13':
+    resolution: {integrity: sha512-fGrYdOhPOr2jOxEYImRshP2ycNeiflXwo8HoEq5j53JFCTjNsAr3KKgjIR+Jpl7flRRjczwJiRDc95z+J4i0aw==}
     engines: {node: '>= 22.17.0'}
     peerDependencies:
-      '@mikro-orm/core': 7.2.10
+      '@mikro-orm/core': 7.2.13
 
-  '@mikro-orm/postgresql@7.2.10':
-    resolution: {integrity: sha512-nJey5FEtes0+OhU6lr5ap4UK6MuNrRRNGMUw8ex8jSZbPM+c4tmHUjuR3TppB+0aB4xVV3k25RShW5g4Ywy6nw==}
+  '@mikro-orm/postgresql@7.2.13':
+    resolution: {integrity: sha512-BSO860Mrzvmu7WCMNIvWFORD++Vrbn0DuCjqJVprCQyRexGBl/m9IhByAh6nodg1ZXYGq3RnguxdPlE7eZG9Lw==}
     engines: {node: '>= 22.17.0'}
     peerDependencies:
-      '@mikro-orm/core': 7.2.10
+      '@mikro-orm/core': 7.2.13
 
-  '@mikro-orm/seeder@7.2.10':
-    resolution: {integrity: sha512-B9N8F1i+uX3vNwtscV0i1GKaK2ThOo+QcUJ6Df4t0K7I7fqgz8BQ7ima6cN9o6W3Sgf4//PUjJWfnR/KTjAKNg==}
+  '@mikro-orm/seeder@7.2.13':
+    resolution: {integrity: sha512-FuBTI9QB3RTTk4WmFqN/0Xtogm4B52Y1O8OJXdYUQusN8iQXbYZi58UC0t6Q2tjkDT/gFlxPekTDHYqyrIqgkw==}
     engines: {node: '>= 22.17.0'}
     peerDependencies:
-      '@mikro-orm/core': 7.2.10
+      '@mikro-orm/core': 7.2.13
 
-  '@mikro-orm/sql@7.2.10':
-    resolution: {integrity: sha512-A+pqqynIiJWcVzOcZsEtBt76S5iCphhQluqL+Qivep3rIbChVVQwPHBq926CXiYI1yc8QQfwglVTQj+Q3UILog==}
+  '@mikro-orm/sql@7.2.13':
+    resolution: {integrity: sha512-xoRl9kfpH+sIdg0Zen7C9L5DMAS4jzIaSjwt26p5aJ63fZZLuQ1lHsZceZaIxw6dJ6RuWBIuVnsaFJQhLAsUcQ==}
     engines: {node: '>= 22.17.0'}
     peerDependencies:
-      '@mikro-orm/core': 7.2.10
+      '@mikro-orm/core': 7.2.13
 
   '@modelcontextprotocol/client@2.4.0':
     resolution: {integrity: sha512-LgrD2OphHuG12vfKFKz6SOnq7bKHQmhGJIAYdD+MZBn2npHEyry6uD8zvktodtl5CQM85MO0anUyD9JwmUmxww==}
@@ -2667,6 +2683,23 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  '@vitest/coverage-v8@5.1.2':
+    resolution: {integrity: sha512-VG0JLv0T4kr1fR6QAfe8PTou+Frc4t0u4j+oKgDH3djJpFawzBfGyX14/z56NXoCTNem3OEphzCJhc4DkE62xQ==}
+    peerDependencies:
+      '@vitest/browser': 5.1.2
+      vitest: 5.1.2
+    peerDependenciesMeta:
+      '@vitest/browser':
+        optional: true
+
+  '@vitest/istanbul-lib-coverage@2.1.1':
+    resolution: {integrity: sha512-pF9nMHHuyQzyEXdkWX3d4wElEKjymfL5TEoofegJn/jK2WjmTLOcJKfJ7/YwYGYdbZf8Ebrt4VDUoBPiTuO9zg==}
+    engines: {node: '>=22'}
+
+  '@vitest/istanbul-lib-report@2.1.1':
+    resolution: {integrity: sha512-Qba+8OpQQAbWrmq3u1olh6jqE/vyW4OYJe6TLrrTBpXhjJhbY7Os69wyVvMQmNA64KJhGd5nQ/c7l4io8tPCHQ==}
+    engines: {node: '>=22'}
+
   '@vitest/mocker@5.1.2':
     resolution: {integrity: sha512-UGc97wUIy0Ji2+9GxzHEJiOhiwkaukgE7VYcUNnjpX3sWnwQ8XogmNXX4WyOukxYgKb8Nh2XFa7KId0ZjpmVhQ==}
     peerDependencies:
@@ -2801,6 +2834,9 @@ packages:
   assertion-error@2.0.1:
     resolution: {integrity: sha512-Izi8RQcffqCeNVgFigKli1ssklIbpHnCYc6AknXGYoB6grJqyeby7jv12JUQgmTAnIDnbck1uxksT4dzN3PWBA==}
     engines: {node: '>=12'}
+
+  ast-v8-to-istanbul@1.0.8:
+    resolution: {integrity: sha512-lPdpagk13ANXV+HClJEpCZM7kUsl5XcvgqKzZhaj6Ve1ZFICcY2sGhAN1n1vT0tML6EclT7bfVgTxqL57Gkpow==}
 
   astring@1.9.0:
     resolution: {integrity: sha512-LElXdjswlqjWrPpJFg1Fx4wpkOCxj1TDHlSV4PlaRxHGWko024xICaa97ZkMfs6DRKlCguiAI+rbXv5GWwXIkg==}
@@ -3127,8 +3163,8 @@ packages:
   create-require@1.1.1:
     resolution: {integrity: sha512-dcKFX3jn0MpIaXjisoRvexIJVEKzaq7z2rZKxf+MSr9TkdmHmsU4m2lcLojrj/FHl8mk5VxMmYA+ftRkP/3oKQ==}
 
-  cross-spawn@7.0.6:
-    resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
+  cross-spawn@7.1.2:
+    resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
     engines: {node: '>= 8'}
 
   data-view-buffer@1.0.2:
@@ -3440,8 +3476,8 @@ packages:
   fast-uri@3.1.9:
     resolution: {integrity: sha512-hS/0Wt3Ya043oKXs0sIxrMpKQITXhMLIrVAKKXi4gozGC9v7YRWVnXIZzjNPTO02M9BdxLCWqK1yRXgNziVyJQ==}
 
-  fastmcp@4.30.0:
-    resolution: {integrity: sha512-I5hwiGOGR1rZj7m2r4eI62BmPMuFhjZczTQ7edO7xTqYXcOZROobXCiYecyoIE8A5FBOsYjagaqkDG+mayUqmQ==}
+  fastmcp@4.30.2:
+    resolution: {integrity: sha512-kBIbG6gcp4w508A8+ezlxWgsnbJVILnzb3E0LhUSDDE2cH2HF5KhRaL0R4zo+zfcnCJ/kk3gsZBb0HlaTg2RKA==}
     hasBin: true
     peerDependencies:
       ajv: ^8.0.0
@@ -3881,15 +3917,15 @@ packages:
     resolution: {integrity: sha512-yKuxmNy2rSbTXw+3SIPanJo+nV4/BS1p26v44IYBFMsswSQySfMMcPHErnOncda7i9HEz0q605rIhSTBVgrZTg==}
     engines: {node: ^18.14.0 || ^20.0.0 || ^22.0.0 || >=24.0.0}
 
-  jose@6.2.17:
-    resolution: {integrity: sha512-wOuK9V1yujQFH5S0ZWmLcDZN7+IKh9bUCC2ZPCf2HDlol3WWHy+PPyNjEI75FXRLMp3vDKQcupP59xhVU95hcg==}
-
   jose@6.2.18:
     resolution: {integrity: sha512-doV4thUwgkrycJH4yLeqwTGIIZphHl+pk7CPReuMIhYhncmgzdko85MaCG4YQFTxqMFr1/oEH32tZuKKovcDEg==}
 
   joycon@3.1.1:
     resolution: {integrity: sha512-34wB/Y7MW7bzjKRjUKTa46I2Z7eV62Rkhva+KkopW7Qvv/OSWBqvkSY7vusOPrNuZcUG3tApvdVgNB8POj3SPw==}
     engines: {node: '>=10'}
+
+  js-tokens@10.0.2:
+    resolution: {integrity: sha512-DXL98F5NsFBwDz7kcb4UUlrg9ePDgBCPjK4inUYi5gahxsTrKNW8Oh6F3WAuh7hntbP41EL/DkUYccRsDfLQLQ==}
 
   js-tokens@4.0.0:
     resolution: {integrity: sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==}
@@ -4068,6 +4104,9 @@ packages:
   magic-string@1.4.5:
     resolution: {integrity: sha512-oLLC2+YvQUfAa+vxoufE/yc1icb87M9iXIRqAoR/2EhE/8cb3SF/+Gi0c2By1B+5Vz2e2vQtUvHiu1+63Znh+w==}
 
+  magicast@0.5.5:
+    resolution: {integrity: sha512-UicdXN8zQ3JHlxVq+28afMXPr1z7WNY6+7EJnzTdQWkTAlMLF5fNCCKxJHBQwGaNGR11581EiQmQzx73+MvszA==}
+
   make-error@1.3.6:
     resolution: {integrity: sha512-s8UhlNe7vPKomQhC1qFelMokr/Sc3AgNbso3n74mVPA5LTZwkB9NlXf4XPamLxJE8h0gh73rM94xvwRT2CVInw==}
 
@@ -4108,8 +4147,8 @@ packages:
     resolution: {integrity: sha512-PXwfBhYu0hBCPw8Dn0E+WDYb7af3dSLVWKi3HGv84IdF4TyFoC0ysxFd0Goxw7nSv4T/PzEJQxsYsEiFCKo2BA==}
     engines: {node: '>=8.6'}
 
-  mikro-orm@7.2.10:
-    resolution: {integrity: sha512-VRjCKvZwsSK2RUbUY+9HS7iA8IwrkXTq0i24w60uEObjlg1TC2VKjruYNIxe9UQo+vnVr7EVwyjwB3kq5TtN1Q==}
+  mikro-orm@7.2.13:
+    resolution: {integrity: sha512-8r2/CoA71GiBx7So6PBwob2BbRan/JSveqQtbqkJvxr+4hgBMNLVvsHGM0MyKxOhRk3UhXDtpdqGviFtI0e6mA==}
     engines: {node: '>= 22.17.0'}
 
   mime-db@1.52.0:
@@ -4177,8 +4216,8 @@ packages:
     resolution: {integrity: sha512-5I/pX3C2gPEz1EDdYMdZwBx1b/jE/f+J+KItSUJ02uQZ66bbe7kHKjv2uqCHJWaMCagem3dyfWqoAcv+XYZ6aw==}
     engines: {node: '>=20.19.0'}
 
-  mongodb@7.9.0:
-    resolution: {integrity: sha512-HfpNb8qmfmNxno+Ml5JgHn/nyshK+8xF4ESLCXedRKuGLGRyAvkjcpjk19T2Q+rqC6/FlnZKll4if21R6xs/Tg==}
+  mongodb@7.9.1:
+    resolution: {integrity: sha512-OWtk/bcf8tx4Qe6lB8OsMksOwGGhC2FH+zl5UNwE+L7uz2VQDhCcnJThAvInEaBrEDaSsUWlMRbuFR4/TjF44w==}
     engines: {node: '>=20.19.0'}
     peerDependencies:
       '@aws-sdk/credential-providers': ^3.806.0
@@ -4956,6 +4995,10 @@ packages:
     resolution: {integrity: sha512-wXR/dYpcqKmfWpEdZjiKJOwCNFndD0DMnrW/cYjVGttEkBfVgcLFHoNrlj47mjOVic9yyNu65alsgF4NQyTa2g==}
     engines: {node: '>=12.0.0'}
 
+  tinyrainbow@3.2.0:
+    resolution: {integrity: sha512-LgO3D9yZJjApUiuUfl9iFAwrtaX4+lok3wJIqttGoKCHlWUqHqbQpnxCf82L8FjgKsh4iGo78hqJwgL8F6To2A==}
+    engines: {node: '>=14.0.0'}
+
   tmp@0.2.7:
     resolution: {integrity: sha512-e0votIpp4Uo2AJYSzVHV6xCcawuiez3DzqDAbrTc3YxBkplN6e+dM13ZeIcZnDg/QpSuU2zfZ3rzwY8ukEnaXw==}
     engines: {node: '>=14.14'}
@@ -5062,11 +5105,6 @@ packages:
     peerDependencies:
       eslint: ^8.57.0 || ^9.0.0 || ^10.0.0
       typescript: '>=4.8.4 <6.1.0'
-
-  typescript@5.9.3:
-    resolution: {integrity: sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==}
-    engines: {node: '>=14.17'}
-    hasBin: true
 
   typescript@7.0.2:
     resolution: {integrity: sha512-8FYau96o3NKOhbjKi/qNvG/W5jhzxkbdm5sj9AbZ/5T5sWqn3hJgLfGx27sRKZWTvyzCP8dLRBTf5tBTSRVUNA==}
@@ -5403,9 +5441,22 @@ snapshots:
       js-tokens: 4.0.0
       picocolors: 1.1.1
 
+  '@babel/helper-string-parser@7.29.15': {}
+
   '@babel/helper-validator-identifier@7.29.7': {}
 
+  '@babel/parser@7.29.15':
+    dependencies:
+      '@babel/types': 7.29.15
+
+  '@babel/types@7.29.15':
+    dependencies:
+      '@babel/helper-string-parser': 7.29.15
+      '@babel/helper-validator-identifier': 7.29.7
+
   '@balena/dockerignore@1.0.2': {}
+
+  '@bcoe/v8-coverage@1.0.2': {}
 
   '@better-auth/core@1.7.28(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.2.18)(kysely@0.29.9)(nanostores@1.5.5)':
     dependencies:
@@ -5437,12 +5488,12 @@ snapshots:
       '@better-auth/core': 1.7.28(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.2.18)(kysely@0.29.9)(nanostores@1.5.5)
       '@better-auth/utils': 0.5.1
 
-  '@better-auth/mongo-adapter@1.7.28(@better-auth/core@1.7.28(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.2.18)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(mongodb@7.9.0)':
+  '@better-auth/mongo-adapter@1.7.28(@better-auth/core@1.7.28(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.2.18)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(mongodb@7.9.1)':
     dependencies:
       '@better-auth/core': 1.7.28(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.2.18)(kysely@0.29.9)(nanostores@1.5.5)
       '@better-auth/utils': 0.5.1
     optionalDependencies:
-      mongodb: 7.9.0
+      mongodb: 7.9.1
 
   '@better-auth/prisma-adapter@1.7.28(@better-auth/core@1.7.28(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.2.18)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.1)':
     dependencies:
@@ -5665,22 +5716,22 @@ snapshots:
       '@eslint/core': 1.2.1
       levn: 0.4.1
 
-  '@forklaunch/better-auth-mikro-orm-fork@0.5.12(@mikro-orm/core@7.2.10)(better-auth@1.7.28(@opentelemetry/api@1.10.0)(mongodb@7.9.0)(pg@8.23.1)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))':
+  '@forklaunch/better-auth-mikro-orm-fork@0.5.12(@mikro-orm/core@7.2.13)(better-auth@1.7.28(@opentelemetry/api@1.10.0)(mongodb@7.9.1)(pg@8.23.1)(vitest@5.1.2))':
     dependencies:
-      '@mikro-orm/core': 7.2.10
-      better-auth: 1.7.28(@opentelemetry/api@1.10.0)(mongodb@7.9.0)(pg@8.23.1)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
+      '@mikro-orm/core': 7.2.13
+      better-auth: 1.7.28(@opentelemetry/api@1.10.0)(mongodb@7.9.1)(pg@8.23.1)(vitest@5.1.2)
       dset: 3.1.4
 
-  '@forklaunch/common@1.2.32': {}
+  '@forklaunch/common@2.0.0': {}
 
-  '@forklaunch/core@4.1.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)':
+  '@forklaunch/core@4.1.1(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)':
     dependencies:
       '@asyncapi/parser': 3.6.6
-      '@forklaunch/common': 1.2.32
+      '@forklaunch/common': 2.0.0
       '@forklaunch/opentelemetry-instrumentation-hyper-express': 0.0.6(@opentelemetry/api@1.10.0)(supports-color@7.2.0)
-      '@forklaunch/validator': 1.3.0
-      '@mikro-orm/core': 7.2.10
-      '@mikro-orm/mongodb': 7.2.10(@mikro-orm/core@7.2.10)
+      '@forklaunch/validator': 1.3.1
+      '@mikro-orm/core': 7.2.13
+      '@mikro-orm/mongodb': 7.2.13(@mikro-orm/core@7.2.13)
       '@modelcontextprotocol/sdk': 1.32.2(supports-color@7.2.0)(zod@4.6.7)
       '@opentelemetry/api': 1.10.0
       '@opentelemetry/api-logs': 0.223.0
@@ -5698,8 +5749,8 @@ snapshots:
       '@opentelemetry/semantic-conventions': 1.45.0
       cors: 2.8.6
       dotenv: 18.0.10
-      fastmcp: 4.30.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(jose@6.2.17)(openapi-types@12.1.3)(supports-color@7.2.0)
-      jose: 6.2.17
+      fastmcp: 4.30.2(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(jose@6.2.18)(openapi-types@12.1.3)(supports-color@7.2.0)
+      jose: 6.2.18
       openapi3-ts: 4.6.2
       pino: 10.4.0
       pino-http: 11.0.0
@@ -5730,11 +5781,11 @@ snapshots:
       - supports-color
       - sury
 
-  '@forklaunch/express@2.2.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(jose@6.2.17)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)(zod@4.6.7)':
+  '@forklaunch/express@2.2.1(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(jose@6.2.18)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)(zod@4.6.7)':
     dependencies:
-      '@forklaunch/common': 1.2.32
-      '@forklaunch/core': 4.1.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
-      '@forklaunch/validator': 1.3.0
+      '@forklaunch/common': 2.0.0
+      '@forklaunch/core': 4.1.1(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
+      '@forklaunch/validator': 1.3.1
       '@modelcontextprotocol/sdk': 1.32.2(supports-color@7.2.0)(zod@4.6.7)
       '@scalar/express-api-reference': 0.10.43
       '@types/multer': 2.3.0
@@ -5742,7 +5793,7 @@ snapshots:
       busboy: 1.6.0
       cors: 2.8.6
       express: 5.3.0(supports-color@7.2.0)
-      fastmcp: 4.30.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(jose@6.2.17)(openapi-types@12.1.3)(supports-color@7.2.0)
+      fastmcp: 4.30.2(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(jose@6.2.18)(openapi-types@12.1.3)(supports-color@7.2.0)
       multer: 2.5.0
       qs: 6.17.1
       range-parser: 1.3.0
@@ -5771,55 +5822,14 @@ snapshots:
       - sury
       - zod
 
-  '@forklaunch/express@2.2.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(jose@6.2.18)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)(zod@4.6.7)':
+  '@forklaunch/implementation-cac-base@0.3.2(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)':
     dependencies:
-      '@forklaunch/common': 1.2.32
-      '@forklaunch/core': 4.1.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
-      '@forklaunch/validator': 1.3.0
-      '@modelcontextprotocol/sdk': 1.32.2(supports-color@7.2.0)(zod@4.6.7)
-      '@scalar/express-api-reference': 0.10.43
-      '@types/multer': 2.3.0
-      body-parser: 2.4.0(supports-color@7.2.0)
-      busboy: 1.6.0
-      cors: 2.8.6
-      express: 5.3.0(supports-color@7.2.0)
-      fastmcp: 4.30.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(jose@6.2.18)(openapi-types@12.1.3)(supports-color@7.2.0)
-      multer: 2.5.0
-      qs: 6.17.1
-      range-parser: 1.3.0
-      swagger-ui-express: 5.0.1(express@5.3.0(supports-color@7.2.0))
-    transitivePeerDependencies:
-      - '@aws-sdk/credential-providers'
-      - '@cfworker/json-schema'
-      - '@mongodb-js/zstd'
-      - '@node-rs/xxhash'
-      - '@valibot/to-json-schema'
-      - ajv
-      - ajv-formats
-      - arktype
-      - dataloader
-      - effect
-      - encoding
-      - gcp-metadata
-      - jose
-      - kerberos
-      - mongodb-client-encryption
-      - openapi-types
-      - snappy
-      - socks
-      - stripe
-      - supports-color
-      - sury
-      - zod
-
-  '@forklaunch/implementation-cac-base@0.3.1(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)':
-    dependencies:
-      '@forklaunch/common': 1.2.32
-      '@forklaunch/core': 4.1.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
-      '@forklaunch/interfaces-cac': 0.3.0
-      '@forklaunch/internal': 1.2.37
-      '@forklaunch/validator': 1.3.0
-      '@mikro-orm/core': 7.2.10
+      '@forklaunch/common': 2.0.0
+      '@forklaunch/core': 4.1.1(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
+      '@forklaunch/interfaces-cac': 0.3.1
+      '@forklaunch/internal': 1.2.38
+      '@forklaunch/validator': 1.3.1
+      '@mikro-orm/core': 7.2.13
     transitivePeerDependencies:
       - '@aws-sdk/credential-providers'
       - '@cfworker/json-schema'
@@ -5842,14 +5852,14 @@ snapshots:
       - supports-color
       - sury
 
-  '@forklaunch/implementation-ecommerce-base@2.0.0(ajv-formats@3.0.1(ajv@8.20.0))(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)':
+  '@forklaunch/implementation-ecommerce-base@2.0.1(ajv-formats@3.0.1(ajv@8.20.0))(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)':
     dependencies:
-      '@forklaunch/common': 1.2.32
-      '@forklaunch/core': 4.1.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
-      '@forklaunch/interfaces-ecommerce': 2.0.0
-      '@forklaunch/internal': 1.2.37
-      '@forklaunch/validator': 1.3.0
-      '@mikro-orm/core': 7.2.10
+      '@forklaunch/common': 2.0.0
+      '@forklaunch/core': 4.1.1(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
+      '@forklaunch/interfaces-ecommerce': 2.0.1
+      '@forklaunch/internal': 1.2.38
+      '@forklaunch/validator': 1.3.1
+      '@mikro-orm/core': 7.2.13
       '@sinclair/typebox': 0.34.52
       ajv: 8.20.0
       zod: 4.6.7
@@ -5874,15 +5884,15 @@ snapshots:
       - supports-color
       - sury
 
-  '@forklaunch/implementation-ecommerce-paypal@2.0.0(ajv-formats@3.0.1(ajv@8.20.0))(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)':
+  '@forklaunch/implementation-ecommerce-paypal@2.0.1(ajv-formats@3.0.1(ajv@8.20.0))(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)':
     dependencies:
-      '@forklaunch/common': 1.2.32
-      '@forklaunch/core': 4.1.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
-      '@forklaunch/implementation-ecommerce-base': 2.0.0(ajv-formats@3.0.1(ajv@8.20.0))(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
-      '@forklaunch/interfaces-ecommerce': 2.0.0
-      '@forklaunch/internal': 1.2.37
-      '@forklaunch/validator': 1.3.0
-      '@mikro-orm/core': 7.2.10
+      '@forklaunch/common': 2.0.0
+      '@forklaunch/core': 4.1.1(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
+      '@forklaunch/implementation-ecommerce-base': 2.0.1(ajv-formats@3.0.1(ajv@8.20.0))(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
+      '@forklaunch/interfaces-ecommerce': 2.0.1
+      '@forklaunch/internal': 1.2.38
+      '@forklaunch/validator': 1.3.1
+      '@mikro-orm/core': 7.2.13
       '@sinclair/typebox': 0.34.52
       ajv: 8.20.0
       zod: 4.6.7
@@ -5907,15 +5917,15 @@ snapshots:
       - supports-color
       - sury
 
-  '@forklaunch/implementation-ecommerce-stripe@2.0.0(@types/node@26.6.11)(ajv-formats@3.0.1(ajv@8.20.0))(openapi-types@12.1.3)(supports-color@7.2.0)':
+  '@forklaunch/implementation-ecommerce-stripe@2.0.1(@types/node@26.6.11)(ajv-formats@3.0.1(ajv@8.20.0))(openapi-types@12.1.3)(supports-color@7.2.0)':
     dependencies:
-      '@forklaunch/common': 1.2.32
-      '@forklaunch/core': 4.1.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
-      '@forklaunch/implementation-ecommerce-base': 2.0.0(ajv-formats@3.0.1(ajv@8.20.0))(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
-      '@forklaunch/interfaces-ecommerce': 2.0.0
-      '@forklaunch/internal': 1.2.37
-      '@forklaunch/validator': 1.3.0
-      '@mikro-orm/core': 7.2.10
+      '@forklaunch/common': 2.0.0
+      '@forklaunch/core': 4.1.1(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
+      '@forklaunch/implementation-ecommerce-base': 2.0.1(ajv-formats@3.0.1(ajv@8.20.0))(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
+      '@forklaunch/interfaces-ecommerce': 2.0.1
+      '@forklaunch/internal': 1.2.38
+      '@forklaunch/validator': 1.3.1
+      '@mikro-orm/core': 7.2.13
       '@sinclair/typebox': 0.34.52
       ajv: 8.20.0
       stripe: 22.6.2(@types/node@26.6.11)
@@ -5941,14 +5951,14 @@ snapshots:
       - supports-color
       - sury
 
-  '@forklaunch/implementation-iam-base@2.0.0(ajv-formats@3.0.1(ajv@8.20.0))(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)':
+  '@forklaunch/implementation-iam-base@2.0.1(ajv-formats@3.0.1(ajv@8.20.0))(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)':
     dependencies:
-      '@forklaunch/common': 1.2.32
-      '@forklaunch/core': 4.1.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
-      '@forklaunch/interfaces-iam': 2.0.0
-      '@forklaunch/internal': 1.2.37
-      '@forklaunch/validator': 1.3.0
-      '@mikro-orm/core': 7.2.10
+      '@forklaunch/common': 2.0.0
+      '@forklaunch/core': 4.1.1(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
+      '@forklaunch/interfaces-iam': 2.0.1
+      '@forklaunch/internal': 1.2.38
+      '@forklaunch/validator': 1.3.1
+      '@mikro-orm/core': 7.2.13
       '@sinclair/typebox': 0.34.52
       ajv: 8.20.0
       uuid: 14.0.3
@@ -5974,13 +5984,13 @@ snapshots:
       - supports-color
       - sury
 
-  '@forklaunch/implementation-worker-database@2.0.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)':
+  '@forklaunch/implementation-worker-database@2.0.1(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)':
     dependencies:
-      '@forklaunch/core': 4.1.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
-      '@forklaunch/interfaces-worker': 1.0.37
-      '@forklaunch/internal': 1.2.37
-      '@forklaunch/validator': 1.3.0
-      '@mikro-orm/core': 7.2.10
+      '@forklaunch/core': 4.1.1(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
+      '@forklaunch/interfaces-worker': 1.0.38
+      '@forklaunch/internal': 1.2.38
+      '@forklaunch/validator': 1.3.1
+      '@mikro-orm/core': 7.2.13
       '@sinclair/typebox': 0.34.52
       zod: 4.6.7
     transitivePeerDependencies:
@@ -6005,12 +6015,12 @@ snapshots:
       - supports-color
       - sury
 
-  '@forklaunch/implementation-worker-redis@2.0.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)':
+  '@forklaunch/implementation-worker-redis@2.0.1(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)':
     dependencies:
-      '@forklaunch/core': 4.1.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
-      '@forklaunch/interfaces-worker': 1.0.37
-      '@forklaunch/internal': 1.2.37
-      '@forklaunch/validator': 1.3.0
+      '@forklaunch/core': 4.1.1(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
+      '@forklaunch/interfaces-worker': 1.0.38
+      '@forklaunch/internal': 1.2.38
+      '@forklaunch/validator': 1.3.1
       '@sinclair/typebox': 0.34.52
       zod: 4.6.7
     transitivePeerDependencies:
@@ -6035,10 +6045,10 @@ snapshots:
       - supports-color
       - sury
 
-  '@forklaunch/infrastructure-redis@1.5.0(@opentelemetry/api@1.10.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)':
+  '@forklaunch/infrastructure-redis@1.5.1(@opentelemetry/api@1.10.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)':
     dependencies:
-      '@forklaunch/common': 1.2.32
-      '@forklaunch/core': 4.1.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
+      '@forklaunch/common': 2.0.0
+      '@forklaunch/core': 4.1.1(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
       redis: 6.4.0(@opentelemetry/api@1.10.0)
     transitivePeerDependencies:
       - '@aws-sdk/credential-providers'
@@ -6063,33 +6073,33 @@ snapshots:
       - supports-color
       - sury
 
-  '@forklaunch/interfaces-cac@0.3.0':
+  '@forklaunch/interfaces-cac@0.3.1':
     dependencies:
-      '@forklaunch/common': 1.2.32
-      '@mikro-orm/core': 7.2.10
+      '@forklaunch/common': 2.0.0
+      '@mikro-orm/core': 7.2.13
     transitivePeerDependencies:
       - dataloader
 
-  '@forklaunch/interfaces-ecommerce@2.0.0':
+  '@forklaunch/interfaces-ecommerce@2.0.1':
     dependencies:
-      '@forklaunch/common': 1.2.32
-      '@mikro-orm/core': 7.2.10
+      '@forklaunch/common': 2.0.0
+      '@mikro-orm/core': 7.2.13
     transitivePeerDependencies:
       - dataloader
 
-  '@forklaunch/interfaces-iam@2.0.0':
+  '@forklaunch/interfaces-iam@2.0.1':
     dependencies:
-      '@forklaunch/common': 1.2.32
-      '@mikro-orm/core': 7.2.10
+      '@forklaunch/common': 2.0.0
+      '@mikro-orm/core': 7.2.13
     transitivePeerDependencies:
       - dataloader
 
-  '@forklaunch/interfaces-worker@1.0.37': {}
+  '@forklaunch/interfaces-worker@1.0.38': {}
 
-  '@forklaunch/internal@1.2.37':
+  '@forklaunch/internal@1.2.38':
     dependencies:
-      '@forklaunch/common': 1.2.32
-      '@forklaunch/validator': 1.3.0
+      '@forklaunch/common': 2.0.0
+      '@forklaunch/validator': 1.3.1
 
   '@forklaunch/opentelemetry-instrumentation-hyper-express@0.0.6(@opentelemetry/api@1.10.0)(supports-color@7.2.0)':
     dependencies:
@@ -6100,31 +6110,31 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@forklaunch/testing@1.3.2(@mikro-orm/core@7.2.10)(bare-buffer@3.7.3)(supports-color@7.2.0)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))':
+  '@forklaunch/testing@1.3.2(@mikro-orm/core@7.2.13)(bare-buffer@3.7.3)(supports-color@7.2.0)(vitest@5.1.2)':
     dependencies:
-      '@mikro-orm/core': 7.2.10
+      '@mikro-orm/core': 7.2.13
       ioredis: 6.1.0(supports-color@7.2.0)
       jose: 6.2.18
       testcontainers: 12.2.2(bare-buffer@3.7.3)(supports-color@7.2.0)
-      vitest: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+      vitest: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
     transitivePeerDependencies:
       - bare-abort-controller
       - bare-buffer
       - react-native-b4a
       - supports-color
 
-  '@forklaunch/universal-sdk@1.4.1':
+  '@forklaunch/universal-sdk@1.4.2':
     dependencies:
-      '@forklaunch/common': 1.2.32
+      '@forklaunch/common': 2.0.0
       '@types/qs': 6.15.1
       ajv: 8.20.0
       ajv-draft-04: 1.0.0(ajv@8.20.0)
       ajv-formats: 3.0.1(ajv@8.20.0)
       qs: 6.17.1
 
-  '@forklaunch/validator@1.3.0':
+  '@forklaunch/validator@1.3.1':
     dependencies:
-      '@forklaunch/common': 1.2.32
+      '@forklaunch/common': 2.0.0
       '@sinclair/typebox': 0.34.52
       ts-deepmerge: 8.0.0
       zod: 4.6.7
@@ -6258,265 +6268,25 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@launch-clinic/assistant@file:src/modules/assistant(@opentelemetry/api@1.10.0)(ajv-formats@3.0.1(ajv@8.20.0))(jose@6.2.18)(mongodb@7.9.0)(openapi-types@12.1.3)(pg@8.23.1)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))':
+  '@mikro-orm/cli@7.2.13':
     dependencies:
-      '@forklaunch/common': 1.2.32
-      '@forklaunch/core': 4.1.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
-      '@forklaunch/express': 2.2.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(jose@6.2.18)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)(zod@4.6.7)
-      '@forklaunch/infrastructure-redis': 1.5.0(@opentelemetry/api@1.10.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
-      '@forklaunch/internal': 1.2.37
-      '@forklaunch/universal-sdk': 1.4.1
-      '@forklaunch/validator': 1.3.0
-      '@launch-clinic/core': file:src/modules/core(ajv-formats@3.0.1(ajv@8.20.0))(jose@6.2.18)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
-      '@launch-clinic/iam': file:src/modules/iam(ajv-formats@3.0.1(ajv@8.20.0))(mongodb@7.9.0)(openapi-types@12.1.3)(pg@8.23.1)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
-      '@launch-clinic/monitoring': file:src/modules/monitoring(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
-      '@mikro-orm/core': 7.2.10
-      '@mikro-orm/migrations': 7.2.10(@mikro-orm/core@7.2.10)
-      '@mikro-orm/postgresql': 7.2.10(@mikro-orm/core@7.2.10)
-      '@mikro-orm/seeder': 7.2.10(@mikro-orm/core@7.2.10)
-      '@types/express': 5.0.6
-      '@types/express-serve-static-core': 5.1.3
-      '@types/qs': 6.15.1
-      ajv: 8.20.0
-      dotenv: 18.0.10
-      ioredis: 6.1.0(supports-color@7.2.0)
-      pino: 10.4.0
-      uuid: 14.0.3
-      zod: 4.6.7
-    transitivePeerDependencies:
-      - '@aws-sdk/credential-providers'
-      - '@cfworker/json-schema'
-      - '@lynx-js/react'
-      - '@mongodb-js/zstd'
-      - '@node-rs/xxhash'
-      - '@opentelemetry/api'
-      - '@prisma/client'
-      - '@sveltejs/kit'
-      - '@tanstack/react-start'
-      - '@tanstack/solid-start'
-      - '@valibot/to-json-schema'
-      - ajv-formats
-      - arktype
-      - dataloader
-      - drizzle-kit
-      - drizzle-orm
-      - effect
-      - encoding
-      - gcp-metadata
-      - jose
-      - kerberos
-      - mongodb
-      - mongodb-client-encryption
-      - mysql2
-      - next
-      - openapi-types
-      - pg
-      - pg-native
-      - prisma
-      - react
-      - react-dom
-      - snappy
-      - socks
-      - solid-js
-      - stripe
-      - supports-color
-      - sury
-      - svelte
-      - vitest
-      - vue
-
-  '@launch-clinic/core@file:src/modules/core(ajv-formats@3.0.1(ajv@8.20.0))(jose@6.2.17)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)':
-    dependencies:
-      '@forklaunch/common': 1.2.32
-      '@forklaunch/core': 4.1.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
-      '@forklaunch/express': 2.2.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(jose@6.2.17)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)(zod@4.6.7)
-      '@forklaunch/validator': 1.3.0
-      '@mikro-orm/core': 7.2.10
-      '@mikro-orm/migrations': 7.2.10(@mikro-orm/core@7.2.10)
-      '@mikro-orm/postgresql': 7.2.10(@mikro-orm/core@7.2.10)
-      '@types/express': 5.0.6
-      '@types/express-serve-static-core': 5.1.3
-      '@types/qs': 6.15.1
-      ajv: 8.20.0
-      dotenv: 18.0.10
-      uuid: 14.0.3
-      zod: 4.6.7
-    transitivePeerDependencies:
-      - '@aws-sdk/credential-providers'
-      - '@cfworker/json-schema'
-      - '@mongodb-js/zstd'
-      - '@node-rs/xxhash'
-      - '@valibot/to-json-schema'
-      - ajv-formats
-      - arktype
-      - dataloader
-      - effect
-      - encoding
-      - gcp-metadata
-      - jose
-      - kerberos
-      - mongodb-client-encryption
-      - openapi-types
-      - pg-native
-      - snappy
-      - socks
-      - stripe
-      - supports-color
-      - sury
-
-  '@launch-clinic/core@file:src/modules/core(ajv-formats@3.0.1(ajv@8.20.0))(jose@6.2.18)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)':
-    dependencies:
-      '@forklaunch/common': 1.2.32
-      '@forklaunch/core': 4.1.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
-      '@forklaunch/express': 2.2.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(jose@6.2.18)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)(zod@4.6.7)
-      '@forklaunch/validator': 1.3.0
-      '@mikro-orm/core': 7.2.10
-      '@mikro-orm/migrations': 7.2.10(@mikro-orm/core@7.2.10)
-      '@mikro-orm/postgresql': 7.2.10(@mikro-orm/core@7.2.10)
-      '@types/express': 5.0.6
-      '@types/express-serve-static-core': 5.1.3
-      '@types/qs': 6.15.1
-      ajv: 8.20.0
-      dotenv: 18.0.10
-      uuid: 14.0.3
-      zod: 4.6.7
-    transitivePeerDependencies:
-      - '@aws-sdk/credential-providers'
-      - '@cfworker/json-schema'
-      - '@mongodb-js/zstd'
-      - '@node-rs/xxhash'
-      - '@valibot/to-json-schema'
-      - ajv-formats
-      - arktype
-      - dataloader
-      - effect
-      - encoding
-      - gcp-metadata
-      - jose
-      - kerberos
-      - mongodb-client-encryption
-      - openapi-types
-      - pg-native
-      - snappy
-      - socks
-      - stripe
-      - supports-color
-      - sury
-
-  '@launch-clinic/iam@file:src/modules/iam(ajv-formats@3.0.1(ajv@8.20.0))(mongodb@7.9.0)(openapi-types@12.1.3)(pg@8.23.1)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))':
-    dependencies:
-      '@forklaunch/better-auth-mikro-orm-fork': 0.5.12(@mikro-orm/core@7.2.10)(better-auth@1.7.28(@opentelemetry/api@1.10.0)(mongodb@7.9.0)(pg@8.23.1)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))
-      '@forklaunch/common': 1.2.32
-      '@forklaunch/core': 4.1.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
-      '@forklaunch/express': 2.2.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(jose@6.2.18)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)(zod@4.6.7)
-      '@forklaunch/implementation-iam-base': 2.0.0(ajv-formats@3.0.1(ajv@8.20.0))(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
-      '@forklaunch/infrastructure-redis': 1.5.0(@opentelemetry/api@1.10.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
-      '@forklaunch/interfaces-iam': 2.0.0
-      '@forklaunch/internal': 1.2.37
-      '@forklaunch/universal-sdk': 1.4.1
-      '@forklaunch/validator': 1.3.0
-      '@launch-clinic/core': file:src/modules/core(ajv-formats@3.0.1(ajv@8.20.0))(jose@6.2.18)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
-      '@launch-clinic/monitoring': file:src/modules/monitoring(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
-      '@mikro-orm/core': 7.2.10
-      '@mikro-orm/migrations': 7.2.10(@mikro-orm/core@7.2.10)
-      '@mikro-orm/postgresql': 7.2.10(@mikro-orm/core@7.2.10)
-      '@mikro-orm/seeder': 7.2.10(@mikro-orm/core@7.2.10)
-      '@opentelemetry/api': 1.10.0
-      '@types/express': 5.0.6
-      '@types/express-serve-static-core': 5.1.3
-      '@types/qs': 6.15.1
-      ajv: 8.20.0
-      better-auth: 1.7.28(@opentelemetry/api@1.10.0)(mongodb@7.9.0)(pg@8.23.1)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
-      dotenv: 18.0.10
-      ioredis: 6.1.0(supports-color@7.2.0)
-      jose: 6.2.18
-      pino: 10.4.0
-      uuid: 14.0.3
-      zod: 4.6.7
-    transitivePeerDependencies:
-      - '@aws-sdk/credential-providers'
-      - '@cfworker/json-schema'
-      - '@lynx-js/react'
-      - '@mongodb-js/zstd'
-      - '@node-rs/xxhash'
-      - '@prisma/client'
-      - '@sveltejs/kit'
-      - '@tanstack/react-start'
-      - '@tanstack/solid-start'
-      - '@valibot/to-json-schema'
-      - ajv-formats
-      - arktype
-      - dataloader
-      - drizzle-kit
-      - drizzle-orm
-      - effect
-      - encoding
-      - gcp-metadata
-      - kerberos
-      - mongodb
-      - mongodb-client-encryption
-      - mysql2
-      - next
-      - openapi-types
-      - pg
-      - pg-native
-      - prisma
-      - react
-      - react-dom
-      - snappy
-      - socks
-      - solid-js
-      - stripe
-      - supports-color
-      - sury
-      - svelte
-      - vitest
-      - vue
-
-  '@launch-clinic/monitoring@file:src/modules/monitoring(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)':
-    dependencies:
-      '@forklaunch/core': 4.1.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(openapi-types@12.1.3)(stripe@22.6.2(@types/node@26.6.11))(supports-color@7.2.0)
-    transitivePeerDependencies:
-      - '@aws-sdk/credential-providers'
-      - '@cfworker/json-schema'
-      - '@mongodb-js/zstd'
-      - '@node-rs/xxhash'
-      - '@valibot/to-json-schema'
-      - ajv
-      - ajv-formats
-      - arktype
-      - dataloader
-      - effect
-      - encoding
-      - gcp-metadata
-      - kerberos
-      - mongodb-client-encryption
-      - openapi-types
-      - snappy
-      - socks
-      - stripe
-      - supports-color
-      - sury
-
-  '@mikro-orm/cli@7.2.10':
-    dependencies:
-      '@mikro-orm/core': 7.2.10
-      mikro-orm: 7.2.10
+      '@mikro-orm/core': 7.2.13
+      mikro-orm: 7.2.13
       yargs: 18.2.0
     transitivePeerDependencies:
       - dataloader
 
-  '@mikro-orm/core@7.2.10': {}
+  '@mikro-orm/core@7.2.13': {}
 
-  '@mikro-orm/migrations@7.2.10(@mikro-orm/core@7.2.10)':
+  '@mikro-orm/migrations@7.2.13(@mikro-orm/core@7.2.13)':
     dependencies:
-      '@mikro-orm/core': 7.2.10
-      '@mikro-orm/sql': 7.2.10(@mikro-orm/core@7.2.10)
+      '@mikro-orm/core': 7.2.13
+      '@mikro-orm/sql': 7.2.13(@mikro-orm/core@7.2.13)
 
-  '@mikro-orm/mongodb@7.2.10(@mikro-orm/core@7.2.10)':
+  '@mikro-orm/mongodb@7.2.13(@mikro-orm/core@7.2.13)':
     dependencies:
-      '@mikro-orm/core': 7.2.10
-      mongodb: 7.9.0
+      '@mikro-orm/core': 7.2.13
+      mongodb: 7.9.1
     transitivePeerDependencies:
       - '@aws-sdk/credential-providers'
       - '@mongodb-js/zstd'
@@ -6526,12 +6296,13 @@ snapshots:
       - snappy
       - socks
 
-  '@mikro-orm/postgresql@7.2.10(@mikro-orm/core@7.2.10)':
+  '@mikro-orm/postgresql@7.2.13(@mikro-orm/core@7.2.13)':
     dependencies:
-      '@mikro-orm/core': 7.2.10
-      '@mikro-orm/sql': 7.2.10(@mikro-orm/core@7.2.10)
+      '@mikro-orm/core': 7.2.13
+      '@mikro-orm/sql': 7.2.13(@mikro-orm/core@7.2.13)
       kysely: 0.29.9
       pg: 8.23.1
+      pg-connection-string: 2.14.1
       pg-cursor: 2.22.1(pg@8.23.1)
       postgres-array: 3.0.4
       postgres-date: 2.1.0
@@ -6539,19 +6310,19 @@ snapshots:
     transitivePeerDependencies:
       - pg-native
 
-  '@mikro-orm/seeder@7.2.10(@mikro-orm/core@7.2.10)':
+  '@mikro-orm/seeder@7.2.13(@mikro-orm/core@7.2.13)':
     dependencies:
-      '@mikro-orm/core': 7.2.10
+      '@mikro-orm/core': 7.2.13
 
-  '@mikro-orm/sql@7.2.10(@mikro-orm/core@7.2.10)':
+  '@mikro-orm/sql@7.2.13(@mikro-orm/core@7.2.13)':
     dependencies:
-      '@mikro-orm/core': 7.2.10
+      '@mikro-orm/core': 7.2.13
       kysely: 0.29.9
 
   '@modelcontextprotocol/client@2.4.0':
     dependencies:
       '@modelcontextprotocol/core': 2.4.0
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       eventsource: 3.0.7
       eventsource-parser: 3.1.1
       jose: 6.2.18
@@ -6569,7 +6340,7 @@ snapshots:
       ajv-formats: 3.0.1(ajv@8.20.0)
       content-type: 1.0.5
       cors: 2.8.6
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       eventsource: 3.0.7
       eventsource-parser: 3.1.1
       express: 5.3.0(supports-color@7.2.0)
@@ -7545,6 +7316,24 @@ snapshots:
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
 
+  '@vitest/coverage-v8@5.1.2(vitest@5.1.2)':
+    dependencies:
+      '@bcoe/v8-coverage': 1.0.2
+      '@vitest/istanbul-lib-coverage': 2.1.1
+      '@vitest/istanbul-lib-report': 2.1.1
+      ast-v8-to-istanbul: 1.0.8
+      magicast: 0.5.5
+      obug: 3.0.0
+      std-env: 4.3.0
+      tinyrainbow: 3.2.0
+      vitest: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.25.12)(tsx@4.23.15)(yaml@2.9.1))
+
+  '@vitest/istanbul-lib-coverage@2.1.1': {}
+
+  '@vitest/istanbul-lib-report@2.1.1':
+    dependencies:
+      '@vitest/istanbul-lib-coverage': 2.1.1
+
   '@vitest/mocker@5.1.2(vite@8.4.0(@types/node@26.6.11)(esbuild@0.25.12)(tsx@4.23.15)(yaml@2.9.1))':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
@@ -7687,6 +7476,12 @@ snapshots:
 
   assertion-error@2.0.1: {}
 
+  ast-v8-to-istanbul@1.0.8:
+    dependencies:
+      '@jridgewell/trace-mapping': 0.3.31
+      estree-walker: 3.0.3
+      js-tokens: 10.0.2
+
   astring@1.9.0: {}
 
   async-function@1.0.0: {}
@@ -7748,13 +7543,13 @@ snapshots:
     dependencies:
       tweetnacl: 0.14.5
 
-  better-auth@1.7.28(@opentelemetry/api@1.10.0)(mongodb@7.9.0)(pg@8.23.1)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))):
+  better-auth@1.7.28(@opentelemetry/api@1.10.0)(mongodb@7.9.1)(pg@8.23.1)(vitest@5.1.2):
     dependencies:
       '@better-auth/core': 1.7.28(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.2.18)(kysely@0.29.9)(nanostores@1.5.5)
       '@better-auth/drizzle-adapter': 1.7.28(@better-auth/core@1.7.28(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.2.18)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.1)
       '@better-auth/kysely-adapter': 1.7.28(@better-auth/core@1.7.28(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.2.18)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(kysely@0.29.9)
       '@better-auth/memory-adapter': 1.7.28(@better-auth/core@1.7.28(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.2.18)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.1)
-      '@better-auth/mongo-adapter': 1.7.28(@better-auth/core@1.7.28(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.2.18)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(mongodb@7.9.0)
+      '@better-auth/mongo-adapter': 1.7.28(@better-auth/core@1.7.28(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.2.18)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(mongodb@7.9.1)
       '@better-auth/prisma-adapter': 1.7.28(@better-auth/core@1.7.28(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.2.18)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.1)
       '@better-auth/telemetry': 1.7.28(@better-auth/core@1.7.28(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.2.18)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)
       '@better-auth/utils': 0.5.1
@@ -7768,9 +7563,9 @@ snapshots:
       nanostores: 1.5.5
       zod: 4.6.7
     optionalDependencies:
-      mongodb: 7.9.0
+      mongodb: 7.9.1
       pg: 8.23.1
-      vitest: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+      vitest: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
@@ -7962,7 +7757,7 @@ snapshots:
 
   create-require@1.1.1: {}
 
-  cross-spawn@7.0.6:
+  cross-spawn@7.1.2:
     dependencies:
       path-key: 3.1.1
       shebang-command: 2.0.0
@@ -8271,7 +8066,7 @@ snapshots:
       '@humanwhocodes/retry': 0.4.3
       '@types/estree': 1.0.11
       ajv: 6.15.0
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       debug: 4.4.3(supports-color@7.2.0)
       escape-string-regexp: 4.0.0
       eslint-scope: 9.1.2
@@ -8337,7 +8132,7 @@ snapshots:
 
   execa@8.0.1:
     dependencies:
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       get-stream: 8.0.1
       human-signals: 5.0.0
       is-stream: 3.0.0
@@ -8350,7 +8145,7 @@ snapshots:
   execa@9.6.1:
     dependencies:
       '@sindresorhus/merge-streams': 4.0.0
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       figures: 6.1.0
       get-stream: 9.0.1
       human-signals: 8.0.1
@@ -8432,36 +8227,7 @@ snapshots:
 
   fast-uri@3.1.9: {}
 
-  fastmcp@4.30.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(jose@6.2.17)(openapi-types@12.1.3)(supports-color@7.2.0):
-    dependencies:
-      '@apidevtools/swagger-parser': 13.1.0(openapi-types@12.1.3)
-      '@modelcontextprotocol/sdk': 1.32.2(supports-color@7.2.0)(zod@4.6.7)
-      '@standard-schema/spec': 1.1.0
-      execa: 9.6.1
-      file-type: 21.3.4(supports-color@7.2.0)
-      fuse.js: 7.5.0
-      hono: 4.13.23
-      mcp-proxy: 6.11.0
-      strict-event-emitter-types: 2.0.0
-      uri-templates: 0.2.0
-      xsschema: 0.4.4(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)
-      yargs: 18.2.0
-      zod: 4.6.7
-      zod-to-json-schema: 3.25.2(zod@4.6.7)
-    optionalDependencies:
-      ajv: 8.20.0
-      ajv-formats: 3.0.1(ajv@8.20.0)
-      jose: 6.2.17
-    transitivePeerDependencies:
-      - '@cfworker/json-schema'
-      - '@valibot/to-json-schema'
-      - arktype
-      - effect
-      - openapi-types
-      - supports-color
-      - sury
-
-  fastmcp@4.30.0(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(jose@6.2.18)(openapi-types@12.1.3)(supports-color@7.2.0):
+  fastmcp@4.30.2(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(jose@6.2.18)(openapi-types@12.1.3)(supports-color@7.2.0):
     dependencies:
       '@apidevtools/swagger-parser': 13.1.0(openapi-types@12.1.3)
       '@modelcontextprotocol/sdk': 1.32.2(supports-color@7.2.0)(zod@4.6.7)
@@ -8545,7 +8311,7 @@ snapshots:
 
   foreground-child@3.3.1:
     dependencies:
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       signal-exit: 4.1.0
 
   forwarded-parse@2.2.0: {}
@@ -8928,11 +8694,11 @@ snapshots:
       graceful-fs: 4.2.12
       picomatch: 4.0.7
 
-  jose@6.2.17: {}
-
   jose@6.2.18: {}
 
   joycon@3.1.1: {}
+
+  js-tokens@10.0.2: {}
 
   js-tokens@4.0.0: {}
 
@@ -9088,6 +8854,12 @@ snapshots:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
 
+  magicast@0.5.5:
+    dependencies:
+      '@babel/parser': 7.29.15
+      '@babel/types': 7.29.15
+      source-map-js: 1.2.4
+
   make-error@1.3.6: {}
 
   markdown-it@14.3.3:
@@ -9123,7 +8895,7 @@ snapshots:
       braces: 3.0.3
       picomatch: 2.3.2
 
-  mikro-orm@7.2.10: {}
+  mikro-orm@7.2.13: {}
 
   mime-db@1.52.0: {}
 
@@ -9177,7 +8949,7 @@ snapshots:
       '@types/whatwg-url': 13.0.0
       whatwg-url: 15.1.0
 
-  mongodb@7.9.0:
+  mongodb@7.9.1:
     dependencies:
       '@mongodb-js/saslprep': 1.6.3
       bson: 7.3.4
@@ -10077,6 +9849,8 @@ snapshots:
       fdir: 6.5.0(picomatch@4.0.7)
       picomatch: 4.0.7
 
+  tinyrainbow@3.2.0: {}
+
   tmp@0.2.7: {}
 
   to-regex-range@5.0.1:
@@ -10205,8 +9979,6 @@ snapshots:
       - '@typescript/native'
       - supports-color
 
-  typescript@5.9.3: {}
-
   typescript@7.0.2:
     optionalDependencies:
       '@typescript/typescript-aix-ppc64': 7.0.2
@@ -10299,7 +10071,7 @@ snapshots:
       tsx: 4.23.15
       yaml: 2.9.1
 
-  vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.25.12)(tsx@4.23.15)(yaml@2.9.1)):
+  vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.25.12)(tsx@4.23.15)(yaml@2.9.1)):
     dependencies:
       '@types/chai': 5.2.3
       '@vitest/mocker': 5.1.2(vite@8.4.0(@types/node@26.6.11)(esbuild@0.25.12)(tsx@4.23.15)(yaml@2.9.1))
@@ -10318,10 +10090,11 @@ snapshots:
     optionalDependencies:
       '@opentelemetry/api': 1.10.0
       '@types/node': 26.6.11
+      '@vitest/coverage-v8': 5.1.2(vitest@5.1.2)
     transitivePeerDependencies:
       - msw
 
-  vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)):
+  vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)):
     dependencies:
       '@types/chai': 5.2.3
       '@vitest/mocker': 5.1.2(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
@@ -10340,6 +10113,7 @@ snapshots:
     optionalDependencies:
       '@opentelemetry/api': 1.10.0
       '@types/node': 26.6.11
+      '@vitest/coverage-v8': 5.1.2(vitest@5.1.2)
     transitivePeerDependencies:
       - msw
 

@@ -1,3 +1,4 @@
+import { recordRef } from '@launch-clinic/monitoring';
 import {
   array,
   handlers,
@@ -48,15 +49,15 @@ export const recordEncounter = handlers.put(
     },
     body: {
       // The caller's identifier for the patient, not a name.
-      patientReference: string,
+      patientReference: string.max(128),
       // ISO 8601
-      visitDate: string,
-      diagnosisCodes: array(string),
+      visitDate: string.max(40),
+      diagnosisCodes: array(string.max(16)).max(MAX_DIAGNOSES),
       charges: array({
-        procedureCode: string,
+        procedureCode: string.max(16),
         units: number,
         amountCents: optional(number)
-      })
+      }).max(MAX_CHARGE_LINES)
     },
     responses: {
       200: {
@@ -95,7 +96,7 @@ export const recordEncounter = handlers.put(
         );
       return;
     }
-    openTelemetryCollector.debug('Recording encounter', { id });
+    openTelemetryCollector.debug('Recording encounter', { recordRef: recordRef(id) });
     let recorded;
     try {
       recorded = await serviceFactory({

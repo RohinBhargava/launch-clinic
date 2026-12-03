@@ -4,7 +4,7 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { array, number, optional } from '../../schema';
+import { array, number, optional, string } from '../../schema';
 import { ProductMapper } from '../mappers/product.mappers';
 import { VariantMapper } from '../mappers/variant.mappers';
 
@@ -35,5 +35,8 @@ export const CatalogPageSchema = {
   products: array(CatalogProductSchema),
   total: number,
   limit: number,
-  offset: number
+  offset: number,
+  // Pass back as `after` for the next page (keyset pagination); absent on
+  // the last page.
+  nextCursor: optional(string)
 };

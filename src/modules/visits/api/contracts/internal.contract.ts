@@ -7,6 +7,8 @@
 import { string, uuid } from '@forklaunch/validator/zod';
 import {
   DemoRunResponseSchema,
+  FailedSummaryJobListSchema,
+  RequeueSummaryJobResponseSchema,
   ReminderContactResponseSchema,
   ReminderOrganizationSchema,
   ReminderSentResponseSchema,
@@ -49,6 +51,7 @@ export const internalContract = {
       responses: {
         200: DemoRunResponseSchema,
         401: string,
+        404: string,
         502: DemoRunResponseSchema
       }
     }
@@ -65,6 +68,7 @@ export const internalContract = {
       responses: {
         200: DemoRunResponseSchema,
         401: string,
+        404: string,
         502: DemoRunResponseSchema
       }
     }
@@ -96,6 +100,34 @@ export const internalContract = {
       params: { id: uuid },
       body: ReminderOrganizationSchema,
       responses: { 200: ReminderSentResponseSchema, 404: string }
+    }
+  },
+  listFailedSummaryJobs: {
+    method: 'get',
+    path: '/summary-jobs/failed',
+    operationId: 'internal.listFailedSummaryJobs',
+    details: {
+      name: 'List Failed Summary Jobs',
+      summary:
+        'For operators: a clinic’s visit summary jobs that failed for good, kept for inspection',
+      access: 'internal',
+      auth: { scheme: 'hmac' },
+      query: ReminderOrganizationSchema,
+      responses: { 200: FailedSummaryJobListSchema }
+    }
+  },
+  requeueSummaryJob: {
+    method: 'post',
+    path: '/summary-jobs/:id/requeue',
+    operationId: 'internal.requeueSummaryJob',
+    details: {
+      name: 'Requeue Summary Job',
+      summary: 'For operators: runs a failed visit summary job again',
+      access: 'internal',
+      auth: { scheme: 'hmac' },
+      params: { id: uuid },
+      body: ReminderOrganizationSchema,
+      responses: { 200: RequeueSummaryJobResponseSchema }
     }
   }
 } as const;

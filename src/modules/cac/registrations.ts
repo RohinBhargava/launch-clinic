@@ -8,9 +8,14 @@ import {
   number,
   optional,
   schemaValidator,
-  string
+  string,
+  type
 } from '@launch-clinic/core';
-import { Metrics, metrics } from '@launch-clinic/monitoring';
+import { Metrics, metrics, effectiveLogLevel, withRequestContext } from '@launch-clinic/monitoring';
+import {
+  type HmacNonceStore,
+  ttlCacheHmacNonceStore
+} from '@forklaunch/core/http';
 import { OpenTelemetryCollector } from '@forklaunch/core/http';
 import {
   FieldEncryptor,
@@ -34,6 +39,7 @@ import { CodeSetProviderResolver } from './services/codeSetProviderResolver.serv
 import { CodeValidationService } from './services/codeValidation.service';
 import { DenialWorklistService } from './services/denialWorklist.service';
 import { EncounterIntakeService } from './services/encounterIntake.service';
+
 
 //! defines the configuration schema for the application
 const configInjector = createConfigInjector(schemaValidator, {
@@ -125,10 +131,12 @@ const runtimeDependencies = environmentConfig.chain({
     lifetime: Lifetime.Singleton,
     type: OpenTelemetryCollector<Metrics>,
     factory: ({ OTEL_SERVICE_NAME, OTEL_LEVEL }) =>
-      new OpenTelemetryCollector(
+      withRequestContext(
+        new OpenTelemetryCollector(
         OTEL_SERVICE_NAME,
-        OTEL_LEVEL || 'info',
+        effectiveLogLevel(OTEL_LEVEL),
         metrics
+      )
       )
   },
   // Backs AuthCacheService (§12 item 8, closed) — caches IAM permission/role
@@ -147,12 +155,20 @@ const runtimeDependencies = environmentConfig.chain({
         },
         {
           enabled: true,
-          level: OTEL_LEVEL || 'info'
+          level: effectiveLogLevel(OTEL_LEVEL)
         },
         {
           encryptor: new FieldEncryptor(ENCRYPTION_KEY)
         }
       )
+  },
+  // Nonces of signed internal requests, shared by every copy of the service
+  // (Redis SET NX), so a captured request cannot be replayed on another one.
+  HmacNonceStore: {
+    lifetime: Lifetime.Singleton,
+    type: type<HmacNonceStore>(),
+    factory: ({ TtlCache }) =>
+      ttlCacheHmacNonceStore(TtlCache, 'hmac-nonce:cac:')
   },
   EntityManager: {
     lifetime: Lifetime.Scoped,

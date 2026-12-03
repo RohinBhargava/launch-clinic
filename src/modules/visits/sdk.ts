@@ -10,8 +10,11 @@ import {
   exportUserData,
   listPatients,
   getPatient,
+  readPatientRecord,
   createPatient,
+  setReminderPreferences,
   listVisits,
+  listPatientVisits,
   getVisit,
   createVisit,
   cancelVisit,
@@ -26,17 +29,22 @@ import {
   seedDemo,
   resetDemo,
   getReminderContact,
-  markReminderSent
+  markReminderSent,
+  listFailedSummaryJobs,
+  requeueSummaryJob
 } from './api/controllers';
 //! defines the sdk type for deep linking with types
 export type VisitsSdk = {
   patients: {
     listPatients: typeof listPatients;
     getPatient: typeof getPatient;
+    readPatientRecord: typeof readPatientRecord;
     createPatient: typeof createPatient;
+    setReminderPreferences: typeof setReminderPreferences;
   };
   visits: {
     listVisits: typeof listVisits;
+    listPatientVisits: typeof listPatientVisits;
     getVisit: typeof getVisit;
     createVisit: typeof createVisit;
     cancelVisit: typeof cancelVisit;
@@ -56,6 +64,8 @@ export type VisitsSdk = {
     resetDemo: typeof resetDemo;
     getReminderContact: typeof getReminderContact;
     markReminderSent: typeof markReminderSent;
+    listFailedSummaryJobs: typeof listFailedSummaryJobs;
+    requeueSummaryJob: typeof requeueSummaryJob;
   };
   compliance: {
     eraseUserData: typeof eraseUserData;
@@ -67,10 +77,13 @@ export const visitsSdkClient = {
   patients: {
     listPatients,
     getPatient,
-    createPatient
+    readPatientRecord,
+    createPatient,
+    setReminderPreferences
   },
   visits: {
     listVisits,
+    listPatientVisits,
     getVisit,
     createVisit,
     cancelVisit,
@@ -89,7 +102,9 @@ export const visitsSdkClient = {
     seedDemo,
     resetDemo,
     getReminderContact,
-    markReminderSent
+    markReminderSent,
+    listFailedSummaryJobs,
+    requeueSummaryJob
   },
   compliance: {
     eraseUserData,

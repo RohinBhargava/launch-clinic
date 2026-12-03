@@ -73,9 +73,9 @@ const taskResult = {
 
 // Either a new task, or a decision on a paused tool call.
 const taskBody = {
-  task: optional(string),
-  continuation: optional(string),
-  decision: optional(string)
+  task: optional(string.max(4000)),
+  continuation: optional(string.max(4000)),
+  decision: optional(string.max(64))
 };
 
 function toRequest(body: {

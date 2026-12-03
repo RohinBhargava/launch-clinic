@@ -6,7 +6,8 @@
 
 import { assistantContract } from '../contracts/assistant.contract';
 import { forklaunchRouter, schemaValidator } from '@launch-clinic/core';
-import { assistantGet, assistantPost } from '../controllers/assistant.controller';
+import { assistantGet, assistantPost, reportClientError } from '../controllers/assistant.controller';
+
 import { ci, tokens } from '../../bootstrapper';
 
 
@@ -23,3 +24,4 @@ export const assistantRouter = forklaunchRouter(
 // mount the routes
 export const assistantGetRoute = assistantRouter.get(assistantContract.get.path, assistantGet);
 export const assistantPostRoute = assistantRouter.post(assistantContract.post.path, assistantPost);
+export const reportClientErrorRoute = assistantRouter.post(assistantContract.clientError.path, reportClientError);

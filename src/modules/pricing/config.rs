@@ -21,6 +21,15 @@ pub struct ServiceConfig {
     pub docs_path: String,
     pub docs_server_urls: Vec<String>,
     pub docs_server_descriptions: Vec<String>,
+    /// Whether the API reference and OpenAPI document are served: never in
+    /// production (`NODE_ENV=production`), as for the TypeScript services.
+    pub docs_enabled: bool,
+}
+
+/// The API reference is served outside production only.
+#[must_use]
+pub fn docs_enabled_for(node_env: Option<&str>) -> bool {
+    node_env != Some("production")
 }
 
 impl ServiceConfig {
@@ -53,6 +62,7 @@ impl ServiceConfig {
             docs_path: config::required("DOCS_PATH")?,
             docs_server_urls,
             docs_server_descriptions,
+            docs_enabled: docs_enabled_for(config::optional::<String>("NODE_ENV")?.as_deref()),
         })
     }
 
@@ -117,10 +127,23 @@ impl Default for ServiceConfig {
             docs_path: "/docs".to_string(),
             docs_server_urls: vec!["http://127.0.0.1:8080".to_string()],
             docs_server_descriptions: vec!["Main Server".to_string()],
+            docs_enabled: true,
         }
     }
 }
 
 fn csv_values(value: &str) -> Vec<String> {
     value.split(',').map(str::trim).filter(|part| !part.is_empty()).map(str::to_string).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::docs_enabled_for;
+
+    #[test]
+    fn api_reference_is_off_in_production() {
+        assert!(!docs_enabled_for(Some("production")));
+        assert!(docs_enabled_for(Some("development")));
+        assert!(docs_enabled_for(None));
+    }
 }

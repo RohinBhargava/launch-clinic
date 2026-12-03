@@ -3,18 +3,33 @@
  * File: compliance.controller.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
+import { randomUUID } from 'node:crypto';
 
-import {
-  handlers,
-  bindRuntimeAuth,
-  schemaValidator
-} from '@launch-clinic/core';
+import { handlers, bindRuntimeAuth, schemaValidator } from '@launch-clinic/core';
 import { complianceContract } from '../contracts/compliance.contract';
 import { ci, tokens } from '../../bootstrapper';
+import {
+  clinicPatientExists,
+  eraseDerivedCopies,
+  reportIncomplete
+} from '../../domain/utils/subjectErasure.util';
+import { recordPhiAudit } from '../../domain/utils/phiAudit.util';
 
 const complianceDataService = ci.resolve(tokens.ComplianceDataService);
+const authCacheService = ci.resolve(tokens.AuthCacheService);
+const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
+const entityManagerFactory = ci.scopedResolver(tokens.EntityMgr);
+
+/** The system caller (service id) that asked for the erase or export. */
+function actorOf(session: { sub?: unknown }): string {
+  return typeof session.sub === 'string' && session.sub
+    ? session.sub
+    : 'service:compliance';
+}
 const JWKS_PUBLIC_KEY_URL = ci.resolve(tokens.JWKS_PUBLIC_KEY_URL);
 
+// `userId` is the subject: a patient of the caller's clinic. Every query is
+// scoped to that clinic, which comes from the verified system token.
 export const eraseUserData = handlers.delete(
   schemaValidator,
   complianceContract.delete.path,
@@ -23,14 +38,41 @@ export const eraseUserData = handlers.delete(
   }),
   async (req, res) => {
     const { userId } = req.params;
-    const result = await complianceDataService.erase(userId);
-
-    if (result.recordsDeleted === 0) {
+    const organizationId = req.session.activeOrganizationId;
+    // Roles and permissions cached under this id go whether or not it is a
+    // patient here: the same id may be a staff member's.
+    await authCacheService.deleteAllCachedData(userId);
+    const em = entityManagerFactory({ context: { tenantId: organizationId } });
+    if (!(await clinicPatientExists(em, userId, organizationId))) {
       res.status(404).send('User not found or no PII data to erase');
       return;
     }
-
-    res.status(200).json(result);
+    // The erasure is recorded before anything is deleted, under its own
+    // request id rather than the person's, so a failed audit write stops the
+    // erasure and the trail never names who was erased.
+    const erasureRequestId = randomUUID();
+    recordPhiAudit(em, {
+      organizationId,
+      actorId: actorOf(req.session),
+      action: 'erase',
+      entityType: 'ErasureRequest',
+      recordId: erasureRequestId
+    });
+    await em.flush();
+    await eraseDerivedCopies(em, userId, organizationId);
+    const result = await complianceDataService.erase(userId, {
+      tenantIds: [organizationId]
+    });
+    if (result.failures.length > 0) {
+      res
+        .status(500)
+        .json(reportIncomplete(openTelemetryCollector, 'erase', result.failures));
+      return;
+    }
+    res.status(200).json({
+      entitiesAffected: result.entitiesAffected,
+      recordsDeleted: result.recordsDeleted
+    });
   }
 );
 
@@ -42,13 +84,30 @@ export const exportUserData = handlers.get(
   }),
   async (req, res) => {
     const { userId } = req.params;
-    const result = await complianceDataService.export(userId);
-
-    if (Object.keys(result.entities).length === 0) {
+    const organizationId = req.session.activeOrganizationId;
+    const em = entityManagerFactory({ context: { tenantId: organizationId } });
+    if (!(await clinicPatientExists(em, userId, organizationId))) {
       res.status(404).send('User not found or no PII data to export');
       return;
     }
-
-    res.status(200).json(result);
+    const result = await complianceDataService.export(userId, {
+      tenantIds: [organizationId]
+    });
+    if (result.failures.length > 0) {
+      res
+        .status(500)
+        .json(reportIncomplete(openTelemetryCollector, 'export', result.failures));
+      return;
+    }
+    recordPhiAudit(em, {
+      organizationId,
+      actorId: actorOf(req.session),
+      action: 'disclose',
+      entityType: 'Patient',
+      recordId: userId,
+      recipient: 'subject-access-export'
+    });
+    await em.flush();
+    res.status(200).json({ userId: result.userId, entities: result.entities });
   }
 );

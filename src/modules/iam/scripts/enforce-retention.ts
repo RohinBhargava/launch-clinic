@@ -16,12 +16,17 @@
  */
 
 import { runRetentionEnforcement } from '@forklaunch/core/services';
+import { reportError } from '@launch-clinic/monitoring';
 import { ci, tokens } from '../bootstrapper';
+
+const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
 
 runRetentionEnforcement(
   ci.resolve(tokens.RetentionService),
-  ci.resolve(tokens.OtelCollector)
+  openTelemetryCollector
 ).catch((err) => {
-  console.error('[RetentionEnforcement] Fatal error', err);
+  reportError(openTelemetryCollector, '[RetentionEnforcement] Fatal error', err, {
+    service: 'iam'
+  });
   process.exit(1);
 });

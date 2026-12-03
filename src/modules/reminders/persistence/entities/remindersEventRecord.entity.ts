@@ -16,8 +16,54 @@ export const RemindersEventRecord = defineComplianceEntity({
     visitId: fp.string().index().compliance('none'),
     organizationId: fp.string().index().compliance('none'),
     processed: fp.boolean().compliance('none'),
-    retryCount: fp.integer().compliance('none')
-  }
+    // Queued by a person from the visit, so an earlier reminder does not stop it.
+    resend: fp.boolean().default(false).compliance('none'),
+    retryCount: fp.integer().compliance('none'),
+    // When a failed job may run again (exponential backoff with jitter).
+    nextAttemptAt: fp.datetime().nullable().index().compliance('none'),
+    // Set when the job is moved to the dead-letter set: it exhausted its
+    // retries or failed in a way a retry cannot fix. Kept for inspection and
+    // requeue.
+    deadLetteredAt: fp.datetime().nullable().index().compliance('none'),
+    lastError: fp.string().nullable().compliance('none'),
+    // Set once a message reached the patient, so a redelivered job never
+    // sends a second reminder.
+    sentAt: fp.datetime().nullable().compliance('none'),
+    // Set as soon as each channel delivered, so a job retried after a partial
+    // send repeats only the channel that did not go out.
+    emailSentAt: fp.datetime().nullable().compliance('none'),
+    smsSentAt: fp.datetime().nullable().compliance('none'),
+    // The request id of the request that queued the job; the worker writes it
+    // on every log line of the job.
+    correlationId: fp.string().nullable().compliance('none'),
+    // Trace context and request id of the request that queued the job.
+    traceContext: fp
+      .json<{
+        traceparent?: string;
+        tracestate?: string;
+        correlationId?: string;
+      }>()
+      .nullable()
+      .compliance('none')
+  },
+  // Job lists sort by creation time; the worker reads waiting jobs oldest first.
+  indexes: [
+    { name: 'reminders_event_record_created_at_index', properties: ['createdAt'] },
+    {
+      name: 'reminders_event_record_waiting_created_at_index',
+      expression:
+        'create index "reminders_event_record_waiting_created_at_index" on "reminders_event_record" ("created_at") where "processed" = false and "dead_lettered_at" is null'
+    }
+  ],
+  // One waiting job per visit: concurrent sweeps or requeues cannot queue a
+  // second reminder for a visit whose reminder is still waiting.
+  uniques: [
+    {
+      name: 'reminders_event_record_waiting_visit_unique',
+      expression:
+        'create unique index "reminders_event_record_waiting_visit_unique" on "reminders_event_record" ("visit_id") where "processed" = false and "dead_lettered_at" is null'
+    }
+  ]
 });
 
 export type RemindersEventRecord = InferEntity<typeof RemindersEventRecord>;

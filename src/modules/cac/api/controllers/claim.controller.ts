@@ -3,6 +3,8 @@
  * File: claim.controller.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
+import { readSealed } from '@launch-clinic/core';
+import { recordRef } from '@launch-clinic/monitoring';
 
 import {
   handlers,
@@ -12,7 +14,6 @@ import {
   string,
   uuid
 } from '@launch-clinic/core';
-import { UniqueConstraintViolationException } from '@mikro-orm/core';
 import { ci, tokens } from '../../bootstrapper';
 
 const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
@@ -57,6 +58,7 @@ export const buildClaim = handlers.post(
         jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL
       },
       sessionSchema: {
+        sub: string,
         organizationId: string
       },
       allowedPermissions: MANAGE_CLAIMS_PERMISSIONS
@@ -70,36 +72,23 @@ export const buildClaim = handlers.post(
         status: string,
         codeSetType: string
       },
-      404: string,
-      409: string
+      404: string
     }
   },
   async (req, res) => {
     const { encounterId } = req.body;
     const organizationId = req.session?.organizationId;
-    openTelemetryCollector.debug('Building claim', { encounterId });
-    try {
-      const claim = await serviceFactory({
-        context: { tenantId: organizationId }
-      }).buildClaim(organizationId, encounterId);
-      if (!claim) {
-        res.status(404).send(`Encounter '${encounterId}' not found`);
-        return;
-      }
-      res
-        .status(200)
-        .json({ id: claim.id, status: claim.status, codeSetType: claim.codeSetType });
-    } catch (error: unknown) {
-      // One claim per encounter (claim_encounter_id_unique, migrations/) —
-      // a double-submit races two claims from the same encounter otherwise.
-      if (error instanceof UniqueConstraintViolationException) {
-        res
-          .status(409)
-          .send(`A claim already exists for encounter '${encounterId}'`);
-        return;
-      }
-      throw error;
+    openTelemetryCollector.debug('Building claim', { encounterRef: recordRef(encounterId) });
+    const claim = await serviceFactory({
+      context: { tenantId: organizationId }
+    }).buildClaim(organizationId, encounterId, req.session.sub);
+    if (!claim) {
+      res.status(404).send(`Encounter '${encounterId}' not found`);
+      return;
     }
+    res
+      .status(200)
+      .json({ id: claim.id, status: claim.status, codeSetType: claim.codeSetType });
   }
 );
 
@@ -116,6 +105,7 @@ export const scrubClaim = handlers.post(
         jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL
       },
       sessionSchema: {
+        sub: string,
         organizationId: string
       },
       allowedPermissions: MANAGE_CLAIMS_PERMISSIONS
@@ -143,10 +133,10 @@ export const scrubClaim = handlers.post(
   async (req, res) => {
     const { id } = req.params;
     const organizationId = req.session?.organizationId;
-    openTelemetryCollector.debug('Scrubbing claim', { id });
+    openTelemetryCollector.debug('Scrubbing claim', { recordRef: recordRef(id) });
     const result = await serviceFactory({
       context: { tenantId: organizationId }
-    }).scrubClaim(organizationId, id);
+    }).scrubClaim(organizationId, id, req.session.sub);
     if (!result) {
       res.status(404).send(`Claim '${id}' not found`);
       return;
@@ -156,9 +146,9 @@ export const scrubClaim = handlers.post(
       denials: result.denials.map((denial) => ({
         carcCode: denial.carcCode,
         category: denial.category,
-        message: denial.message,
+        message: readSealed(denial.message, denial.legacyMessage) ?? '',
         chargeLine: denial.chargeLine ?? undefined,
-        code: denial.code ?? undefined
+        code: readSealed(denial.code, denial.legacyCode) ?? undefined
       }))
     });
   }

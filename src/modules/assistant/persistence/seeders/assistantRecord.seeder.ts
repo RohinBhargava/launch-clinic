@@ -11,7 +11,6 @@ import { AssistantRecord } from "../entities/assistantRecord.entity";
 
 export class AssistantRecordSeeder extends Seeder {
   async run(em: EntityManager): Promise<void> {
-    em.setFilterParams('tenant', { tenantId: 'seed' });
     const record = em.create(AssistantRecord, assistantRecordData);
     await em.persist(record).flush();
   }

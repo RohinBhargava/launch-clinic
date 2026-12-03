@@ -7,6 +7,18 @@
 import { SchemaValidator } from '@forklaunch/validator/zod';
 
 const schema = SchemaValidator();
+
+// The clinic comes from the verified system token, never from the request.
+const ClinicSystemSession = { activeOrganizationId: schema.uuid };
+
+// An incomplete erase or export answers with a reference to the server log
+// entry that holds the details, and the entity types that were affected.
+const IncompleteSchema = {
+  message: schema.string,
+  referenceId: schema.string,
+  incompleteEntities: schema.array(schema.string)
+};
+
 export const complianceContract = {
   basePath: '/compliance',
   delete: {
@@ -16,12 +28,21 @@ export const complianceContract = {
     details: {
       name: 'EraseUserData',
       access: 'protected',
-      summary: 'Erases all PII/PHI/PCI data for a user (GDPR Art. 17)',
-      auth: { scheme: 'jwt', allowedRoles: ['system'] },
-      params: { userId: schema.string },
+      summary:
+        "Erases a user's PII/PHI/PCI data in the caller's clinic, with cached copies (GDPR Art. 17)",
+      auth: {
+        scheme: 'jwt',
+        allowedRoles: ['system'],
+        sessionSchema: ClinicSystemSession
+      },
+      params: { userId: schema.string.max(64) },
       responses: {
-        200: { entitiesAffected: schema.array(schema.string), recordsDeleted: schema.number },
-        404: schema.string
+        200: {
+          entitiesAffected: schema.array(schema.string),
+          recordsDeleted: schema.number
+        },
+        404: schema.string,
+        500: IncompleteSchema
       }
     }
   },
@@ -32,12 +53,21 @@ export const complianceContract = {
     details: {
       name: 'ExportUserData',
       access: 'protected',
-      summary: 'Exports all PII/PHI/PCI data for a user (GDPR Art. 20)',
-      auth: { scheme: 'jwt', allowedRoles: ['system'] },
-      params: { userId: schema.string },
+      summary:
+        "Exports a user's PII/PHI/PCI data in the caller's clinic (GDPR Art. 20)",
+      auth: {
+        scheme: 'jwt',
+        allowedRoles: ['system'],
+        sessionSchema: ClinicSystemSession
+      },
+      params: { userId: schema.string.max(64) },
       responses: {
-        200: { userId: schema.string, entities: schema.record(schema.string, schema.unknown) },
-        404: schema.string
+        200: {
+          userId: schema.string,
+          entities: schema.record(schema.string, schema.unknown)
+        },
+        404: schema.string,
+        500: IncompleteSchema
       }
     }
   }

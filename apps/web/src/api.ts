@@ -1,5 +1,6 @@
 import { auth } from './auth';
 import { services, type ServiceName } from './config';
+import { noteFailure } from './failures';
 
 /* The one place the app talks to its services. It attaches the sign-in token
    and turns every failure into a sentence a person can read. */
@@ -27,8 +28,8 @@ function expiryOf(token: string) {
     const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
     const exp = (JSON.parse(atob(part)) as { exp?: number }).exp;
     if (typeof exp === 'number') return exp * 1000;
-  } catch {
-    /* fall through to a short default */
+  } catch (error) {
+    noteFailure('session token expiry unreadable; refreshing in 10 minutes', error);
   }
   return Date.now() + 10 * 60 * 1000;
 }
@@ -45,7 +46,8 @@ export async function getToken(fresh = false): Promise<string> {
     let result;
     try {
       result = await auth.token();
-    } catch {
+    } catch (error) {
+      noteFailure('sign-in service', error);
       throw new ApiError(0, 'We can’t reach the sign-in service. Check that it is running, then try again.');
     }
     const token = result.data?.token;
@@ -68,17 +70,30 @@ type Options = {
   body?: unknown;
   /** Send exactly once: no second try after a 401. For calls that must never repeat. */
   once?: boolean;
+  /** How long to wait for the service before giving up (default 60 s). */
+  timeoutMs?: number;
+  headers?: Record<string, string>;
 };
+
+const DEFAULT_TIMEOUT_MS = 60_000;
+
+/** A JSON object body, or undefined for plain text and anything malformed. */
+function parseJsonObject(text: string): { message?: unknown; error?: unknown } | undefined {
+  if (!text.startsWith('{')) return undefined;
+  try {
+    return JSON.parse(text) as { message?: unknown; error?: unknown };
+  } catch (error) {
+    noteFailure('error body is not valid JSON; showing it as text', error);
+    return undefined;
+  }
+}
 
 function readable(status: number, text: string, service: string) {
   let detail = text.trim();
-  try {
-    const parsed = JSON.parse(detail) as { message?: unknown; error?: unknown };
+  const parsed = parseJsonObject(detail);
+  if (parsed) {
     const inner = parsed.message ?? parsed.error;
     if (typeof inner === 'string') detail = inner;
-    else if (typeof parsed === 'string') detail = parsed;
-  } catch {
-    /* plain text */
   }
   const plain = detail.length > 0 && detail.length <= 240 && !detail.startsWith('<') && !detail.startsWith('{');
   if (status === 401) return `The ${service} service did not accept your sign-in. Try signing in again.`;
@@ -104,10 +119,15 @@ export async function request<T>(service: ServiceName, path: string, options: Op
         headers: {
           authorization: `Bearer ${token}`,
           ...(options.body !== undefined ? { 'content-type': 'application/json' } : {}),
+          ...options.headers,
         },
         body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+        signal: AbortSignal.timeout(options.timeoutMs ?? DEFAULT_TIMEOUT_MS),
       });
-    } catch {
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'TimeoutError') {
+        throw new ApiError(0, `The ${name} service took too long to answer. Try again in a moment.`);
+      }
       throw new ApiError(0, `We can’t reach the ${name} service. Check that it is running, then try again.`);
     }
   };
@@ -116,11 +136,8 @@ export async function request<T>(service: ServiceName, path: string, options: Op
   const text = await response.text();
   if (!response.ok) throw new ApiError(response.status, readable(response.status, text, name));
   if (!text) return undefined as T;
-  try {
-    return JSON.parse(text) as T;
-  } catch {
-    return text as T;
-  }
+  const contentType = response.headers.get('content-type') ?? '';
+  return (contentType.includes('json') ? JSON.parse(text) : text) as T;
 }
 
 // ---- visits service (shapes copied from src/modules/visits/domain/schemas) ---
@@ -137,11 +154,14 @@ export type VisitSummary = {
   estimateCents?: number;
   reminderSentAt?: string;
 };
+// Viewers get the minimum: no reason, note, summary or codes.
 export type Visit = VisitSummary & {
-  reason: string;
+  reason?: string;
   clinicianNote?: string;
   codes: VisitCode[];
   summary?: string;
+  /** pending while the summary is being written; failed when it could not be. */
+  summaryStatus?: 'pending' | 'ready' | 'failed';
 };
 export type VisitCode = {
   code: string;
@@ -169,19 +189,33 @@ export type ClaimCheck = {
   checkedAt: string;
 };
 export type VisitEstimate = { visitId: string; estimateCents: number; lines: { label: string; cents: number }[] };
-type Channel = { sent: boolean; messageId?: string; error?: string };
-export type VisitReminder = { visitId: string; reminderSentAt: string; email: Channel; sms: Channel };
+// The reminder is queued; the reminders worker sends it on the channels the
+// patient agreed to.
+export type VisitReminder = { visitId: string; queued: boolean; channels: { email: boolean; sms: boolean } };
 export type PatientSummary = { id: string; name: string; birthYear: string; phoneMasked: string };
 export type Patient = {
   id: string;
+  name: string;
+  // Left out for viewers (minimum necessary).
+  email?: string;
+  phone?: string;
+  dateOfBirth?: string;
+  notes?: string;
+  emailReminders?: boolean;
+  smsReminders?: boolean;
+  remindersConsentAt?: string;
+  remindersConsentSource?: string;
+  createdAt: string;
+};
+export type NewPatient = {
   name: string;
   email: string;
   phone: string;
   dateOfBirth: string;
   notes?: string;
-  createdAt: string;
+  emailReminders?: boolean;
+  smsReminders?: boolean;
 };
-export type NewPatient = { name: string; email: string; phone: string; dateOfBirth: string; notes?: string };
 export type NewVisit = {
   patientId: string;
   scheduledAt: string;
@@ -193,13 +227,20 @@ export type Clinic = { name: string; timezone: string; configured: boolean };
 
 export const visitsApi = {
   listPatients: () => request<PatientSummary[]>('visits', '/patients'),
-  /** The full record. The visits service records every call as a reveal. */
-  revealPatient: (id: string) => request<Patient>('visits', `/patients/${id}`),
-  createPatient: (body: NewPatient) => request<Patient>('visits', '/patients', { method: 'POST', body }),
-  listVisits: (query: { status?: VisitStatus; patientId?: string; from?: string; to?: string } = {}) =>
+  /** The full record. The visits service records every call as a reveal. The id travels in the body, never in the URL. */
+  revealPatient: (id: string) => request<Patient>('visits', '/patients/record', { method: 'POST', body: { id } }),
+  // The key makes a retried submit return the patient the first one registered.
+  createPatient: (body: NewPatient, idempotencyKey: string) =>
+    request<Patient>('visits', '/patients', { method: 'POST', body, headers: { 'idempotency-key': idempotencyKey } }),
+  listVisits: (query: { status?: VisitStatus; from?: string; to?: string } = {}) =>
     request<VisitSummary[]>('visits', '/visits', { query }),
+  // The patient goes in the body, not the address, so it stays out of logs.
+  listPatientVisits: (patientId: string) =>
+    request<VisitSummary[]>('visits', '/visits/for-patient', { method: 'POST', body: { patientId } }),
   getVisit: (id: string) => request<Visit>('visits', `/visits/${id}`),
-  createVisit: (body: NewVisit) => request<Visit>('visits', '/visits', { method: 'POST', body }),
+  // The key makes a retried submit return the visit the first one booked.
+  createVisit: (body: NewVisit, idempotencyKey: string) =>
+    request<Visit>('visits', '/visits', { method: 'POST', body, headers: { 'idempotency-key': idempotencyKey } }),
   cancelVisit: (id: string) => request<Visit>('visits', `/visits/${id}/cancel`, { method: 'POST' }),
   remindVisit: (id: string) => request<VisitReminder>('visits', `/visits/${id}/remind`, { method: 'POST' }),
   completeVisit: (id: string, body: CompleteVisit) =>

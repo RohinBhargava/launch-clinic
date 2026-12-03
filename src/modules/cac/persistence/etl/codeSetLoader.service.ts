@@ -8,8 +8,12 @@ import {
   MetricsDefinition,
   OpenTelemetryCollector
 } from '@forklaunch/core/http';
+import { wrapEmWithTenantContext } from '@forklaunch/core/persistence';
 import { EntityManager, EntityName } from '@mikro-orm/postgresql';
 import { normalizeCode } from '../../domain/codeNormalization';
+
+/** The code-set tables the loader writes. */
+export type CodeSetTable = 'cpt_code' | 'icd10_code' | 'hcpcs_code';
 
 export interface CodeSetRow {
   code: string;
@@ -63,7 +67,7 @@ export class CodeSetLoaderService {
     rows: AsyncIterable<CodeSetRow> | Iterable<CodeSetRow>,
     options: {
       // the entity's table, for retiring codes
-      tableName: string;
+      tableName: CodeSetTable;
       batchSize?: number;
       // Global reference tables (Icd10Code/HcpcsCode) are unique on `code`
       // alone; org-scoped tables (CptCode, §5) are unique on
@@ -98,7 +102,7 @@ export class CodeSetLoaderService {
     const flushBatch = async () => {
       if (batch.size === 0) return;
 
-      const em = this.em.fork();
+      const em = this.scopedEm(organizationId);
       await em.upsertMany(
         entityClass,
         [...batch.values()].map((row) => ({
@@ -155,33 +159,80 @@ export class CodeSetLoaderService {
     return result;
   }
 
+  /**
+   * A fresh entity manager bound to the organization whose codes are being
+   * loaded (CPT), or to no organization for the shared ICD-10/HCPCS tables.
+   */
+  private scopedEm(organizationId: string | undefined): EntityManager {
+    return wrapEmWithTenantContext(this.em.fork(), organizationId) as EntityManager;
+  }
+
   private async retireMissing(
-    table: string,
+    table: CodeSetTable,
     loaded: Set<string>,
     organizationId: string | undefined
   ): Promise<number> {
-    const connection = this.em.fork().getConnection();
-    const scope = organizationId != null ? ' and organization_id = ?' : '';
-    const scopeParams = organizationId != null ? [organizationId] : [];
-    const [{ count }] = await connection.execute<{ count: string }[]>(
-      `select count(*) as count from "${table}" where true${scope}`,
-      scopeParams
-    );
-    const existing = Number(count);
-    if (existing > 0 && loaded.size < existing * MIN_RELEASE_SHARE) {
-      throw new Error(
-        `Refusing to retire codes from ${table}: the release has ${loaded.size} codes but ${existing} are loaded. A full release is never under ${MIN_RELEASE_SHARE * 100}% of the current table; is the file truncated?`
-      );
-    }
+    const connection = this.scopedEm(organizationId).getConnection();
     // One array parameter, not one per code: a release has tens of
     // thousands of codes and Postgres allows 65,535 parameters. Each element
     // is quoted, since a licensed CPT feed may use any characters.
     const codes = `{${[...loaded].map((c) => `"${c.replace(/(["\\])/g, '\\$1')}"`).join(',')}}`;
-    const deleted = await connection.execute(
-      `delete from "${table}" where not (code = any(?::text[]))${scope}`,
-      [codes, ...scopeParams],
-      'run'
-    );
-    return Number((deleted as { affectedRows?: number }).affectedRows ?? 0);
+    const refuseTruncated = (existing: number) => {
+      if (existing > 0 && loaded.size < existing * MIN_RELEASE_SHARE) {
+        throw new Error(
+          `Refusing to retire codes from ${table}: the release has ${loaded.size} codes but ${existing} are loaded. A full release is never under ${MIN_RELEASE_SHARE * 100}% of the current table; is the file truncated?`
+        );
+      }
+    };
+    const affected = (result: unknown) =>
+      Number((result as { affectedRows?: number }).affectedRows ?? 0);
+
+    switch (table) {
+      case 'cpt_code': {
+        // CPT codes are licensed per organization: count and retire only
+        // the organization's own rows.
+        if (organizationId == null) {
+          throw new Error('Retiring CPT codes needs the organization they belong to');
+        }
+        const [{ count }] = await connection.execute<{ count: string }[]>(
+          'select count(*) as count from "cpt_code" where organization_id = ?',
+          [organizationId]
+        );
+        refuseTruncated(Number(count));
+        return affected(
+          await connection.execute(
+            'delete from "cpt_code" where organization_id = ? and not (code = any(?::text[]))',
+            [organizationId, codes],
+            'run'
+          )
+        );
+      }
+      case 'icd10_code': {
+        const [{ count }] = await connection.execute<{ count: string }[]>(
+          'select count(*) as count from "icd10_code"'
+        );
+        refuseTruncated(Number(count));
+        return affected(
+          await connection.execute(
+            'delete from "icd10_code" where not (code = any(?::text[]))',
+            [codes],
+            'run'
+          )
+        );
+      }
+      case 'hcpcs_code': {
+        const [{ count }] = await connection.execute<{ count: string }[]>(
+          'select count(*) as count from "hcpcs_code"'
+        );
+        refuseTruncated(Number(count));
+        return affected(
+          await connection.execute(
+            'delete from "hcpcs_code" where not (code = any(?::text[]))',
+            [codes],
+            'run'
+          )
+        );
+      }
+    }
   }
 }

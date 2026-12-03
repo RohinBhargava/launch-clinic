@@ -117,6 +117,44 @@ describe('cac-base end-to-end (real Postgres + Redis via testcontainers)', () =>
       expect(scrubbed.body).toEqual({ status: 'ready', denials: [] });
     });
 
+    it('building a claim is audited per record, with who and when', async () => {
+      const em = forkPostgresEm(setup);
+      const encounterId = await seedEncounter(em, {
+        mrn: 'E2E-AUDIT-BUILD-001',
+        icd10Code: 'J06.9',
+        procedureCode: 'PROC-001'
+      });
+      const built = await call(baseUrl, '/claim/build', {
+        method: 'POST',
+        body: { encounterId },
+        token: jwt
+      });
+      expect(built.status).toBe(200);
+      const claimId = (built.body as { id: string }).id;
+      const rows = (await forkPostgresEm(setup)
+        .getConnection()
+        .execute(
+          `select "action", "entity_type", "record_id", "actor_id", "occurred_at" from "phi_audit_event" where "record_id" in (?, ?)`,
+          [claimId, encounterId]
+        )) as Array<{
+        action: string;
+        entity_type: string;
+        record_id: string;
+        actor_id: string;
+        occurred_at: Date;
+      }>;
+      expect(rows).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ action: 'create', entity_type: 'Claim', record_id: claimId }),
+          expect.objectContaining({ action: 'read', entity_type: 'Encounter', record_id: encounterId })
+        ])
+      );
+      for (const row of rows) {
+        expect(row.actor_id).toBeTruthy();
+        expect(row.occurred_at).toBeTruthy();
+      }
+    });
+
     it('a mismatched diagnosis and procedure gets flagged', async () => {
       const em = forkPostgresEm(setup);
       const encounterId = await seedEncounter(em, {
@@ -149,6 +187,39 @@ describe('cac-base end-to-end (real Postgres + Redis via testcontainers)', () =>
           }
         ]
       });
+    });
+
+    it('every denial a scrub writes is audited as its own record', async () => {
+      const em = forkPostgresEm(setup);
+      const encounterId = await seedEncounter(em, {
+        mrn: 'E2E-AUDIT-DENIAL-001',
+        icd10Code: 'Z00.00',
+        procedureCode: 'PROC-001'
+      });
+      const built = await call(baseUrl, '/claim/build', {
+        method: 'POST',
+        body: { encounterId },
+        token: jwt
+      });
+      const claimId = (built.body as { id: string }).id;
+      await call(baseUrl, `/claim/${claimId}/scrub`, { method: 'POST', token: jwt });
+      const connection = forkPostgresEm(setup).getConnection();
+      const denials = (await connection.execute(
+        `select "id"::text as id from "denial" where "claim_id" = ?`,
+        [claimId]
+      )) as Array<{ id: string }>;
+      expect(denials.length).toBeGreaterThan(0);
+      for (const denial of denials) {
+        const events = (await connection.execute(
+          `select "action", "actor_id", "occurred_at" from "phi_audit_event" where "entity_type" = 'Denial' and "record_id" = ?`,
+          [denial.id]
+        )) as Array<{ action: string; actor_id: string; occurred_at: Date }>;
+        expect(events.map((event) => event.action)).toContain('create');
+        for (const event of events) {
+          expect(event.actor_id).toBeTruthy();
+          expect(event.occurred_at).toBeTruthy();
+        }
+      }
     });
 
     it('an unrealistic unit count gets flagged as an NCCI MUE violation', async () => {
@@ -580,23 +651,32 @@ describe('cac-base end-to-end (real Postgres + Redis via testcontainers)', () =>
       ];
       expect(scrubbed.body).toEqual({ status: 'denied', denials: expected });
 
-      // The same detail is stored, so the worklist shows it later.
+      // The same detail is stored: the worklist lists each finding without
+      // its text or code, and opening one shows them.
       const listed = await call(baseUrl, `/denial?claimId=${claimId}`, {
         token: jwt
       });
       const stored = listed.body as Array<Record<string, unknown>>;
       expect(stored).toHaveLength(3);
-      for (const finding of expected) {
-        expect(stored).toContainEqual(expect.objectContaining(finding));
+      for (const row of stored) {
+        expect(row).not.toHaveProperty('message');
+        expect(row).not.toHaveProperty('code');
       }
-      const single = await call(baseUrl, `/denial/${stored[0].id as string}`, {
-        token: jwt
-      });
-      expect(single.body).toEqual(stored[0]);
+      const opened: Array<Record<string, unknown>> = [];
+      for (const row of stored) {
+        const single = await call(baseUrl, `/denial/${row.id as string}`, {
+          token: jwt
+        });
+        expect(single.body).toEqual(expect.objectContaining(row));
+        opened.push(single.body as Record<string, unknown>);
+      }
+      for (const finding of expected) {
+        expect(opened).toContainEqual(expect.objectContaining(finding));
+      }
 
       // Findings name codes and line positions only: nothing that
       // identifies the patient the claim is for.
-      for (const denial of stored) {
+      for (const denial of opened) {
         expect(denial.message).not.toContain(mrn);
         expect(denial.message).not.toMatch(/Test|Patient|1990/);
       }
@@ -642,7 +722,7 @@ describe('cac-base end-to-end (real Postgres + Redis via testcontainers)', () =>
       expect(forThisClaim).toHaveLength(1);
     });
 
-    it('rejects a second claim built from the same encounter', async () => {
+    it('a retried build returns the same claim instead of creating a second', async () => {
       const em = forkPostgresEm(setup);
       const encounterId = await seedEncounter(em, {
         mrn: 'E2E-DUPCLAIM-001',
@@ -662,7 +742,14 @@ describe('cac-base end-to-end (real Postgres + Redis via testcontainers)', () =>
         body: { encounterId },
         token: jwt
       });
-      expect(second.status).toBe(409);
+      expect(second.status).toBe(200);
+      expect((second.body as { id: string }).id).toBe(
+        (first.body as { id: string }).id
+      );
+      const claims = await forkPostgresEm(setup)
+        .getConnection()
+        .execute(`select count(*)::int as n from claim where encounter_id = ?`, [encounterId]);
+      expect((claims as Array<{ n: number }>)[0].n).toBe(1);
     });
 
     it('returns 404 building a claim from a nonexistent encounter', async () => {
@@ -1019,15 +1106,36 @@ describe('cac-base end-to-end (real Postgres + Redis via testcontainers)', () =>
       setTestRoles(['system']);
       const unknown = await call(
         baseUrl,
-        '/compliance/export/99999999-9999-9999-9999-999999999999',
+        `/compliance/export/99999999-9999-9999-9999-999999999999`,
         { token: jwt }
       );
       expect(unknown.status).toBe(404);
 
-      const malformed = await call(baseUrl, '/compliance/export/not-a-uuid', {
-        token: jwt
-      });
+      const malformed = await call(
+        baseUrl,
+        `/compliance/export/not-a-uuid`,
+        { token: jwt }
+      );
       expect(malformed.status).toBe(400);
+
+    });
+
+    it("does not find another clinic's patient", async () => {
+      const encounterId = await seedEncounter(forkPostgresEm(setup), {
+        mrn: 'E2E-COMPLIANCE-OTHER-CLINIC',
+        icd10Code: 'J06.9',
+        procedureCode: 'PROC-001'
+      });
+      const patientId = await patientOf(encounterId);
+      setTestRoles(['system']);
+      // A system token for another clinic: the clinic comes from the token.
+      const otherClinicJwt = await signTestJwt({
+        organizationId: '99999999-9999-4999-8999-999999999999'
+      });
+      const res = await call(baseUrl, `/compliance/export/${patientId}`, {
+        token: otherClinicJwt
+      });
+      expect(res.status).toBe(404);
     });
 
     it('refuses callers without the system role', async () => {
@@ -1167,7 +1275,7 @@ describe('cac-base end-to-end (real Postgres + Redis via testcontainers)', () =>
 
       await forkPostgresEm(setup)
         .getConnection()
-        .execute('update diagnosis set icd10_code = ? where encounter_id = ?', ['J06.9', encounterId]);
+        .execute('update diagnosis set icd10_code_sealed = ? where encounter_id = ?', ['J06.9', encounterId]);
 
       const fixed = await call(baseUrl, `/claim/${claimId}/scrub`, { method: 'POST', token: jwt });
       expect(fixed.body).toEqual({ status: 'ready', denials: [] });
@@ -1191,7 +1299,17 @@ describe('cac-base end-to-end (real Postgres + Redis via testcontainers)', () =>
   describe('schema', () => {
     it('the migrations match the entities, so a scaffolded app gets the same constraints', async () => {
       const diff = await setup.orm!.schema.getUpdateSchemaSQL({ wrap: false });
-      expect(diff.trim()).toBe('');
+      // The only difference allowed is the pending contract step of the
+      // visit-date expand/contract change (docs/runbooks/database-migrations.md):
+      // the sealed column is not yet NOT NULL.
+      const pendingContractStep = [
+        'alter table "encounter" alter column "visit_date_sealed" set not null;'
+      ];
+      const statements = diff
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean);
+      expect(statements.sort()).toEqual([...pendingContractStep].sort());
     });
   });
 

@@ -8,7 +8,9 @@ import { remindersContract } from '../contracts/reminders.contract';
 import { forklaunchRouter, schemaValidator } from '@launch-clinic/core';
 import {
   enqueueReminder,
-  listReminderJobs
+  listDeadLetteredJobs,
+  listReminderJobs,
+  requeueReminderJob
 } from '../controllers/reminders.controller';
 import { ci, tokens } from '../../bootstrapper';
 
@@ -30,4 +32,12 @@ export const listReminderJobsRoute = remindersRouter.get(
 export const enqueueReminderRoute = remindersRouter.post(
   remindersContract.enqueueReminder.path,
   enqueueReminder
+);
+export const listDeadLetteredJobsRoute = remindersRouter.get(
+  remindersContract.listDeadLetteredJobs.path,
+  listDeadLetteredJobs
+);
+export const requeueReminderJobRoute = remindersRouter.post(
+  remindersContract.requeueReminderJob.path,
+  requeueReminderJob
 );

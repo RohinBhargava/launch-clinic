@@ -50,7 +50,14 @@ export const VariantMapper = responseMapper({
   entity: Variant,
   mapperDefinition: {
     toDto: async (entity) => ({
-      ...entity,
+      id: entity.id,
+      productId: entity.productId,
+      externalId: entity.externalId,
+      title: entity.title,
+      priceCents: entity.priceCents,
+      requiresShipping: entity.requiresShipping,
+      createdAt: entity.createdAt,
+      updatedAt: entity.updatedAt,
       sku: entity.sku ?? undefined,
       optionValues: entity.optionValues ?? undefined,
       compareAtPriceCents: entity.compareAtPriceCents ?? undefined

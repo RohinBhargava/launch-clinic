@@ -3,18 +3,21 @@
  * File: reminders.service.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
+import { recordRef } from '@launch-clinic/monitoring';
+import { UniqueConstraintViolationException } from '@mikro-orm/core';
 
 import { OpenTelemetryCollector } from '@forklaunch/core/http';
 import { WorkerProducer } from '@forklaunch/interfaces-worker/interfaces';
 import { EntityManager } from '@mikro-orm/core';
 import { v4 } from 'uuid';
-import { Metrics } from '@launch-clinic/monitoring';
+import { captureJobTraceContext, Metrics } from '@launch-clinic/monitoring';
 import { RemindersEventRecord as RemindersEventRecordEntity } from '../../persistence/entities';
 import { RemindersService } from '../interfaces/reminders.interface';
 import {
   EnqueueReminderRequestDto,
   EnqueueReminderResponseDto,
-  ReminderJobDto
+  ReminderJobDto,
+  RequeueReminderJobResponseDto
 } from '../types/reminders.types';
 import type { RemindersEventRecord } from '../types/remindersEventRecord.types';
 
@@ -37,26 +40,35 @@ export class BaseRemindersService implements RemindersService {
   enqueueReminder = async (
     data: EnqueueReminderRequestDto
   ): Promise<EnqueueReminderResponseDto> => {
-    // The sweep that calls this runs every few minutes; a visit whose
-    // reminder is still waiting is not queued twice.
-    const waiting = await this.entityManager.count(RemindersEventRecordEntity, {
-      visitId: data.visitId,
-      processed: false
-    });
-    if (waiting > 0) return { visitId: data.visitId, queued: false };
-
+    const traceContext = captureJobTraceContext();
     const event: RemindersEventRecord = {
       id: v4(),
       visitId: data.visitId,
       organizationId: data.organizationId,
       processed: false,
       retryCount: 0,
+      resend: data.resend === true,
+      traceContext,
+      correlationId: traceContext.correlationId ?? null,
       createdAt: new Date(),
       updatedAt: new Date()
     };
-    await this.workerProducer.enqueueJob(event);
+    try {
+      await this.workerProducer.enqueueJob(event);
+    } catch (error) {
+      if (error instanceof UniqueConstraintViolationException) {
+        // The database keeps one waiting job per visit
+        // (reminders_event_record_waiting_visit_unique): a reminder already
+        // waiting for this visit is not queued twice.
+        this.entityManager.clear();
+        return { visitId: data.visitId, queued: false };
+      }
+      throw error;
+    }
     this.openTelemetryCollector.info('Reminder queued', {
-      visitId: data.visitId
+      visitRef: recordRef(data.visitId),
+      jobId: event.id,
+      correlationId: event.correlationId ?? undefined
     });
     return { visitId: data.visitId, queued: true };
   };
@@ -65,15 +77,86 @@ export class BaseRemindersService implements RemindersService {
     const jobs = await this.entityManager.find(
       RemindersEventRecordEntity,
       {},
-      { orderBy: { createdAt: 'DESC' }, limit: 50 }
+      { orderBy: { createdAt: 'DESC' }, limit: 50, fields: JOB_LIST_FIELDS }
     );
-    return jobs.map((job) => ({
-      id: job.id,
-      visitId: job.visitId,
-      organizationId: job.organizationId,
-      processed: job.processed,
-      retryCount: job.retryCount,
-      createdAt: job.createdAt.toISOString()
-    }));
+    return jobs.map(toJobDto);
+  };
+
+  listDeadLetteredJobs = async (): Promise<ReminderJobDto[]> => {
+    const jobs = await this.entityManager.find(
+      RemindersEventRecordEntity,
+      { processed: false, deadLetteredAt: { $ne: null } },
+      {
+        orderBy: { deadLetteredAt: 'DESC' },
+        limit: 100,
+        fields: JOB_LIST_FIELDS
+      }
+    );
+    return jobs.map(toJobDto);
+  };
+
+  requeueReminderJob = async (
+    id: string
+  ): Promise<RequeueReminderJobResponseDto> => {
+    let requeued = 0;
+    try {
+      requeued = await this.entityManager.nativeUpdate(
+        RemindersEventRecordEntity,
+        { id, processed: false, deadLetteredAt: { $ne: null } },
+        {
+          deadLetteredAt: null,
+          nextAttemptAt: null,
+          retryCount: 0,
+          lastError: null
+        }
+      );
+    } catch (error) {
+      // The visit already has a waiting reminder: that one will go out.
+      if (!(error instanceof UniqueConstraintViolationException)) throw error;
+    }
+    if (requeued > 0)
+      this.openTelemetryCollector.info('Dead-lettered reminder requeued', {
+        jobId: id
+      });
+    return { id, requeued: requeued > 0 };
   };
 }
+
+/** The columns a job listing shows; trace context and sent markers stay unread. */
+const JOB_LIST_FIELDS = [
+  'id',
+  'visitId',
+  'organizationId',
+  'processed',
+  'retryCount',
+  'createdAt',
+  'nextAttemptAt',
+  'deadLetteredAt',
+  'lastError'
+] as const;
+
+const toJobDto = (job: {
+  id: string;
+  visitId: string;
+  organizationId: string;
+  processed: boolean;
+  retryCount: number;
+  createdAt: Date;
+  nextAttemptAt?: Date | null;
+  deadLetteredAt?: Date | null;
+  lastError?: string | null;
+}): ReminderJobDto => ({
+  id: job.id,
+  visitId: job.visitId,
+  organizationId: job.organizationId,
+  processed: job.processed,
+  retryCount: job.retryCount,
+  createdAt: job.createdAt.toISOString(),
+  ...(job.nextAttemptAt
+    ? { nextAttemptAt: job.nextAttemptAt.toISOString() }
+    : {}),
+  ...(job.deadLetteredAt
+    ? { deadLetteredAt: job.deadLetteredAt.toISOString() }
+    : {}),
+  ...(job.lastError ? { lastError: job.lastError } : {})
+});

@@ -4,18 +4,22 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
+import { readSealed } from '@launch-clinic/core';
 import { OpenTelemetryCollector } from '@forklaunch/core/http';
 import { EntityManager } from '@mikro-orm/core';
 
 import { Schema } from '@forklaunch/validator';
 import { SchemaValidator } from '@launch-clinic/core';
 import { Metrics } from '@launch-clinic/monitoring';
-import { AssistantService } from '../interfaces/assistant.interface';
+import {
+  AssistantMessageAuthor,
+  AssistantService
+} from '../interfaces/assistant.interface';
 import {
   AssistantRequestSchema,
   AssistantResponseSchema
 } from '../schemas/assistant.schema';
-import { AssistantRecord } from '../../persistence/entities';
+import { AssistantRecord, PhiAuditEvent } from '../../persistence/entities';
 
 // When not using mappers, work directly with schema-validated types
 type AssistantRequest = Schema<typeof AssistantRequestSchema, SchemaValidator>;
@@ -36,15 +40,29 @@ export class BaseAssistantService implements AssistantService {
 
   // assistantPost method that implements the AssistantService interface
   assistantPost = async (
-    data: AssistantRequest
+    data: AssistantRequest,
+    author: AssistantMessageAuthor
   ): Promise<AssistantResponse> => {
-    // Map from request data to entity (inline DTO → Entity conversion)
     const entity = this.entityManager.create(AssistantRecord, {
-      ...data
+      organizationId: author.organizationId,
+      userId: author.userId,
+      message: data.message
     });
-    await this.entityManager.persist(entity).flush();
+    this.entityManager.persist(entity);
+    // Written by the same flush as the message, so it cannot be stored
+    // without its audit row.
+    this.entityManager.persist(
+      this.entityManager.create(PhiAuditEvent, {
+        organizationId: author.organizationId,
+        actorId: author.userId,
+        action: 'create',
+        entityType: 'AssistantRecord',
+        recordId: entity.id,
+        occurredAt: new Date()
+      })
+    );
+    await this.entityManager.flush();
 
-    // Map from entity to response (inline Entity → DTO conversion)
-    return entity;
+    return { message: readSealed(entity.message, entity.legacyMessage) ?? '' };
   };
 }

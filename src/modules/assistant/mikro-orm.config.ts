@@ -4,6 +4,7 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
+import { databaseTls } from '@launch-clinic/core';
 import { createConfigInjector, getEnvVar, Lifetime } from '@forklaunch/core/services';
 import { FieldEncryptor, parseEncryptionKeyList, registerEncryptor } from '@forklaunch/core/persistence';
 
@@ -13,6 +14,8 @@ import { Platform, TextType, Type } from '@mikro-orm/core';
 import { defineConfig } from '@mikro-orm/postgresql';
 import dotenv from 'dotenv';
 import * as entities from './persistence/entities';
+import { LegacyPlaintextSubscriber } from '@launch-clinic/core';
+import { ASSISTANT_LEGACY_PLAINTEXT } from './persistence/legacyPlaintextCopies';
 
 //! Load the environment variables
 dotenv.config({ path: getEnvVar('DOTENV_FILE_PATH') });
@@ -96,14 +99,23 @@ const mikroOrmOptionsConfig = defineConfig({
   port: validConfigInjector.resolve(
     tokens.DB_PORT
   ),
+  // Each instance holds at most 10 connections, so instances x 10 stays
+  // under the database's connection limit; idle connections close after 30 s.
+  pool: { min: 0, max: 10, idleTimeoutMillis: 30_000 },
   driverOptions: {
     // DB_SSL=true enables TLS with FULL certificate verification — never
     // disable rejectUnauthorized; RDS trust comes from the CA bundle baked
     // into the image via NODE_EXTRA_CA_CERTS
-    ssl:
-      getEnvVar('DB_SSL') != null
-        ? getEnvVar('DB_SSL') === 'true'
-        : validConfigInjector.resolve(tokens.NODE_ENV) !== 'development'
+    // TLS with full certificate verification in production; see databaseTls
+    ssl: databaseTls({
+      NODE_ENV: validConfigInjector.resolve(tokens.NODE_ENV),
+      DB_SSL: getEnvVar('DB_SSL')
+    }),
+    // Waiting for a free connection fails after 5 s instead of hanging.
+    connectionTimeoutMillis: 5_000,
+    // No query runs longer than 30 s, and no transaction sits idle for a minute.
+    statement_timeout: 30_000,
+    idle_in_transaction_session_timeout: 60_000
   },
   // per-app schema on shared-infrastructure tiers (one database, many schemas)
   schema: getEnvVar('DB_SCHEMA') || 'public',
@@ -123,6 +135,8 @@ const mikroOrmOptionsConfig = defineConfig({
     tokens.NODE_ENV
   ) === 'development',
   extensions: [Migrator],
+  // Keeps the previous release's plaintext columns current (expand/contract).
+  subscribers: [new LegacyPlaintextSubscriber(ASSISTANT_LEGACY_PLAINTEXT)],
   discovery: {
     getMappedType(type: string, platform: Platform) {
       // override the mapping for string properties only
@@ -137,7 +151,10 @@ const mikroOrmOptionsConfig = defineConfig({
     path: 'migrations-postgresql',
     // distinct per-service table so services can share one database on
     // shared-infrastructure tiers
-    tableName: 'mikro_orm_migrations_assistant'
+    tableName: 'mikro_orm_migrations_assistant',
+    // Each migration commits on its own (in its own transaction unless it
+    // opts out), so an index can be built CONCURRENTLY outside one.
+    allOrNothing: false
   },
   // Individual seeders live in persistence/seeders/ and are wired through DatabaseSeeder.
   seeder: {

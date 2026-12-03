@@ -1,0 +1,23 @@
+name: Pull request title
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  title:
+    name: Pull request title
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      # The squash-merge commit takes the pull request title as its subject,
+      # so the title follows the commit message convention.
+      - name: Title follows the commit message convention
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: node scripts/check-commit-message.mjs --text "$TITLE"

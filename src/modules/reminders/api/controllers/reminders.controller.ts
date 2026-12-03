@@ -14,12 +14,15 @@ const serviceFactory = ci.scopedResolver(tokens.RemindersService);
 
 //! the key this app's services sign their calls to each other with
 const HMAC_SECRET_KEY = ci.resolve(tokens.HMAC_SECRET_KEY);
+// Replay nonces are shared by every instance (Redis).
+const HMAC_NONCE_STORE = ci.resolve(tokens.HmacNonceStore);
 
 export const listReminderJobs = handlers.get(
   schemaValidator,
   remindersContract.listReminderJobs.path,
   bindRuntimeAuth(remindersContract.listReminderJobs.details, {
-    secretKeys: { default: HMAC_SECRET_KEY }
+    secretKeys: { default: HMAC_SECRET_KEY },
+    nonceStore: HMAC_NONCE_STORE
   }),
   async (_req, res) => {
     res.status(200).json(await serviceFactory().listReminderJobs());
@@ -30,9 +33,40 @@ export const enqueueReminder = handlers.post(
   schemaValidator,
   remindersContract.enqueueReminder.path,
   bindRuntimeAuth(remindersContract.enqueueReminder.details, {
-    secretKeys: { default: HMAC_SECRET_KEY }
+    secretKeys: { default: HMAC_SECRET_KEY },
+    nonceStore: HMAC_NONCE_STORE
   }),
   async (req, res) => {
-    res.status(200).json(await serviceFactory().enqueueReminder(req.body));
+    res.status(200).json(
+      await serviceFactory({
+        context: { tenantId: req.body.organizationId }
+      }).enqueueReminder(req.body)
+    );
+  }
+);
+
+export const listDeadLetteredJobs = handlers.get(
+  schemaValidator,
+  remindersContract.listDeadLetteredJobs.path,
+  bindRuntimeAuth(remindersContract.listDeadLetteredJobs.details, {
+    secretKeys: { default: HMAC_SECRET_KEY },
+    nonceStore: HMAC_NONCE_STORE
+  }),
+  async (_req, res) => {
+    res.status(200).json(await serviceFactory().listDeadLetteredJobs());
+  }
+);
+
+export const requeueReminderJob = handlers.post(
+  schemaValidator,
+  remindersContract.requeueReminderJob.path,
+  bindRuntimeAuth(remindersContract.requeueReminderJob.details, {
+    secretKeys: { default: HMAC_SECRET_KEY },
+    nonceStore: HMAC_NONCE_STORE
+  }),
+  async (req, res) => {
+    res
+      .status(200)
+      .json(await serviceFactory().requeueReminderJob(req.params.id));
   }
 );

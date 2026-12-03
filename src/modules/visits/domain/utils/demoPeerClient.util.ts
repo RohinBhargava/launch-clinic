@@ -1,4 +1,12 @@
-import { generateHmacAuthHeaders } from '@forklaunch/core/http';
+import {
+  generateHmacAuthHeaders,
+  type OpenTelemetryCollector
+} from '@forklaunch/core/http';
+import {
+  measureDependencyCall,
+  outboundRequestHeaders,
+  type Metrics
+} from '@launch-clinic/monitoring';
 
 // Calls another service's demo seed route (POST /internal/demo/seed) with the
 // key services use between themselves. No demo password is ever sent: each
@@ -18,6 +26,7 @@ const TIMEOUT_MS = 25_000;
 export function createDemoPeerClient(options: {
   urls: Record<'iam' | 'ecommerce' | 'cac', string | undefined>;
   hmacSecretKey: string;
+  otel: OpenTelemetryCollector<Metrics>;
 }): DemoPeerClient {
   return {
     has: (service) => Boolean(options.urls[service]),
@@ -25,9 +34,15 @@ export function createDemoPeerClient(options: {
       const base = options.urls[service];
       if (!base)
         throw new Error(`No address is configured for the ${service} service.`);
-      const response = await fetch(`${base.replace(/\/+$/, '')}${SEED_PATH}`, {
+      const response = await measureDependencyCall(
+        options.otel,
+        service,
+        'demoSeed',
+        () =>
+          fetch(`${base.replace(/\/+$/, '')}${SEED_PATH}`, {
         method: 'POST',
         headers: {
+          ...outboundRequestHeaders(),
           'content-type': 'application/json',
           ...generateHmacAuthHeaders({
             secretKey: options.hmacSecretKey,
@@ -38,7 +53,8 @@ export function createDemoPeerClient(options: {
         },
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(TIMEOUT_MS)
-      });
+          })
+      );
       const text = await response.text();
       if (!response.ok)
         throw new Error(

@@ -55,7 +55,11 @@ describe('Internal Routes E2E Tests', () => {
       authorization,
       body: mockVisitData(patient.body.id, hoursFromNow)
     });
-    return { authorization, id: visit.body.id as string };
+    return {
+      authorization,
+      id: visit.body.id as string,
+      patientId: patient.body.id as string
+    };
   };
 
   beforeAll(async () => {
@@ -108,13 +112,21 @@ describe('Internal Routes E2E Tests', () => {
         authorization: cancelled.authorization
       });
       const reminded = await seedVisit(CLINIC_A, 6);
-      await call('POST', `/visits/${reminded.id}/remind`, {
-        authorization: reminded.authorization
+      const em = setup.orm!.em.fork();
+      await em
+        .getConnection()
+        .execute('update visit set reminder_sent_at = now() where id = ?', [
+          reminded.id
+        ]);
+      const declined = await seedVisit(CLINIC_A, 7);
+      await call('PUT', `/patients/${declined.patientId}/reminder-preferences`, {
+        authorization: declined.authorization,
+        body: { emailReminders: false, smsReminders: false, source: 'test' }
       });
 
       const swept = await call('POST', SWEEP, { headers: scheduleHeaders() });
       expect(swept.status).toBe(200);
-      expect(swept.body).toEqual({ due: 2, queued: 2 });
+      expect(swept.body).toEqual({ due: 2, queued: 2, skipped: false });
       expect(stubs.enqueue.mock.calls.map(([job]) => job)).toEqual([
         { visitId: soonA.id, organizationId: CLINIC_A },
         { visitId: soonB.id, organizationId: CLINIC_B }
@@ -125,7 +137,61 @@ describe('Internal Routes E2E Tests', () => {
       await seedVisit(CLINIC_A, 5);
       stubs.enqueue.mockResolvedValue(false);
       const swept = await call('POST', SWEEP, { headers: scheduleHeaders() });
-      expect(swept.body).toEqual({ due: 1, queued: 0 });
+      expect(swept.body).toEqual({ due: 1, queued: 0, skipped: false });
+    });
+
+    it('runs a scheduled sweep once across instances: a run skips while another holds the lock', async () => {
+      await seedVisit(CLINIC_A, 5);
+      stubs.enqueue.mockResolvedValue(true);
+      const { SWEEP_LOCK_KEY } =
+        await import('../domain/services/internal.service');
+      const em = setup.orm!.em.fork();
+      await em.transactional(async (tx) => {
+        await (
+          tx as unknown as {
+            execute: (sql: string, params: unknown[]) => Promise<unknown>;
+          }
+        ).execute('select pg_advisory_xact_lock(?)', [SWEEP_LOCK_KEY]);
+        const swept = await call('POST', SWEEP, { headers: scheduleHeaders() });
+        expect(swept.body).toEqual({ due: 0, queued: 0, skipped: true });
+      });
+      const after = await call('POST', SWEEP, { headers: scheduleHeaders() });
+      expect(after.body).toEqual({ due: 1, queued: 1, skipped: false });
+    });
+
+    it('works through more due visits than one batch', async () => {
+      const { SWEEP_BATCH_SIZE } =
+        await import('../domain/services/internal.service');
+      stubs.enqueue.mockResolvedValue(true);
+      const seeded = await seedVisit(CLINIC_A, 5);
+      const { wrapEmWithTenantContext } =
+        await import('@forklaunch/core/persistence');
+      const { Visit } = await import('../persistence/entities');
+      const em = wrapEmWithTenantContext(setup.orm!.em.fork(), CLINIC_A);
+      const template = await em.findOneOrFail(
+        Visit,
+        { id: seeded.id },
+        { populate: ['patient'] }
+      );
+      for (let i = 0; i < SWEEP_BATCH_SIZE; i++)
+        em.create(Visit, {
+          organizationId: CLINIC_A,
+          patient: template.patient,
+          scheduledAt: new Date(Date.now() + (i + 60) * 60_000),
+          visitType: template.visitType,
+          durationMinutes: 30,
+          status: template.status,
+          reason: 'Check-up'
+        });
+      await em.flush();
+      const swept = await call('POST', SWEEP, { headers: scheduleHeaders() });
+      expect(swept.body).toEqual({
+        due: SWEEP_BATCH_SIZE + 1,
+        queued: SWEEP_BATCH_SIZE + 1,
+        skipped: false
+      });
+      expect(new Set(stubs.enqueue.mock.calls.map(([job]) => job.visitId)).size)
+        .toBe(SWEEP_BATCH_SIZE + 1);
     });
   });
 
@@ -181,6 +247,45 @@ describe('Internal Routes E2E Tests', () => {
       expect(after.body.alreadySent).toBe(true);
     });
 
+    it('summary jobs that failed for good are kept for inspection and can be requeued', async () => {
+      const visit = await seedVisit(CLINIC_A, 5);
+      const { VisitSummaryJob } = await import('../persistence/entities');
+      const { SummaryJobStatus } = await import('../domain/enum/summaryJobStatus.enum');
+      const em = setup.orm!.em.fork();
+      const job = em.create(VisitSummaryJob, {
+        organizationId: CLINIC_A,
+        visitId: visit.id,
+        requestedBy: 'test-user',
+        status: SummaryJobStatus.FAILED,
+        attempts: 3,
+        lastError: 'Error 502'
+      });
+      await em.persist(job).flush();
+
+      const listPath = '/internal/summary-jobs/failed';
+      const failed = await call('GET', `${listPath}?organizationId=${CLINIC_A}`, {
+        authorization: hmac('GET', listPath)
+      });
+      expect(failed.status).toBe(200);
+      expect(failed.body).toEqual([
+        expect.objectContaining({ id: job.id, visitId: visit.id, attempts: 3, lastError: 'Error 502' })
+      ]);
+      const otherClinic = await call('GET', `${listPath}?organizationId=${CLINIC_B}`, {
+        authorization: hmac('GET', listPath)
+      });
+      expect(otherClinic.body).toEqual([]);
+
+      const requeuePath = `/internal/summary-jobs/${job.id}/requeue`;
+      const body = { organizationId: CLINIC_A };
+      const requeued = await call('POST', requeuePath, {
+        authorization: hmac('POST', requeuePath, body),
+        body
+      });
+      expect(requeued.body).toEqual({ id: job.id, requeued: true });
+      const row = await setup.orm!.em.fork().findOneOrFail(VisitSummaryJob, { id: job.id });
+      expect(row).toMatchObject({ status: SummaryJobStatus.PENDING, attempts: 0 });
+    });
+
     it("does not find a visit under another clinic's id", async () => {
       const visit = await seedVisit(CLINIC_A, 5);
       const path = `/internal/visits/${visit.id}/reminder-contact`;
@@ -188,6 +293,29 @@ describe('Internal Routes E2E Tests', () => {
         authorization: hmac('GET', path)
       });
       expect(response.status).toBe(404);
+    });
+
+    it("every query on tenant data is scoped to the caller's tenant", async () => {
+      const visit = await seedVisit(CLINIC_A, 5);
+      const contactPath = `/internal/visits/${visit.id}/reminder-contact`;
+      const contact = await call('GET', `${contactPath}?organizationId=${CLINIC_B}`, {
+        authorization: hmac('GET', contactPath)
+      });
+      expect(contact.status).toBe(404);
+
+      const sentPath = `/internal/visits/${visit.id}/reminder-sent`;
+      const body = { organizationId: CLINIC_B };
+      const sent = await call('POST', sentPath, {
+        authorization: hmac('POST', sentPath, body),
+        body
+      });
+      expect(sent.status).toBe(404);
+
+      const own = await call('GET', `${contactPath}?organizationId=${CLINIC_A}`, {
+        authorization: hmac('GET', contactPath)
+      });
+      expect(own.status).toBe(200);
+      expect(own.body.alreadySent).toBe(false);
     });
   });
 });

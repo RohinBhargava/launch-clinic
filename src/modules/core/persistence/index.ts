@@ -4,4 +4,8 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-export * from './sql.base.properties'
+export * from './sql.base.properties';
+export * from './batches';
+
+export * from './databaseTls';
+export * from './legacyPlaintext';

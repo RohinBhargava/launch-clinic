@@ -87,8 +87,9 @@ export {
 };
 
 export const IdSchema = {
-  id: string,
+  id: string.max(64),
 };
+/** At most 200 ids per request, each at most 64 characters. */
 export const IdsSchema = {
-  ids: array(string),
+  ids: array(string.max(64)).max(200),
 };

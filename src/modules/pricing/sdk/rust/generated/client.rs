@@ -576,4 +576,308 @@ impl Client {
             _ => Err(SdkError::Contract("undeclared response status or content type")),
         }
     }
+    /// Construct a transport request.
+    #[must_use]
+    pub fn get_liveness_request(&self, input: GetLivenessRequest) -> SdkRequest {
+        let path = runtime::path_with_params(
+            "/health/live",
+            &::std::collections::BTreeMap::new(),
+        );
+        SdkRequest {
+            method: "GET",
+            url: format!("{}{}", self.runtime.base_url(), path),
+            query: ::std::collections::BTreeMap::new(),
+            headers: input.headers,
+            body: None,
+            body_bytes: None,
+            multipart: None,
+            content_type: "application/json",
+        }
+    }
+    /// Invoke this operation without request parameters or a body.
+    pub async fn get_liveness(&self) -> Result<GetLivenessResponses, SdkError> {
+        self.get_liveness_with_options(GetLivenessRequest::default()).await
+    }
+    /// Invoke this operation with per-request transport headers.
+    pub async fn get_liveness_with_options(
+        &self,
+        input: GetLivenessRequest,
+    ) -> Result<GetLivenessResponses, SdkError> {
+        let request = self.get_liveness_request(input);
+        let response = self.runtime.execute(request).await?;
+        let status = response.status().as_u16();
+        let _content_type = runtime::response_content_type(&response)?;
+        match status {
+            200 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
+                        response,
+                        schemas::GET_LIVENESS_STATUS200_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(GetLivenessResponses::Status200(body))
+            }
+            400 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
+                        response,
+                        schemas::CREATE_ESTIMATE_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(GetLivenessResponses::Status400(body))
+            }
+            401 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
+                        response,
+                        schemas::CREATE_ESTIMATE_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(GetLivenessResponses::Status401(body))
+            }
+            403 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
+                        response,
+                        schemas::CREATE_ESTIMATE_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(GetLivenessResponses::Status403(body))
+            }
+            404 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
+                        response,
+                        schemas::CREATE_ESTIMATE_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(GetLivenessResponses::Status404(body))
+            }
+            408 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
+                        response,
+                        schemas::CREATE_ESTIMATE_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(GetLivenessResponses::Status408(body))
+            }
+            409 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
+                        response,
+                        schemas::CREATE_ESTIMATE_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(GetLivenessResponses::Status409(body))
+            }
+            413 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
+                        response,
+                        schemas::CREATE_ESTIMATE_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(GetLivenessResponses::Status413(body))
+            }
+            415 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
+                        response,
+                        schemas::CREATE_ESTIMATE_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(GetLivenessResponses::Status415(body))
+            }
+            429 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
+                        response,
+                        schemas::CREATE_ESTIMATE_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(GetLivenessResponses::Status429(body))
+            }
+            500 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
+                        response,
+                        schemas::CREATE_ESTIMATE_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(GetLivenessResponses::Status500(body))
+            }
+            502 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
+                        response,
+                        schemas::CREATE_ESTIMATE_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(GetLivenessResponses::Status502(body))
+            }
+            503 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
+                        response,
+                        schemas::CREATE_ESTIMATE_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(GetLivenessResponses::Status503(body))
+            }
+            _ => Err(SdkError::Contract("undeclared response status or content type")),
+        }
+    }
+    /// Construct a transport request.
+    #[must_use]
+    pub fn get_readiness_request(&self, input: GetReadinessRequest) -> SdkRequest {
+        let path = runtime::path_with_params(
+            "/health/ready",
+            &::std::collections::BTreeMap::new(),
+        );
+        SdkRequest {
+            method: "GET",
+            url: format!("{}{}", self.runtime.base_url(), path),
+            query: ::std::collections::BTreeMap::new(),
+            headers: input.headers,
+            body: None,
+            body_bytes: None,
+            multipart: None,
+            content_type: "application/json",
+        }
+    }
+    /// Invoke this operation without request parameters or a body.
+    pub async fn get_readiness(&self) -> Result<GetReadinessResponses, SdkError> {
+        self.get_readiness_with_options(GetReadinessRequest::default()).await
+    }
+    /// Invoke this operation with per-request transport headers.
+    pub async fn get_readiness_with_options(
+        &self,
+        input: GetReadinessRequest,
+    ) -> Result<GetReadinessResponses, SdkError> {
+        let request = self.get_readiness_request(input);
+        let response = self.runtime.execute(request).await?;
+        let status = response.status().as_u16();
+        let _content_type = runtime::response_content_type(&response)?;
+        match status {
+            200 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
+                        response,
+                        schemas::GET_HEALTH_STATUS200_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(GetReadinessResponses::Status200(body))
+            }
+            400 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
+                        response,
+                        schemas::CREATE_ESTIMATE_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(GetReadinessResponses::Status400(body))
+            }
+            401 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
+                        response,
+                        schemas::CREATE_ESTIMATE_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(GetReadinessResponses::Status401(body))
+            }
+            403 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
+                        response,
+                        schemas::CREATE_ESTIMATE_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(GetReadinessResponses::Status403(body))
+            }
+            404 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
+                        response,
+                        schemas::CREATE_ESTIMATE_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(GetReadinessResponses::Status404(body))
+            }
+            408 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
+                        response,
+                        schemas::CREATE_ESTIMATE_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(GetReadinessResponses::Status408(body))
+            }
+            409 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
+                        response,
+                        schemas::CREATE_ESTIMATE_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(GetReadinessResponses::Status409(body))
+            }
+            413 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
+                        response,
+                        schemas::CREATE_ESTIMATE_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(GetReadinessResponses::Status413(body))
+            }
+            415 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
+                        response,
+                        schemas::CREATE_ESTIMATE_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(GetReadinessResponses::Status415(body))
+            }
+            429 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
+                        response,
+                        schemas::CREATE_ESTIMATE_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(GetReadinessResponses::Status429(body))
+            }
+            500 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
+                        response,
+                        schemas::CREATE_ESTIMATE_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(GetReadinessResponses::Status500(body))
+            }
+            502 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
+                        response,
+                        schemas::CREATE_ESTIMATE_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(GetReadinessResponses::Status502(body))
+            }
+            503 if _content_type == "application/json" => {
+                let body = runtime::decode_json_response(
+                        response,
+                        schemas::CREATE_ESTIMATE_STATUS400_BODY,
+                        None,
+                    )
+                    .await?;
+                Ok(GetReadinessResponses::Status503(body))
+            }
+            _ => Err(SdkError::Contract("undeclared response status or content type")),
+        }
+    }
 }

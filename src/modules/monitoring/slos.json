@@ -1,0 +1,53 @@
+{
+  "$comment": "Service level objectives, measured per service over a rolling 30 days from http_requests_total, http_errors_total and http_request_duration_ms. docs/slos.md explains them; src/modules/monitoring/alerts.json alerts well before an objective is at risk.",
+  "window": "30d",
+  "objectives": [
+    {
+      "service": "iam",
+      "availability": 0.999,
+      "latencyP95Ms": 500
+    },
+    {
+      "service": "visits",
+      "availability": 0.999,
+      "latencyP95Ms": 800
+    },
+    {
+      "service": "visits",
+      "operation": "visit summary",
+      "availability": 0.99,
+      "latencyP95Ms": 15000
+    },
+    {
+      "service": "cac",
+      "availability": 0.995,
+      "latencyP95Ms": 1500
+    },
+    {
+      "service": "pricing",
+      "availability": 0.999,
+      "latencyP95Ms": 300
+    },
+    {
+      "service": "reminders",
+      "availability": 0.995,
+      "latencyP95Ms": 800
+    },
+    {
+      "service": "reminders",
+      "operation": "delivery",
+      "target": "99% of due reminders sent within 30 minutes"
+    },
+    {
+      "service": "assistant",
+      "availability": 0.99,
+      "latencyP95Ms": 20000
+    },
+    {
+      "service": "ecommerce",
+      "availability": 0.999,
+      "latencyP95Ms": 1000
+    }
+  ],
+  "errorBudgetPolicy": "When a service has spent its monthly error budget (for example 0.1% of requests at 99.9%), feature work on it stops until the cause is fixed."
+}

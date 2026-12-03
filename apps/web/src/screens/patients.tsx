@@ -9,10 +9,11 @@ import { StatusPill } from './visits';
 /* Patients. Private details (birthday, phone, email, notes) load hidden; each
    has its own Show button, and the visits service logs every look. */
 
-const blank: NewPatient = { name: '', email: '', phone: '', dateOfBirth: '', notes: '' };
+const blank: NewPatient = { name: '', email: '', phone: '', dateOfBirth: '', notes: '', emailReminders: true, smsReminders: false };
 
 function AddPatient({ onDone, onClose }: { onDone: (patient: Patient) => void; onClose: () => void }) {
   const [form, setForm] = useState(blank);
+  const [registrationKey] = useState(() => crypto.randomUUID());
   const create = useAction<Patient>();
   const set = (key: keyof NewPatient) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setForm({ ...form, [key]: event.target.value });
@@ -23,7 +24,7 @@ function AddPatient({ onDone, onClose }: { onDone: (patient: Patient) => void; o
       onSubmit={async event => {
         event.preventDefault();
         const notes = form.notes?.trim();
-        const created = await create.run(() => visitsApi.createPatient({ ...form, notes: notes || undefined }));
+        const created = await create.run(() => visitsApi.createPatient({ ...form, notes: notes || undefined }, registrationKey));
         if (created) onDone(created);
       }}
     >
@@ -59,6 +60,17 @@ function AddPatient({ onDone, onClose }: { onDone: (patient: Patient) => void; o
         Notes (optional)
         <textarea rows={2} value={form.notes} onChange={set('notes')} />
       </label>
+      <fieldset className="stack">
+        <legend className="muted small">Appointment reminders the patient agreed to</legend>
+        <label className="check">
+          <input type="checkbox" checked={form.emailReminders === true} onChange={event => setForm({ ...form, emailReminders: event.target.checked })} />
+          By email
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={form.smsReminders === true} onChange={event => setForm({ ...form, smsReminders: event.target.checked })} />
+          By text message
+        </label>
+      </fieldset>
       <div className="row-actions">
         <span className="muted small">Birthday, phone, email and notes are stored locked.</span>
         <button className="btn btn-primary" disabled={create.busy}>
@@ -164,7 +176,7 @@ const fieldNames: Record<Field, string> = { dateOfBirth: 'Date of birth', phone:
 export function PatientPage() {
   const { id = '' } = useParams();
   const list = useLoad(() => visitsApi.listPatients(), []);
-  const visits = useLoad(() => visitsApi.listVisits({ patientId: id }), [id]);
+  const visits = useLoad(() => visitsApi.listPatientVisits(id), [id]);
   const clinic = useLoad(() => visitsApi.getClinic().catch(() => null), []);
   const [record, setRecord] = useState<Patient | null>(null);
   const [shown, setShown] = useState<Set<Field>>(new Set());
@@ -256,6 +268,15 @@ export function PatientPage() {
               </div>
             );
           })}
+          {record && record.emailReminders !== undefined && (
+            <div className="line field">
+              <span className="muted label">Reminders</span>
+              <span className="grow field-value">
+                {[record.emailReminders && 'Email', record.smsReminders && 'Text'].filter(Boolean).join(', ') || 'None'}
+                {record.remindersConsentSource && <span className="muted"> · {record.remindersConsentSource}</span>}
+              </span>
+            </div>
+          )}
           {lookedAt && <Note tone="ok">Logged: you looked at {summary.name}’s private details at {lookedAt}.</Note>}
           {error && <Note tone="bad">{error}</Note>}
         </section>

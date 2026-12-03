@@ -1,0 +1,87 @@
+name: Release
+# Cuts a release from main and promotes it: staging first, then production.
+# Production waits for the `production` GitHub environment's required
+# reviewers (set in the repository's environment settings), so no release
+# reaches production without a second person's approval and a green staging
+# deploy. Rolling back: scripts/rollback.sh (docs/runbooks/rollback.md).
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Semantic version of the release (for example 0.2.0)
+        required: true
+        type: string
+      region:
+        description: Region the environments run in
+        required: true
+        default: us-west-2
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Cut the release
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - run: npm install -g pnpm@11.28.7
+      - name: Install the ForkLaunch CLI the manifest pins
+        run: node scripts/install-forklaunch-cli.mjs
+      - name: Install
+        run: pnpm install --frozen-lockfile && pnpm --dir src/modules install --frozen-lockfile
+      - name: Sign in
+        run: forklaunch login --token "$FORKLAUNCH_TOKEN"
+        env:
+          FORKLAUNCH_TOKEN: ${{ secrets.FORKLAUNCH_TOKEN }}
+      - name: Create the release
+        run: forklaunch release create --version "${{ inputs.version }}" --local --yes --notes "Release ${{ inputs.version }} from ${{ github.sha }}"
+
+  staging:
+    name: Deploy to staging
+    needs: release
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - name: Install the ForkLaunch CLI the manifest pins
+        run: node scripts/install-forklaunch-cli.mjs
+      - name: Sign in
+        run: forklaunch login --token "$FORKLAUNCH_TOKEN"
+        env:
+          FORKLAUNCH_TOKEN: ${{ secrets.FORKLAUNCH_TOKEN }}
+      - name: Deploy
+        run: forklaunch deploy create --release "${{ inputs.version }}" --environment staging --region "${{ inputs.region }}"
+      - name: Smoke check
+        run: forklaunch environment status -e staging -r "${{ inputs.region }}"
+
+  production:
+    name: Deploy to production
+    needs: staging
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - name: Install the ForkLaunch CLI the manifest pins
+        run: node scripts/install-forklaunch-cli.mjs
+      - name: Sign in
+        run: forklaunch login --token "$FORKLAUNCH_TOKEN"
+        env:
+          FORKLAUNCH_TOKEN: ${{ secrets.FORKLAUNCH_TOKEN }}
+      - name: Deploy
+        run: forklaunch deploy create --release "${{ inputs.version }}" --environment production --region "${{ inputs.region }}"

@@ -12,13 +12,31 @@ import {
 import { visitsContract } from '../contracts/visits.contract';
 import { ci, tokens } from '../../bootstrapper';
 import { ClinicError } from '../../domain/utils/clinicError.util';
+import { seesFullHealthRecord } from '../../domain/utils/callerRoles.util';
+import {
+  limitVisitResponse,
+  toLimitedVisitDto,
+  toVisitDto
+} from '../../domain/services/visits.service';
+import type { VisitResponseDto } from '../../domain/types/visits.types';
 
 //! resolve the dependencies
 // serviceFactory returns a new service instance on demand. The `tenantId` it is
 // given binds that instance's entity manager to one clinic.
+
+/** Writers who may not see the full record get the minimum-necessary response. */
+const shapeVisit = async <T extends VisitResponseDto>(
+  req: Parameters<typeof seesFullHealthRecord>[0],
+  visit: Promise<T>
+): Promise<VisitResponseDto> =>
+  seesFullHealthRecord(req) ? visit : limitVisitResponse(await visit);
+
 const serviceFactory = ci.scopedResolver(tokens.VisitsService);
-const forClinic = (organizationId: string) =>
-  serviceFactory({ context: { tenantId: organizationId } });
+// Bound to the signed-in user's clinic, and to the user for the audit trail.
+const forClinic = (session: { activeOrganizationId: string; sub: string }) =>
+  serviceFactory({
+    context: { tenantId: session.activeOrganizationId, actorId: session.sub }
+  });
 
 //! resolve the JWKS public key URL
 const JWKS_PUBLIC_KEY_URL = ci.resolve(tokens.JWKS_PUBLIC_KEY_URL);
@@ -36,8 +54,27 @@ export const listVisits = handlers.get(
       res
         .status(200)
         .json(
-          await forClinic(req.session.activeOrganizationId).listVisits(req.query)
+          await forClinic(req.session).listVisits(req.query)
         );
+    } catch (error) {
+      if (!(error instanceof ClinicError)) throw error;
+      res.status(error.status).send(error.message);
+    }
+  }
+);
+
+export const listPatientVisits = handlers.post(
+  schemaValidator,
+  visitsContract.listPatientVisits.path,
+  bindRuntimeAuth(visitsContract.listPatientVisits.details, {
+    jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL
+  }),
+  async (req, res) => {
+    const { patientId, ...query } = req.body;
+    try {
+      res
+        .status(200)
+        .json(await forClinic(req.session).listVisits(query, patientId));
     } catch (error) {
       if (!(error instanceof ClinicError)) throw error;
       res.status(error.status).send(error.message);
@@ -53,13 +90,13 @@ export const getVisit = handlers.get(
   }),
   async (req, res) => {
     try {
-      res
-        .status(200)
-        .json(
-          await forClinic(req.session.activeOrganizationId).getVisit(
-            req.params.id
-          )
-        );
+      const visit = await forClinic(req.session).readVisit(req.params.id);
+      // Minimum necessary: viewers get the schedule entry without the
+      // reason, note, codes or summary.
+      const forRole = seesFullHealthRecord(req)
+        ? toVisitDto
+        : toLimitedVisitDto;
+      res.status(200).json(forRole(visit));
     } catch (error) {
       if (!(error instanceof ClinicError)) throw error;
       res.status(error.status).send(error.message);
@@ -79,7 +116,11 @@ export const createVisit = handlers.post(
       res
         .status(201)
         .json(
-          await forClinic(organizationId).createVisit(organizationId, req.body)
+          await shapeVisit(req, forClinic(req.session).createVisit(
+            organizationId,
+            req.body,
+            req.headers['idempotency-key']
+          ))
         );
     } catch (error) {
       if (!(error instanceof ClinicError)) throw error;
@@ -99,9 +140,9 @@ export const cancelVisit = handlers.post(
       res
         .status(200)
         .json(
-          await forClinic(req.session.activeOrganizationId).cancelVisit(
+          await shapeVisit(req, forClinic(req.session).cancelVisit(
             req.params.id
-          )
+          ))
         );
     } catch (error) {
       if (!(error instanceof ClinicError)) throw error;
@@ -121,7 +162,7 @@ export const sendVisitReminder = handlers.post(
       res
         .status(200)
         .json(
-          await forClinic(req.session.activeOrganizationId).sendVisitReminder(
+          await forClinic(req.session).sendVisitReminder(
             req.params.id
           )
         );
@@ -143,12 +184,12 @@ export const completeVisit = handlers.post(
       res
         .status(200)
         .json(
-          await forClinic(req.session.activeOrganizationId).completeVisit(
+          await shapeVisit(req, forClinic(req.session).completeVisit(
             req.params.id,
             req.body,
             // The coding service checks the same sign-in, as pricing does.
             String(req.headers.authorization ?? '')
-          )
+          ))
         );
     } catch (error) {
       if (!(error instanceof ClinicError)) throw error;
@@ -168,7 +209,7 @@ export const checkClaim = handlers.post(
       res
         .status(200)
         .json(
-          await forClinic(req.session.activeOrganizationId).checkClaim(
+          await forClinic(req.session).checkClaim(
             req.params.id,
             String(req.headers.authorization ?? '')
           )
@@ -189,7 +230,7 @@ export const estimateVisit = handlers.post(
   async (req, res) => {
     try {
       res.status(200).json(
-        await forClinic(req.session.activeOrganizationId).estimateVisit(
+        await forClinic(req.session).estimateVisit(
           req.params.id,
           req.body,
           // The pricing service checks the same sign-in: the user's own token
@@ -218,11 +259,12 @@ export const summarizeVisit = handlers.post(
     }
     try {
       res
-        .status(200)
+        .status(202)
         .json(
-          await forClinic(req.session.activeOrganizationId).summarizeVisit(
-            req.params.id
-          )
+          await shapeVisit(req, forClinic(req.session).summarizeVisit(
+            req.params.id,
+            req.context.correlationId
+          ))
         );
     } catch (error) {
       if (!(error instanceof ClinicError)) throw error;

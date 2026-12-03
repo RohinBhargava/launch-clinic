@@ -26,7 +26,11 @@ import {
 const stubs = vi.hoisted(() => ({
   checkCodes: vi.fn(),
   checkClaim: vi.fn(),
-  estimate: vi.fn()
+  estimate: vi.fn(),
+  enqueue: vi.fn()
+}));
+vi.mock('../domain/utils/reminderQueueClient.util', () => ({
+  createReminderQueueClient: () => ({ enqueue: stubs.enqueue })
 }));
 vi.mock('../domain/utils/codingClient.util', async (original) => ({
   ...(await original<typeof import('../domain/utils/codingClient.util')>()),
@@ -64,6 +68,8 @@ describe('Visits Routes E2E Tests', () => {
     stubs.checkCodes.mockReset();
     stubs.checkClaim.mockReset();
     stubs.estimate.mockReset();
+    stubs.enqueue.mockReset();
+    stubs.enqueue.mockResolvedValue(true);
     await call('PUT', '/clinic', {
       authorization,
       body: { name: 'Maple Street Clinic', timezone: 'America/Chicago' }
@@ -78,6 +84,26 @@ describe('Visits Routes E2E Tests', () => {
   });
 
   describe('scheduling', () => {
+    it("lists a patient's visits with the patient id in the body, never the URL", async () => {
+      const visit = await createVisit();
+      const other = (
+        await call('POST', '/patients', {
+          authorization,
+          body: { ...mockPatientData, email: 'other.patient@example.com' }
+        })
+      ).body.id as string;
+      await call('POST', '/visits', {
+        authorization,
+        body: mockVisitData(other, 30)
+      });
+      const listed = await call('POST', '/visits/for-patient', {
+        authorization,
+        body: { patientId }
+      });
+      expect(listed.status).toBe(200);
+      expect(listed.body.map((v: { id: string }) => v.id)).toEqual([visit.id]);
+    });
+
     it('creates a visit and reads it back', async () => {
       const visit = await createVisit();
       const read = await call('GET', `/visits/${visit.id}`, { authorization });
@@ -449,32 +475,50 @@ describe('Visits Routes E2E Tests', () => {
   });
 
   describe('remind', () => {
-    it('emails and texts the time and the clinic, and nothing about why', async () => {
+    it('queues the reminder for the worker, on the channels the patient agreed to', async () => {
       const visit = await createVisit();
       const reminded = await call('POST', `/visits/${visit.id}/remind`, {
         authorization
       });
       expect(reminded.status).toBe(200);
-      expect(reminded.body.email.sent).toBe(true);
-      expect(reminded.body.sms.sent).toBe(true);
+      expect(reminded.body).toEqual({
+        visitId: visit.id,
+        queued: true,
+        channels: { email: true, sms: false }
+      });
+      // Only ids go on the queue; the request does not wait for delivery.
+      expect(stubs.enqueue).toHaveBeenCalledWith({
+        visitId: visit.id,
+        organizationId: expect.any(String),
+        resend: false
+      });
+      expect(await sentEmails()).toHaveLength(0);
+      expect(await sentTexts()).toHaveLength(0);
+    });
 
-      const emails = await sentEmails();
-      const texts = await sentTexts();
-      expect(emails).toHaveLength(1);
-      expect(texts).toHaveLength(1);
-      const everything = JSON.stringify([emails, texts]);
-      expect(JSON.stringify(emails)).toContain('Hi Juniper');
-      expect(everything).toContain('Maple Street Clinic');
-      // The text names the clinic and the time, not the patient.
-      expect(JSON.stringify(texts)).toContain('Maple Street Clinic');
-      expect(texts[0].body).not.toContain('Juniper');
-      // Not the family name, not the reason, not the patient's notes.
-      expect(everything).not.toContain('Fakewell');
-      expect(everything).not.toMatch(/blood pressure/i);
-      expect(everything).not.toMatch(/penicillin/i);
+    it('does not echo the queue failure to the caller', async () => {
+      stubs.enqueue.mockRejectedValue(
+        new Error('connect ECONNREFUSED 10.0.0.12:8005 secret-detail')
+      );
+      const visit = await createVisit();
+      const reminded = await call('POST', `/visits/${visit.id}/remind`, {
+        authorization
+      });
+      expect(reminded.status).toBe(502);
+      expect(JSON.stringify(reminded.body)).not.toContain('secret-detail');
+    });
 
-      const read = await call('GET', `/visits/${visit.id}`, { authorization });
-      expect(read.body.reminderSentAt).toBeDefined();
+    it('refuses when the patient agreed to no reminders', async () => {
+      await call('PUT', `/patients/${patientId}/reminder-preferences`, {
+        authorization,
+        body: { emailReminders: false, smsReminders: false, source: 'test' }
+      });
+      const visit = await createVisit();
+      const reminded = await call('POST', `/visits/${visit.id}/remind`, {
+        authorization
+      });
+      expect(reminded.status).toBe(409);
+      expect(stubs.enqueue).not.toHaveBeenCalled();
     });
   });
 
@@ -513,17 +557,221 @@ describe('Visits Routes E2E Tests', () => {
   });
 
   describe('summary', () => {
-    it('asks the model gateway for a summary and stores it', async () => {
+    const runSummaryWorker = async () => {
+      const { ci, tokens } = await import('../bootstrapper');
+      const { runDueSummaryJobs } = await import(
+        '../domain/services/summaryWorker'
+      );
+      const visitsFor = ci.scopedResolver(tokens.VisitsService);
+      const otel = ci.resolve(tokens.OtelCollector);
+      return runDueSummaryJobs({
+        orm: ci.resolve(tokens.Orm),
+        forClinic: (organizationId, actorId) =>
+          visitsFor({ context: { tenantId: organizationId, actorId } }),
+        logger: otel,
+        otel
+      });
+    };
+
+    it('queues the summary, writes it in the background and stores it', async () => {
       const visit = await createVisit();
-      const summarized = await call('POST', `/visits/${visit.id}/summary`, {
+      const queued = await call('POST', `/visits/${visit.id}/summary`, {
         authorization
       });
-      expect(summarized.status).toBe(200);
-      expect(typeof summarized.body.summary).toBe('string');
-      expect(summarized.body.summary.length).toBeGreaterThan(0);
+      expect(queued.status).toBe(202);
+      expect(queued.body.summaryStatus).toBe('pending');
+
+      // Asking again while it is pending does not queue a second job.
+      const again = await call('POST', `/visits/${visit.id}/summary`, {
+        authorization
+      });
+      expect(again.status).toBe(202);
+      expect(await runSummaryWorker()).toBe(1);
 
       const read = await call('GET', `/visits/${visit.id}`, { authorization });
-      expect(read.body.summary).toBe(summarized.body.summary);
+      expect(read.body.summaryStatus).toBe('ready');
+      expect(typeof read.body.summary).toBe('string');
+      expect(read.body.summary.length).toBeGreaterThan(0);
+      expect(await runSummaryWorker()).toBe(0);
+    });
+
+    it('every write of a record holding health data is audited, with who, which record and when', async () => {
+      const visit = await createVisit();
+      await call('POST', `/visits/${visit.id}/summary`, { authorization });
+      expect(await runSummaryWorker()).toBe(1);
+      const connection = setup.orm!.em.getConnection();
+      const jobs = (await connection.execute(
+        'select id::text as id, requested_by from visit_summary_job where visit_id = ?',
+        [visit.id]
+      )) as Array<{ id: string; requested_by: string }>;
+      expect(jobs).toHaveLength(1);
+      const events = (await connection.execute(
+        `select actor_id, action, entity_type, record_id, occurred_at
+           from phi_audit_event where record_id = ? and entity_type = 'VisitSummaryJob'`,
+        [jobs[0].id]
+      )) as Array<{
+        actor_id: string;
+        action: string;
+        entity_type: string;
+        record_id: string;
+        occurred_at: Date;
+      }>;
+      expect(events.map((event) => event.action)).toEqual(
+        expect.arrayContaining(['create', 'update'])
+      );
+      // The summary is written on behalf of whoever asked for it.
+      const written = events.find(
+        (event) =>
+          event.action === 'update' && event.actor_id === jobs[0].requested_by
+      );
+      expect(written?.occurred_at).toBeTruthy();
+    });
+
+    it('a summary job run twice asks the model once', async () => {
+      const visit = await createVisit();
+      await call('POST', `/visits/${visit.id}/summary`, { authorization });
+      const { ci, tokens } = await import('../bootstrapper');
+      const { VisitSummaryJob } = await import('../persistence/entities');
+      const { SummaryJobStatus } = await import('../domain/enum/summaryJobStatus.enum');
+      const em = setup.orm!.em.fork();
+      const job = await em.findOneOrFail(VisitSummaryJob, { visitId: visit.id });
+      const claim = () =>
+        setup.orm!.em
+          .fork()
+          .nativeUpdate(VisitSummaryJob, { id: job.id }, { status: SummaryJobStatus.RUNNING, attempts: 1 });
+      const service = (calls: { count: number }, fail: boolean) => {
+        const visits = ci.scopedResolver(tokens.VisitsService)({
+          context: { tenantId: CLINIC_A, actorId: 'test-user' }
+        }) as unknown as { clients: Record<string, unknown>; generateSummary: (id: string) => Promise<boolean> };
+        visits.clients = {
+          ...visits.clients,
+          models: () => ({
+            chat: {
+              completions: {
+                create: async () => {
+                  calls.count += 1;
+                  if (fail) throw new Error('the model must not be asked again');
+                  return { choices: [{ message: { content: 'You were seen today. Rest and drink fluids.' } }] };
+                }
+              }
+            }
+          })
+        };
+        return visits;
+      };
+
+      await claim();
+      const first = { count: 0 };
+      expect(await service(first, false).generateSummary(job.id)).toBe(true);
+      expect(first.count).toBe(1);
+
+      // The same job reclaimed after a stall, its answer already kept.
+      await claim();
+      const second = { count: 0 };
+      expect(await service(second, true).generateSummary(job.id)).toBe(true);
+      expect(second.count).toBe(0);
+    });
+  });
+
+  describe('retries and concurrent changes', () => {
+    it('returns the first visit when a booking is retried with the same Idempotency-Key', async () => {
+      const body = mockVisitData(patientId, 30);
+      const headers = { 'idempotency-key': 'booking-attempt-0001' };
+      const first = await call('POST', '/visits', { authorization, body, headers });
+      const retry = await call('POST', '/visits', { authorization, body, headers });
+      expect(first.status).toBe(201);
+      expect(retry.body.id).toBe(first.body.id);
+      const list = await call('GET', '/visits', { authorization });
+      expect(
+        list.body.filter((v: { id: string }) => v.id === first.body.id)
+      ).toHaveLength(1);
+    });
+
+    it('refuses a change made from a stale copy of the visit', async () => {
+      stubs.checkCodes.mockResolvedValue([]);
+      const visit = await createVisit();
+      const { ci, tokens } = await import('../bootstrapper');
+      const stale = ci.scopedResolver(tokens.VisitsService)({
+        context: { tenantId: CLINIC_A, actorId: 'test-user' }
+      });
+      // Someone completes it while another copy is about to cancel it.
+      await stale.readVisit(visit.id);
+      const done = await call('POST', `/visits/${visit.id}/complete`, {
+        authorization,
+        body: { clinicianNote: 'Seen.' }
+      });
+      expect(done.status).toBe(200);
+      await expect(stale.cancelVisit(visit.id)).rejects.toMatchObject({
+        status: 409
+      });
+    });
+  });
+
+  describe('health-record audit and minimum necessary', () => {
+    it('keeps the replaced clinical note in the record history, encrypted, matched by its audit event', async () => {
+      stubs.checkCodes.mockResolvedValue([]);
+      const visit = await createVisit(-1);
+      for (const clinicianNote of ['First note.', 'Second note.'])
+        await call('POST', `/visits/${visit.id}/complete`, {
+          authorization,
+          body: { clinicianNote, diagnosisCodes: [] }
+        });
+      const connection = setup.orm!.em.getConnection();
+      const audit = await connection.execute(
+        "select e.id, e.changed_fields, e.previous_values_digest from phi_audit_event e where e.record_id = ? and e.action = 'update' order by e.occurred_at",
+        [visit.id]
+      );
+      const noteChanges = audit.filter((row: { changed_fields: string[] }) =>
+        row.changed_fields.includes('clinicianNote')
+      );
+      expect(noteChanges).toHaveLength(2);
+      const history = await connection.execute(
+        'select audit_event_id, previous_values from phi_record_history where record_id = ?',
+        [visit.id]
+      );
+      const second = history.find(
+        (row: { audit_event_id: string }) => row.audit_event_id === noteChanges[1].id
+      );
+      expect(second.previous_values).toMatch(/^v4:/);
+      expect(JSON.stringify([audit, history])).not.toContain('First note.');
+
+      const { wrapEmWithTenantContext } =
+        await import('@forklaunch/core/persistence');
+      const { PhiRecordHistory } = await import('../persistence/entities');
+      const { previousValuesDigest } = await import('../domain/utils/phiAudit.util');
+      const em = wrapEmWithTenantContext(setup.orm!.em.fork(), CLINIC_A);
+      const row = await em.findOneOrFail(PhiRecordHistory, {
+        auditEventId: noteChanges[1].id
+      });
+      const values = row.previousValues.deanon;
+      expect(values).toMatchObject({ clinicianNote: 'First note.' });
+      expect(previousValuesDigest(row.auditEventId, values)).toBe(
+        noteChanges[1].previous_values_digest
+      );
+      expect(
+        previousValuesDigest(row.auditEventId, { ...values, clinicianNote: 'Edited.' })
+      ).not.toBe(noteChanges[1].previous_values_digest);
+    });
+
+    it('a viewer sees the visit without its health details', async () => {
+      const visit = await createVisit();
+      const viewer = await signIn(setup, CLINIC_A, 'viewer');
+      const read = await call('GET', `/visits/${visit.id}`, {
+        authorization: viewer
+      });
+      expect(read.status).toBe(200);
+      expect(read.body.reason).toBeUndefined();
+      expect(read.body.codes).toEqual([]);
+      const full = await call('GET', `/visits/${visit.id}`, { authorization });
+      expect(full.body.reason).toBe(mockVisitData(patientId).reason);
+    });
+
+    it('refuses an over-long reason', async () => {
+      const response = await call('POST', '/visits', {
+        authorization,
+        body: { ...mockVisitData(patientId), reason: 'x'.repeat(2_001) }
+      });
+      expect(response.status).toBe(400);
     });
   });
 });

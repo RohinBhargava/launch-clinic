@@ -11,10 +11,20 @@
           "type": "http",
           "scheme": "bearer",
           "bearerFormat": "JWT"
+        },
+        "ForkLaunchHmac-Authorization": {
+          "type": "apiKey",
+          "in": "header",
+          "name": "Authorization",
+          "description": "ForkLaunch HMAC authentication"
         }
       }
     },
     "tags": [
+      {
+        "name": "health",
+        "description": "Health Operations"
+      },
       {
         "name": "reminders",
         "description": "Reminders Operations"
@@ -30,6 +40,150 @@
     ],
     "servers": [],
     "paths": {
+      "/health/ready": {
+        "get": {
+          "tags": [
+            "health"
+          ],
+          "summary": "Readiness: Ready when the database answers within 2 seconds; 503 otherwise",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "service": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "status": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "checks": {
+                        "type": [
+                          "object"
+                        ],
+                        "additionalProperties": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "service",
+                      "status",
+                      "checks"
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "Service Unavailable",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "service": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "status": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "checks": {
+                        "type": [
+                          "object"
+                        ],
+                        "additionalProperties": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "service",
+                      "status",
+                      "checks"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "health.readiness"
+        }
+      },
       "/reminders": {
         "get": {
           "tags": [
@@ -87,6 +241,27 @@
                           "example": 123
                         },
                         "createdAt": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        },
+                        "nextAttemptAt": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        },
+                        "deadLetteredAt": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        },
+                        "lastError": {
                           "type": [
                             "string"
                           ],
@@ -181,131 +356,11 @@
           "operationId": "reminders.listReminderJobs",
           "security": [
             {
-              "Authorization": []
+              "ForkLaunchHmac-Authorization": []
             }
           ],
-          "x-forklaunch-operation": {
-            "clientPath": [
-              "reminders",
-              "remindersListReminderJobs"
-            ],
-            "format": "forklaunch.sdk-operation.v1",
-            "method": "GET",
-            "operation": "remindersListReminderJobs",
-            "path": "/reminders",
-            "requestContentType": "application/json",
-            "requestKind": "json",
-            "requestSchema": true,
-            "responseHeaders": {},
-            "responseKinds": {
-              "200:application/json": "json",
-              "400:text/plain": "text",
-              "401:text/plain": "text",
-              "403:text/plain": "text",
-              "404:text/plain": "text",
-              "500:text/plain": "text"
-            },
-            "responseSchemas": {
-              "200:application/json": {
-                "items": {
-                  "properties": {
-                    "createdAt": {
-                      "example": "a string",
-                      "title": "String",
-                      "type": [
-                        "string"
-                      ]
-                    },
-                    "id": {
-                      "example": "a string",
-                      "title": "String",
-                      "type": [
-                        "string"
-                      ]
-                    },
-                    "organizationId": {
-                      "example": "a string",
-                      "title": "String",
-                      "type": [
-                        "string"
-                      ]
-                    },
-                    "processed": {
-                      "example": true,
-                      "title": "Boolean",
-                      "type": [
-                        "boolean"
-                      ]
-                    },
-                    "retryCount": {
-                      "example": 123,
-                      "title": "Number",
-                      "type": [
-                        "number"
-                      ]
-                    },
-                    "visitId": {
-                      "example": "a string",
-                      "title": "String",
-                      "type": [
-                        "string"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "visitId",
-                    "organizationId",
-                    "processed",
-                    "retryCount",
-                    "createdAt"
-                  ],
-                  "type": [
-                    "object"
-                  ]
-                },
-                "type": [
-                  "array"
-                ]
-              },
-              "400:text/plain": {
-                "example": "a string",
-                "title": "String",
-                "type": [
-                  "string"
-                ]
-              },
-              "401:text/plain": {
-                "example": "a string",
-                "title": "String",
-                "type": [
-                  "string"
-                ]
-              },
-              "403:text/plain": {
-                "example": "a string",
-                "title": "String",
-                "type": [
-                  "string"
-                ]
-              },
-              "404:text/plain": {
-                "example": "a string",
-                "title": "String",
-                "type": [
-                  "string"
-                ]
-              },
-              "500:text/plain": {
-                "example": "a string",
-                "title": "String",
-                "type": [
-                  "string"
-                ]
-              }
-            },
-            "router": "reminders",
-            "service": "reminders"
+          "x-forklaunch-auth": {
+            "scheme": "hmac"
           }
         },
         "post": {
@@ -432,15 +487,26 @@
                       "type": [
                         "string"
                       ],
-                      "title": "String",
-                      "example": "a string"
+                      "format": "uuid",
+                      "title": "UUID",
+                      "pattern": "^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$",
+                      "example": "a8b2c3d4-e5f6-g7h8-i9j0-k1l2m3n4o5p6"
                     },
                     "organizationId": {
                       "type": [
                         "string"
                       ],
-                      "title": "String",
-                      "example": "a string"
+                      "format": "uuid",
+                      "title": "UUID",
+                      "pattern": "^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$",
+                      "example": "a8b2c3d4-e5f6-g7h8-i9j0-k1l2m3n4o5p6"
+                    },
+                    "resend": {
+                      "type": [
+                        "boolean"
+                      ],
+                      "title": "Boolean",
+                      "example": true
                     }
                   },
                   "required": [
@@ -453,118 +519,328 @@
           },
           "security": [
             {
-              "Authorization": []
+              "ForkLaunchHmac-Authorization": []
             }
           ],
-          "x-forklaunch-operation": {
-            "clientPath": [
-              "reminders",
-              "remindersEnqueueReminder"
-            ],
-            "format": "forklaunch.sdk-operation.v1",
-            "method": "POST",
-            "operation": "remindersEnqueueReminder",
-            "path": "/reminders",
-            "requestContentType": "application/json",
-            "requestKind": "json",
-            "requestSchema": {
-              "properties": {
-                "organizationId": {
-                  "example": "a string",
-                  "title": "String",
-                  "type": [
-                    "string"
-                  ]
-                },
-                "visitId": {
-                  "example": "a string",
-                  "title": "String",
-                  "type": [
-                    "string"
-                  ]
-                }
-              },
-              "required": [
-                "visitId",
-                "organizationId"
-              ],
-              "type": [
-                "object"
-              ]
-            },
-            "responseHeaders": {},
-            "responseKinds": {
-              "200:application/json": "json",
-              "400:text/plain": "text",
-              "401:text/plain": "text",
-              "403:text/plain": "text",
-              "404:text/plain": "text",
-              "500:text/plain": "text"
-            },
-            "responseSchemas": {
-              "200:application/json": {
-                "properties": {
-                  "queued": {
-                    "example": true,
-                    "title": "Boolean",
+          "x-forklaunch-auth": {
+            "scheme": "hmac"
+          }
+        }
+      },
+      "/reminders/dead-letter": {
+        "get": {
+          "tags": [
+            "reminders"
+          ],
+          "summary": "List Dead-Lettered Reminder Jobs: Lists reminder jobs that exhausted their retries or failed permanently",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
                     "type": [
-                      "boolean"
-                    ]
-                  },
-                  "visitId": {
-                    "example": "a string",
-                    "title": "String",
-                    "type": [
-                      "string"
-                    ]
+                      "array"
+                    ],
+                    "items": {
+                      "type": [
+                        "object"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        },
+                        "visitId": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        },
+                        "organizationId": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        },
+                        "processed": {
+                          "type": [
+                            "boolean"
+                          ],
+                          "title": "Boolean",
+                          "example": true
+                        },
+                        "retryCount": {
+                          "type": [
+                            "number"
+                          ],
+                          "title": "Number",
+                          "example": 123
+                        },
+                        "createdAt": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        },
+                        "nextAttemptAt": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        },
+                        "deadLetteredAt": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        },
+                        "lastError": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "visitId",
+                        "organizationId",
+                        "processed",
+                        "retryCount",
+                        "createdAt"
+                      ]
+                    }
                   }
-                },
-                "required": [
-                  "visitId",
-                  "queued"
-                ],
-                "type": [
-                  "object"
-                ]
-              },
-              "400:text/plain": {
-                "example": "a string",
-                "title": "String",
-                "type": [
-                  "string"
-                ]
-              },
-              "401:text/plain": {
-                "example": "a string",
-                "title": "String",
-                "type": [
-                  "string"
-                ]
-              },
-              "403:text/plain": {
-                "example": "a string",
-                "title": "String",
-                "type": [
-                  "string"
-                ]
-              },
-              "404:text/plain": {
-                "example": "a string",
-                "title": "String",
-                "type": [
-                  "string"
-                ]
-              },
-              "500:text/plain": {
-                "example": "a string",
-                "title": "String",
-                "type": [
-                  "string"
-                ]
+                }
               }
             },
-            "router": "reminders",
-            "service": "reminders"
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "reminders.listDeadLetteredJobs",
+          "security": [
+            {
+              "ForkLaunchHmac-Authorization": []
+            }
+          ],
+          "x-forklaunch-auth": {
+            "scheme": "hmac"
+          }
+        }
+      },
+      "/reminders/dead-letter/{id}/requeue": {
+        "post": {
+          "tags": [
+            "reminders"
+          ],
+          "summary": "Requeue Reminder Job: Moves one dead-lettered reminder job back onto the queue",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": [
+                  "string"
+                ],
+                "format": "uuid",
+                "title": "UUID",
+                "pattern": "^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$",
+                "example": "a8b2c3d4-e5f6-g7h8-i9j0-k1l2m3n4o5p6"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "requeued": {
+                        "type": [
+                          "boolean"
+                        ],
+                        "title": "Boolean",
+                        "example": true
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "requeued"
+                    ]
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "operationId": "reminders.requeueReminderJob",
+          "security": [
+            {
+              "ForkLaunchHmac-Authorization": []
+            }
+          ],
+          "x-forklaunch-auth": {
+            "scheme": "hmac"
           }
         }
       },
@@ -660,6 +936,7 @@
               }
             }
           },
+          "operationId": "platformEvents.receivePlatformEvent",
           "requestBody": {
             "required": false,
             "content": {
@@ -678,7 +955,7 @@
           "tags": [
             "compliance"
           ],
-          "summary": "EraseUserData: Erases all PII/PHI/PCI data for a user (GDPR Art. 17)",
+          "summary": "EraseUserData: Erases a user's PII/PHI/PCI data in the caller's clinic, with cached copies (GDPR Art. 17)",
           "parameters": [
             {
               "name": "userId",
@@ -688,8 +965,7 @@
                 "type": [
                   "string"
                 ],
-                "title": "String",
-                "example": "a string"
+                "maxLength": 64
               }
             }
           ],
@@ -790,13 +1066,44 @@
             "500": {
               "description": "Internal Server Error",
               "content": {
-                "text/plain": {
+                "application/json": {
                   "schema": {
                     "type": [
-                      "string"
+                      "object"
                     ],
-                    "title": "String",
-                    "example": "a string"
+                    "properties": {
+                      "message": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "referenceId": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "incompleteEntities": {
+                        "type": [
+                          "array"
+                        ],
+                        "items": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "message",
+                      "referenceId",
+                      "incompleteEntities"
+                    ]
                   }
                 }
               }
@@ -808,96 +1115,30 @@
               "Authorization": []
             }
           ],
-          "x-forklaunch-operation": {
-            "clientPath": [
-              "compliance",
-              "complianceEraseUserData"
+          "x-forklaunch-auth": {
+            "scheme": "jwt",
+            "allowedRoles": [
+              "system"
             ],
-            "format": "forklaunch.sdk-operation.v1",
-            "method": "DELETE",
-            "operation": "complianceEraseUserData",
-            "path": "/compliance/erase/{userId}",
-            "requestContentType": "application/json",
-            "requestKind": "json",
-            "requestSchema": true,
-            "responseHeaders": {},
-            "responseKinds": {
-              "200:application/json": "json",
-              "400:text/plain": "text",
-              "401:text/plain": "text",
-              "403:text/plain": "text",
-              "404:text/plain": "text",
-              "500:text/plain": "text"
-            },
-            "responseSchemas": {
-              "200:application/json": {
-                "properties": {
-                  "entitiesAffected": {
-                    "items": {
-                      "example": "a string",
-                      "title": "String",
-                      "type": [
-                        "string"
-                      ]
-                    },
-                    "type": [
-                      "array"
-                    ]
-                  },
-                  "recordsDeleted": {
-                    "example": 123,
-                    "title": "Number",
-                    "type": [
-                      "number"
-                    ]
-                  }
-                },
-                "required": [
-                  "entitiesAffected",
-                  "recordsDeleted"
-                ],
-                "type": [
-                  "object"
-                ]
+            "sessionSchema": {
+              "type": [
+                "object"
+              ],
+              "properties": {
+                "activeOrganizationId": {
+                  "type": [
+                    "string"
+                  ],
+                  "format": "uuid",
+                  "title": "UUID",
+                  "pattern": "^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$",
+                  "example": "a8b2c3d4-e5f6-g7h8-i9j0-k1l2m3n4o5p6"
+                }
               },
-              "400:text/plain": {
-                "example": "a string",
-                "title": "String",
-                "type": [
-                  "string"
-                ]
-              },
-              "401:text/plain": {
-                "example": "a string",
-                "title": "String",
-                "type": [
-                  "string"
-                ]
-              },
-              "403:text/plain": {
-                "example": "a string",
-                "title": "String",
-                "type": [
-                  "string"
-                ]
-              },
-              "404:text/plain": {
-                "example": "a string",
-                "title": "String",
-                "type": [
-                  "string"
-                ]
-              },
-              "500:text/plain": {
-                "example": "a string",
-                "title": "String",
-                "type": [
-                  "string"
-                ]
-              }
-            },
-            "router": "compliance",
-            "service": "reminders"
+              "required": [
+                "activeOrganizationId"
+              ]
+            }
           }
         }
       },
@@ -906,7 +1147,7 @@
           "tags": [
             "compliance"
           ],
-          "summary": "ExportUserData: Exports all PII/PHI/PCI data for a user (GDPR Art. 20)",
+          "summary": "ExportUserData: Exports a user's PII/PHI/PCI data in the caller's clinic (GDPR Art. 20)",
           "parameters": [
             {
               "name": "userId",
@@ -916,8 +1157,7 @@
                 "type": [
                   "string"
                 ],
-                "title": "String",
-                "example": "a string"
+                "maxLength": 64
               }
             }
           ],
@@ -1012,13 +1252,44 @@
             "500": {
               "description": "Internal Server Error",
               "content": {
-                "text/plain": {
+                "application/json": {
                   "schema": {
                     "type": [
-                      "string"
+                      "object"
                     ],
-                    "title": "String",
-                    "example": "a string"
+                    "properties": {
+                      "message": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "referenceId": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
+                      },
+                      "incompleteEntities": {
+                        "type": [
+                          "array"
+                        ],
+                        "items": {
+                          "type": [
+                            "string"
+                          ],
+                          "title": "String",
+                          "example": "a string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "message",
+                      "referenceId",
+                      "incompleteEntities"
+                    ]
                   }
                 }
               }
@@ -1030,90 +1301,30 @@
               "Authorization": []
             }
           ],
-          "x-forklaunch-operation": {
-            "clientPath": [
-              "compliance",
-              "complianceExportUserData"
+          "x-forklaunch-auth": {
+            "scheme": "jwt",
+            "allowedRoles": [
+              "system"
             ],
-            "format": "forklaunch.sdk-operation.v1",
-            "method": "GET",
-            "operation": "complianceExportUserData",
-            "path": "/compliance/export/{userId}",
-            "requestContentType": "application/json",
-            "requestKind": "json",
-            "requestSchema": true,
-            "responseHeaders": {},
-            "responseKinds": {
-              "200:application/json": "json",
-              "400:text/plain": "text",
-              "401:text/plain": "text",
-              "403:text/plain": "text",
-              "404:text/plain": "text",
-              "500:text/plain": "text"
-            },
-            "responseSchemas": {
-              "200:application/json": {
-                "properties": {
-                  "entities": {
-                    "additionalProperties": {},
-                    "type": [
-                      "object"
-                    ]
-                  },
-                  "userId": {
-                    "example": "a string",
-                    "title": "String",
-                    "type": [
-                      "string"
-                    ]
-                  }
-                },
-                "required": [
-                  "userId",
-                  "entities"
-                ],
-                "type": [
-                  "object"
-                ]
+            "sessionSchema": {
+              "type": [
+                "object"
+              ],
+              "properties": {
+                "activeOrganizationId": {
+                  "type": [
+                    "string"
+                  ],
+                  "format": "uuid",
+                  "title": "UUID",
+                  "pattern": "^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$",
+                  "example": "a8b2c3d4-e5f6-g7h8-i9j0-k1l2m3n4o5p6"
+                }
               },
-              "400:text/plain": {
-                "example": "a string",
-                "title": "String",
-                "type": [
-                  "string"
-                ]
-              },
-              "401:text/plain": {
-                "example": "a string",
-                "title": "String",
-                "type": [
-                  "string"
-                ]
-              },
-              "403:text/plain": {
-                "example": "a string",
-                "title": "String",
-                "type": [
-                  "string"
-                ]
-              },
-              "404:text/plain": {
-                "example": "a string",
-                "title": "String",
-                "type": [
-                  "string"
-                ]
-              },
-              "500:text/plain": {
-                "example": "a string",
-                "title": "String",
-                "type": [
-                  "string"
-                ]
-              }
-            },
-            "router": "compliance",
-            "service": "reminders"
+              "required": [
+                "activeOrganizationId"
+              ]
+            }
           }
         }
       }

@@ -29,6 +29,8 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
+    "@vitest/coverage-v8": "5.1.2",
+    "esbuild": "0.25.12",
     "globals": "^17.14.0",
     "husky": "^9.1.7",
     "lint-staged": "^15.4.3",
@@ -39,8 +41,7 @@
     "ts-node": "^10.9.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.1",
-    "esbuild": "0.25.12"
+    "vitest": "^5.1.1"
   },
   "packageManager": "pnpm@11.28.7"
 }

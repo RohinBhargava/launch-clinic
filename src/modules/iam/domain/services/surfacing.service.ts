@@ -14,6 +14,9 @@ import {
   type AuthorizationScope
 } from '../utils/authorizationScope.util';
 
+/** A role is defined by one row per organization; more is never read. */
+const MAX_ROLE_DEFINITIONS = 100;
+
 export class SurfacingService {
   constructor(private readonly em: EntityManager) {}
 
@@ -37,7 +40,7 @@ export class SurfacingService {
         activeOrganizationId: scope.organizationId,
         expiresAt: { $gt: new Date() }
       },
-      { refresh: true }
+      { refresh: true, fields: ['id'] }
     );
     if (!session) return null;
     return this.em.findOne(
@@ -65,7 +68,7 @@ export class SurfacingService {
         organizationId: scope.organizationId,
         role: member.role
       },
-      { refresh: true }
+      { refresh: true, fields: ['permission'], limit: MAX_ROLE_DEFINITIONS }
     );
     return orgRoles.map((row) => row.permission);
   }

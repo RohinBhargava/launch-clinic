@@ -8,6 +8,7 @@ import { visitsContract } from '../contracts/visits.contract';
 import { forklaunchRouter, schemaValidator } from '@launch-clinic/core';
 import {
   listVisits,
+  listPatientVisits,
   getVisit,
   createVisit,
   cancelVisit,
@@ -33,6 +34,10 @@ export const visitsRouter = forklaunchRouter(
 export const listVisitsRoute = visitsRouter.get(
   visitsContract.listVisits.path,
   listVisits
+);
+export const listPatientVisitsRoute = visitsRouter.post(
+  visitsContract.listPatientVisits.path,
+  listPatientVisits
 );
 export const getVisitRoute = visitsRouter.get(
   visitsContract.getVisit.path,

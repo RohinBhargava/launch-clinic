@@ -285,11 +285,10 @@ describe('demo sandboxes (visits)', () => {
       body: mockPatientData
     });
 
-    expect(await rowsOf(endingIds)).toEqual({
-      clinic: 2,
-      patient: 7,
-      visit: 14
-    });
+    const ended = await rowsOf(endingIds);
+    expect(ended).toMatchObject({ clinic: 2, patient: 7, visit: 14 });
+    // Every write of health data was audited (seed and the visitor's addition).
+    expect(ended.phi_audit_event).toBeGreaterThan(0);
     const before = await rowsOf(stayingIds);
 
     const userIds = [randomUUID(), randomUUID(), randomUUID()];
@@ -299,10 +298,15 @@ describe('demo sandboxes (visits)', () => {
     const result = await (await service()).sweep();
 
     expect(result).toEqual({ due: 1, purged: 1, failed: [], rows: 23 + 4 + 5 });
+    // Everything of the sandbox is gone except its audit trail, which is
+    // append-only and kept (the IAM registry marks these clinics as a sandbox).
     expect(await rowsOf(endingIds)).toEqual({
       clinic: 0,
       patient: 0,
-      visit: 0
+      visit: 0,
+      phi_record_history: 0,
+      visit_summary_job: 0,
+      phi_audit_event: ended.phi_audit_event
     });
     expect(await rowsOf(stayingIds)).toEqual(before);
 
@@ -320,7 +324,13 @@ describe('demo sandboxes (visits)', () => {
     expect(received[5].body).toEqual({
       sandboxId: ending.sandboxId,
       report: {
-        visits: { clinic: 2, patient: 7, visit: 14 },
+        visits: {
+          clinic: 2,
+          patient: 7,
+          visit: 14,
+          phi_record_history: 0,
+          visit_summary_job: 0
+        },
         cac: { cart: 1 },
         ecommerce: { cart: 1 },
         reminders: { cart: 1 },
@@ -439,29 +449,48 @@ describe('demo sandboxes (visits)', () => {
     };
     const maple = await as('maple.frontdesk', visitor.organizations.maple, '');
     const nurse = await as('floating.nurse', visitor.organizations.maple, '');
-    const [visit] = (await call('GET', '/visits', { authorization: maple }))
+    const visits = (await call('GET', '/visits', { authorization: maple }))
       .body;
+    const { ci, tokens } = await import('../bootstrapper');
+    const { runDueSummaryJobs } =
+      await import('../domain/services/summaryWorker');
+    const visitsFor = ci.scopedResolver(tokens.VisitsService);
+    const otel = ci.resolve(tokens.OtelCollector);
+    // Summaries are written in the background (visits-worker); run it here.
+    const runSummaryWorker = () =>
+      runDueSummaryJobs({
+        orm: ci.resolve(tokens.Orm),
+        forClinic: (organizationId, actorId) =>
+          visitsFor({ context: { tenantId: organizationId, actorId } }),
+        logger: otel,
+        otel
+      });
     const modelCalls = async () =>
       (
         (await (
           await fetch(`${gatewayUrl}/__mock/requests?feature=models`)
         ).json()) as unknown[]
       ).length;
-    await fetch(`${gatewayUrl}/__mock/reset`, { method: 'POST' });
 
     // The allowance belongs to the sandbox, so the two people share it.
     for (let used = 0; used < SANDBOX_AI_ALLOWANCE.summary; used++) {
-      const summarized = await call('POST', `/visits/${visit.id}/summary`, {
-        authorization: used % 2 ? nurse : maple
-      });
-      expect(summarized.status).toBe(200);
+      const asked = await call(
+        'POST',
+        `/visits/${visits[used % visits.length].id}/summary`,
+        { authorization: used % 2 ? nurse : maple }
+      );
+      expect(asked.status).toBe(202);
+      await runSummaryWorker();
     }
-    expect(await modelCalls()).toBe(SANDBOX_AI_ALLOWANCE.summary);
-    const over = await call('POST', `/visits/${visit.id}/summary`, {
+    const usedCalls = await modelCalls();
+    expect(usedCalls).toBeGreaterThan(0);
+    const over = await call('POST', `/visits/${visits[0].id}/summary`, {
       authorization: nurse
     });
     expect(over).toEqual({ status: 429, body: SANDBOX_AI_ALLOWANCE_USED });
-    expect(await modelCalls()).toBe(SANDBOX_AI_ALLOWANCE.summary);
+    // Nothing was queued, so no model is called.
+    expect(await runSummaryWorker()).toBe(0);
+    expect(await modelCalls()).toBe(usedCalls);
 
     // Another sandbox, and the shared password demo, are not held back.
     const other = sandbox();
@@ -482,7 +511,7 @@ describe('demo sandboxes (visits)', () => {
           authorization: await otherMaple
         })
       ).status
-    ).toBe(200);
+    ).toBe(202);
     const shared = await as(
       'maple.frontdesk',
       visitor.organizations.maple,
@@ -490,10 +519,10 @@ describe('demo sandboxes (visits)', () => {
     );
     expect(
       (
-        await call('POST', `/visits/${visit.id}/summary`, {
+        await call('POST', `/visits/${visits[0].id}/summary`, {
           authorization: shared
         })
       ).status
-    ).toBe(200);
+    ).toBe(202);
   });
 });

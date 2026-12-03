@@ -110,7 +110,8 @@ services:
     command: -m 64
   grafana:
     image: grafana/grafana:12.3.1
-    environment: {}
+    environment:
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-http://gateway-mock:8080/__alerts}
     ports:
     - 127.0.0.1:3000:3000
     networks:
@@ -118,6 +119,7 @@ services:
     volumes:
     - ./src/modules/monitoring/grafana-provisioning/datasources:/etc/grafana/provisioning/datasources
     - ./src/modules/monitoring/grafana-provisioning/dashboards:/etc/grafana/provisioning/dashboards
+    - ./src/modules/monitoring/grafana-provisioning/alerting:/etc/grafana/provisioning/alerting
     healthcheck:
       test:
       - CMD
@@ -151,7 +153,7 @@ services:
     command: --config=/etc/otel-collector-config.yaml
   redis:
     container_name: launch-clinic-redis
-    image: redis/redis-stack-server:latest
+    image: redis/redis-stack-server:7.4.0-v8@sha256:798ab84d9f266936b034ab11c4d04a2b8e4b441884c5aa7d17ac951eefdf742a
     restart: always
     environment: {}
     ports:
@@ -170,7 +172,7 @@ services:
   postgresql:
     hostname: postgresql
     container_name: launch-clinic-postgresql
-    image: postgres:latest
+    image: postgres:18.3@sha256:7e32e9833a6fb1c92c32552794cb6ed569d51b445a54907d35fc112ef39684db
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgresql
@@ -268,6 +270,7 @@ services:
       ENCRYPTION_KEY: 7BWeNminCrRlLxMpVrObGG9/S/js5Xtw2icdASiPuTY=
       HMAC_SECRET_KEY: ${HMAC_SECRET_KEY:?Set the shared service key in .env (./dev.sh env writes it)}
       JWKS_PUBLIC_KEY_URL: http://iam:8000/api/auth/jwks
+      IAM_URL: http://iam:8000
       REDIS_URL: redis://redis:6379/1
       DB_NAME: launch-clinic-ecommerce-dev
       DB_HOST: postgresql
@@ -665,7 +668,7 @@ services:
     - --enable-source-maps
     - /app/visits/production/migrate.mjs
   postgresql-provision:
-    image: postgres:latest
+    image: postgres:18.3@sha256:7e32e9833a6fb1c92c32552794cb6ed569d51b445a54907d35fc112ef39684db
     restart: no
     depends_on:
       postgresql:

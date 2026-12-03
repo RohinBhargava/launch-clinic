@@ -5,7 +5,11 @@
  */
 
 import { sqlBaseProperties } from '@launch-clinic/core';
-import { defineComplianceEntity, fp } from '@forklaunch/core/persistence';
+import {
+  defineComplianceEntity,
+  fp,
+  RetentionDuration
+} from '@forklaunch/core/persistence';
 import { Claim } from './claim.entity';
 import { Encounter } from './encounter.entity';
 import { Insurance } from './insurance.entity';
@@ -18,20 +22,21 @@ export const Patient = defineComplianceEntity({
   properties: {
     ...sqlBaseProperties,
     organizationId: fp.uuid().compliance('none'),
-    // Internal surrogate identifier — used as the reference everywhere in
-    // the domain model instead of SSN, per HIPAA "minimum necessary" (§4).
-    // Unique per organization (see `uniques` below), not globally: an MRN
-    // is only unique within the hospital/clinic that issued it.
-    //
-    // compliance('none'), deliberately, though an MRN is HIPAA Safe Harbor
-    // identifier #8: it's the join key every query in this module (and the
-    // (organizationId, mrn) uniqueness above) needs unencrypted, and it's
-    // also excluded from ComplianceDataService's export by this same
-    // classification. If plaintext-for-lookup ever needs to be
-    // reconsidered, that's a real trade-off to revisit here, not an
-    // oversight. Recorded per plan/cac/ §4's compliance-classification
-    // review.
-    mrn: fp.string().compliance('none'),
+    // The patient's identifier from the system that recorded the encounter
+    // (the visits service sends its patient id). A medical record number is
+    // a HIPAA identifier, so it is stored encrypted. Lookups and the
+    // (organizationId, mrn) uniqueness below use its blind index (mrn_idx),
+    // which is keyed per organization.
+    // Nullable until the contract step: rows the previous release writes during
+    // the rollout have only the legacy column until the backfill runs again.
+    mrn: fp
+      .string()
+      .nullable()
+      .fieldName('mrn_sealed')
+      .compliance('phi', { queryable: true }),
+    // The plaintext column the previous release reads, kept up to date until
+    // the contract step drops it (expand/contract; LegacyPlaintextSubscriber).
+    legacyMrn: fp.string().nullable().fieldName('mrn').compliance('none'),
     // Launch Clinic: name and date of birth are optional. This module only
     // checks codes and never submits a claim, so the visits service records
     // an encounter with the patient's reference alone (minimum necessary)
@@ -55,7 +60,18 @@ export const Patient = defineComplianceEntity({
   },
   // On the entity, not only in migrations/: a scaffolded app generates its
   // schema from the entities, so this is the source of truth.
-  uniques: [{ properties: ['organizationId', 'mrn'] }],
+  uniques: [
+    { properties: ['organizationId', 'mrn'] },
+    // The previous release's uniqueness, on the plaintext column; dropped by
+    // the contract step.
+    { properties: ['organizationId', 'legacyMrn'] }
+  ],
+  // Claims and the records behind them are kept seven years (CMS record
+  // retention), then the patient's identifying fields are cleared.
+  retention: {
+    duration: RetentionDuration.years(7),
+    action: 'anonymize'
+  },
   // Compliance data service resolves erase/export requests by treating the
   // Patient record itself as the "user" — see registrations.ts.
   userIdField: 'id'

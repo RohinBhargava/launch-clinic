@@ -4,6 +4,8 @@
  * sample diagnosis codes with the module's own loader. Codes already in the
  * table are kept, so a full CDC release loaded by hand stays.
  */
+import { wrapEmWithTenantContext } from '@forklaunch/core/persistence';
+import type { EntityManager } from '@mikro-orm/postgresql';
 
 import { Readable } from 'node:stream';
 import {
@@ -21,6 +23,7 @@ import { loadIcd10Codes } from '../../persistence/etl/icd10.loader';
 const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
 const orm = ci.resolve(tokens.Orm);
 const HMAC_SECRET_KEY = ci.resolve(tokens.HMAC_SECRET_KEY);
+const HMAC_NONCE_STORE = ci.resolve(tokens.HmacNonceStore);
 
 export const seedDemo = handlers.post(
   schemaValidator,
@@ -29,12 +32,20 @@ export const seedDemo = handlers.post(
     name: 'Seed Demo',
     access: 'internal',
     summary: 'Loads the sample ICD-10-CM diagnosis codes of the demo',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
     body: { restore: optional(boolean) },
     responses: { 200: { diagnosisCodes: number } }
   },
   async (_req, res) => {
-    const loader = new CodeSetLoaderService(orm.em.fork(), openTelemetryCollector);
+    const loader = new CodeSetLoaderService(
+      wrapEmWithTenantContext(orm.em.fork(), undefined) as EntityManager,
+      openTelemetryCollector
+    );
     const result = await loadIcd10Codes(
       loader,
       Readable.from([DEMO_ICD10_CODES]),

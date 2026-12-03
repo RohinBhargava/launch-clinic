@@ -13,8 +13,8 @@ export const Remittance = defineComplianceEntity({
   name: 'Remittance',
   properties: {
     ...sqlBaseProperties,
-    organizationId: fp.uuid().compliance('none'),
-    claim: () => fp.manyToOne(Claim).deleteRule('cascade').updateRule('cascade'),
+    organizationId: fp.uuid().index().compliance('none'),
+    claim: () => fp.manyToOne(Claim).deleteRule('cascade').updateRule('cascade').index(),
     // numeric(12,2) for the same reason as Charge.amount — this is the
     // paid figure reconciled against the claim's charges.
     paidAmount: fp.decimal('number').precision(12).scale(2).compliance('none'),

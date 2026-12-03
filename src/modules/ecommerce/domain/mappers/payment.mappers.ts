@@ -41,7 +41,11 @@ const PaymentEntityMapper = responseMapper({
   entity: Payment,
   mapperDefinition: {
     toDto: async (entity) => ({
-      ...entity,
+      id: entity.id,
+      orderId: entity.orderId,
+      amountCents: entity.amountCents,
+      currency: entity.currency,
+      status: entity.status,
       providerRef: entity.providerRef ?? undefined
     })
   }

@@ -16,7 +16,7 @@
     "build": "tsc --noEmit"
   },
   "devDependencies": {
-    "typescript": "5.9.3",
-    "@forklaunch/universal-sdk": "~1.4.1"
+    "typescript": "^7.0.2",
+    "@forklaunch/universal-sdk": "~1.4.2"
   }
 }

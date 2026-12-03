@@ -15,13 +15,13 @@ import { OrderSchemas, PaymentSchemas } from '.';
  * of their controllers (see catalogImport.schema.ts for the same pattern).
  */
 export const ShippingAddressSchema = {
-  name: string,
-  line1: string,
-  line2: optional(string),
-  city: string,
-  state: string,
-  postalCode: string,
-  country: string
+  name: string.max(200),
+  line1: string.max(200),
+  line2: optional(string.max(200)),
+  city: string.max(100),
+  state: string.max(100),
+  postalCode: string.max(20),
+  country: string.max(100)
 };
 
 /**

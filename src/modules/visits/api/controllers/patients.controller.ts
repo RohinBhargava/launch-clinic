@@ -3,11 +3,16 @@
  * File: patients.controller.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
+import {
+  toLimitedPatientDto,
+  toPatientDto
+} from '../../domain/services/patients.service';
 
 import { bindRuntimeAuth, handlers, schemaValidator } from '@launch-clinic/core';
 import { patientsContract } from '../contracts/patients.contract';
 import { ci, tokens } from '../../bootstrapper';
 import { ClinicError } from '../../domain/utils/clinicError.util';
+import { seesFullHealthRecord } from '../../domain/utils/callerRoles.util';
 
 //! resolve the dependencies
 // serviceFactory returns a new service instance on demand. The `tenantId` it is
@@ -24,13 +29,19 @@ export const listPatients = handlers.get(
     jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL
   }),
   async (req, res) => {
-    res
-      .status(200)
-      .json(
+    try {
+      res.status(200).json(
         await serviceFactory({
-          context: { tenantId: req.session.activeOrganizationId }
-        }).listPatients()
+          context: {
+            tenantId: req.session.activeOrganizationId,
+            actorId: req.session.sub
+          }
+        }).listPatients(req.query)
       );
+    } catch (error) {
+      if (!(error instanceof ClinicError)) throw error;
+      res.status(error.status).send(error.message);
+    }
   }
 );
 
@@ -42,13 +53,47 @@ export const getPatient = handlers.get(
   }),
   async (req, res) => {
     const patient = await serviceFactory({
-      context: { tenantId: req.session.activeOrganizationId }
-    }).getPatient(req.params.id);
+      context: {
+        tenantId: req.session.activeOrganizationId,
+        actorId: req.session.sub
+      }
+    }).readPatient(req.params.id);
     if (!patient) {
       res.status(404).send('Patient not found');
       return;
     }
-    res.status(200).json(patient);
+    // Minimum necessary: editors and above get the whole record; viewers get
+    // the patient's name without contact details, date of birth or notes.
+    const forRole = seesFullHealthRecord(req)
+      ? toPatientDto
+      : toLimitedPatientDto;
+    res.status(200).json(forRole(patient));
+  }
+);
+
+export const readPatientRecord = handlers.post(
+  schemaValidator,
+  patientsContract.readPatientRecord.path,
+  bindRuntimeAuth(patientsContract.readPatientRecord.details, {
+    jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL
+  }),
+  async (req, res) => {
+    const patient = await serviceFactory({
+      context: {
+        tenantId: req.session.activeOrganizationId,
+        actorId: req.session.sub
+      }
+    }).readPatient(req.body.id);
+    if (!patient) {
+      res.status(404).send('Patient not found');
+      return;
+    }
+    // Minimum necessary: editors and above get the whole record; viewers get
+    // the patient's name without contact details, date of birth or notes.
+    const forRole = seesFullHealthRecord(req)
+      ? toPatientDto
+      : toLimitedPatientDto;
+    res.status(200).json(forRole(patient));
   }
 );
 
@@ -60,17 +105,42 @@ export const createPatient = handlers.post(
   }),
   async (req, res) => {
     const organizationId = req.session.activeOrganizationId;
+    const forRole = seesFullHealthRecord(req)
+      ? toPatientDto
+      : toLimitedPatientDto;
     try {
-      res
-        .status(201)
-        .json(
-          await serviceFactory({
-            context: { tenantId: organizationId }
-          }).createPatient(organizationId, req.body)
-        );
+      const patient = await serviceFactory({
+        context: { tenantId: organizationId, actorId: req.session.sub }
+      }).createPatient(
+        organizationId,
+        req.body,
+        req.headers['idempotency-key']
+      );
+      res.status(201).json(forRole(patient));
     } catch (error) {
       if (!(error instanceof ClinicError)) throw error;
       res.status(error.status).send(error.message);
     }
+  }
+);
+
+export const setReminderPreferences = handlers.put(
+  schemaValidator,
+  patientsContract.setReminderPreferences.path,
+  bindRuntimeAuth(patientsContract.setReminderPreferences.details, {
+    jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL
+  }),
+  async (req, res) => {
+    const patient = await serviceFactory({
+      context: {
+        tenantId: req.session.activeOrganizationId,
+        actorId: req.session.sub
+      }
+    }).setReminderPreferences(req.params.id, req.body);
+    if (!patient) {
+      res.status(404).send('Patient not found');
+      return;
+    }
+    res.status(200).json(patient);
   }
 );

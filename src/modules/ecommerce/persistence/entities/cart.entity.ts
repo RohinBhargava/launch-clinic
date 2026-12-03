@@ -7,6 +7,7 @@
 import { sqlBaseProperties } from '@launch-clinic/core';
 import { CartItemDto } from '@forklaunch/interfaces-ecommerce/types';
 import { defineComplianceEntity, fp } from '@forklaunch/core/persistence';
+import { raw } from '@mikro-orm/core';
 
 export const Cart = defineComplianceEntity({
   name: 'Cart',
@@ -17,5 +18,18 @@ export const Cart = defineComplianceEntity({
     customerId: fp.string().nullable().compliance('none'),
     status: fp.string().compliance('none'),
     items: fp.json<CartItemDto[]>().compliance('none')
-  }
+  },
+  indexes: [{ properties: ['customerId', 'status', 'createdAt'] }],
+  uniques: [
+    {
+      // At most one open cart per customer: a retried "open my cart" finds
+      // the cart the first attempt made instead of making a second one.
+      name: 'cart_customer_id_open_unique',
+      expression: (columns, table, indexName) =>
+        raw(
+          `create unique index ?? on ?? (??) where ?? = 'open' and ?? is not null`,
+          [indexName, table, columns.customerId, columns.status, columns.customerId]
+        )
+    }
+  ]
 });

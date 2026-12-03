@@ -13,6 +13,17 @@ use tower::ServiceExt;
 
 /// Settings `register` requires at startup that these routes never use, such
 /// as the JWKS URL an added agent reads; the placeholder is never contacted.
+/// The database-backed tests run whenever a migrated PostgreSQL is configured
+/// (DATABASE_URL and TENANT_ID, as `./dev.sh` and CI provide); without one
+/// they report that they did not run instead of failing.
+fn database_configured(test: &str) -> bool {
+    let configured = env::var_os("DATABASE_URL").is_some() && env::var_os("TENANT_ID").is_some();
+    if !configured {
+        eprintln!("{test}: not run, DATABASE_URL and TENANT_ID are not set");
+    }
+    configured
+}
+
 fn test_environment() {
     static SET: Once = Once::new();
     SET.call_once(|| {
@@ -38,8 +49,10 @@ fn explicit_public_origin_survives_ephemeral_listener_binding() {
     assert_eq!(config.origin(), "http://127.0.0.1:43210");
 }
 #[tokio::test]
-#[ignore = "requires migrated PostgreSQL, restricted DATABASE_URL and TENANT_ID"]
 async fn health_and_contract_surfaces_share_native_router() {
+    if !database_configured("health_and_contract_surfaces_share_native_router") {
+        return;
+    }
     test_environment();
     let state = pricing::register(pricing::config::ServiceConfig::default()).await.unwrap();
     let router = pricing::server::router(state).unwrap();
@@ -82,8 +95,10 @@ async fn health_and_contract_surfaces_share_native_router() {
 }
 
 #[tokio::test]
-#[ignore = "requires migrated PostgreSQL, restricted DATABASE_URL and TENANT_ID"]
 async fn documentation_uses_configured_version_and_suffix() {
+    if !database_configured("documentation_uses_configured_version_and_suffix") {
+        return;
+    }
     test_environment();
     let config = pricing::config::ServiceConfig {
         version: "v2".into(),

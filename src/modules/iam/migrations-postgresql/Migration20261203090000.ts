@@ -1,8 +1,8 @@
 import { Migration } from '@mikro-orm/migrations';
 
-export class Migration20261202225746 extends Migration {
+export class Migration20261203090000 extends Migration {
 
-  override name = 'Migration20261202225746';
+  override name = 'Migration20261203090000';
 
   override up(): void | Promise<void> {
     this.addSql(`create table "demo_sandbox" ("id" uuid not null, "created_at" timestamptz not null, "updated_at" timestamptz not null, "retention_anonymized_at" timestamptz null, "status" text not null, "expires_at" timestamptz not null, "ended_at" timestamptz null, "end_reason" text null, "maple_organization_id" text null, "harbor_organization_id" text null, "maple_user_id" text null, "harbor_user_id" text null, "both_user_id" text null, "client_key" text null, "purged_at" timestamptz null, "purge_report" jsonb null, primary key ("id"));`);

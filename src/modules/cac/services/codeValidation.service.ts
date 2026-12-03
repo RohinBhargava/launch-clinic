@@ -30,15 +30,39 @@ export class CodeValidationService {
 
   async validateIcd10(code: string): Promise<CodeValidationResult> {
     const found = await this.em.findOne(Icd10Code, { code: normalizeCode(code) });
-    this.otel.debug('Validated ICD-10-CM code', { code, found: !!found });
+    this.otel.debug('Validated an ICD-10-CM code', { found: !!found });
     return found
       ? { valid: true, code, description: found.description }
       : { valid: false, code };
   }
 
+  /** Which of these ICD-10-CM codes exist, in one query. */
+  async knownIcd10Codes(codes: string[]): Promise<Set<string>> {
+    const wanted = [...new Set(codes.map(normalizeCode).filter(Boolean))];
+    if (wanted.length === 0) return new Set();
+    const found = await this.em.find(
+      Icd10Code,
+      { code: { $in: wanted } },
+      { fields: ['code'] }
+    );
+    return new Set(found.map((row) => row.code));
+  }
+
+  /** Which of these HCPCS Level II codes exist, in one query. */
+  async knownHcpcsCodes(codes: string[]): Promise<Set<string>> {
+    const wanted = [...new Set(codes.map(normalizeCode).filter(Boolean))];
+    if (wanted.length === 0) return new Set();
+    const found = await this.em.find(
+      HcpcsCode,
+      { code: { $in: wanted } },
+      { fields: ['code'] }
+    );
+    return new Set(found.map((row) => row.code));
+  }
+
   async validateHcpcs(code: string): Promise<CodeValidationResult> {
     const found = await this.em.findOne(HcpcsCode, { code: normalizeCode(code) });
-    this.otel.debug('Validated HCPCS code', { code, found: !!found });
+    this.otel.debug('Validated an HCPCS code', { found: !!found });
     return found
       ? { valid: true, code, description: found.description }
       : { valid: false, code };

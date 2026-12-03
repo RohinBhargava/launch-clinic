@@ -14,6 +14,8 @@ import {
   createVariant,
   deleteProduct,
   deleteVariant,
+  eraseUserData,
+  exportUserData,
   getInventory,
   getProduct,
   getProductByHandle,
@@ -52,6 +54,10 @@ export type EcommerceSdk = {
   catalogImport: {
     importCatalog: typeof importCatalog;
   };
+  compliance: {
+    eraseUserData: typeof eraseUserData;
+    exportUserData: typeof exportUserData;
+  };
 };
 
 export const ecommerceSdkClient = {
@@ -79,6 +85,10 @@ export const ecommerceSdkClient = {
   },
   catalogImport: {
     importCatalog
+  },
+  compliance: {
+    eraseUserData,
+    exportUserData
   }
 } satisfies EcommerceSdk;
 

@@ -11,7 +11,25 @@ import {
 import { setupRls, setupTenantFilter } from '@forklaunch/core/persistence';
 import { ci, tokens } from './bootstrapper';
 import { OrderStatus } from '@forklaunch/interfaces-ecommerce/types';
-import type { OrderEventRecord } from './persistence/entities/orderEvent.entity';
+import {
+  OrderEventRecord as OrderEventRecordEntity,
+  type OrderEventRecord
+} from './persistence/entities/orderEvent.entity';
+import { ProcessedJob } from './persistence/entities/processedJob.entity';
+import { Order } from './persistence/entities/order.entity';
+import {
+  jitteredBackoffMs,
+  recordJobOutcome,
+  runJobInTraceContext
+} from '@launch-clinic/monitoring';
+import { UniqueConstraintViolationException } from '@mikro-orm/core';
+import { errorFields } from './domain/utils/errorFields.util';
+import {
+  isTransientJobError,
+  shouldRequeue
+} from './domain/utils/boundedRedisWorkerConsumer';
+
+const ORDER_EVENTS_QUEUE = 'order-events';
 
 const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
 // The same tenant filter and row-level security wiring as the server, so the
@@ -20,6 +38,7 @@ const orm = ci.resolve(tokens.Orm);
 setupTenantFilter(orm, { logger: openTelemetryCollector });
 setupRls(orm, { logger: openTelemetryCollector });
 const inventoryServiceFactory = ci.scopedResolver(tokens.InventoryService);
+const entityManagerFactory = ci.scopedResolver(tokens.EntityManager);
 
 /**
  * Applies inventory side effects for order transitions: decrement on paid,
@@ -31,66 +50,39 @@ const processOrderEvents: WorkerProcessFunction<OrderEventRecord> = async (
   events
 ) => {
   const failedEvents: { value: OrderEventRecord; error: Error }[] = [];
+  let itemsByOrder: Awaited<ReturnType<typeof loadOrderItems>>;
+  try {
+    itemsByOrder = await loadOrderItems(events);
+  } catch (error) {
+    // The batch could not be read: every event in it failed this attempt and
+    // goes back through the consumer's backoff (or dead-letter) path.
+    const failure = error instanceof Error ? error : new Error(String(error));
+    return events.map((event) => ({ value: event, error: failure }));
+  }
 
   for (const event of events) {
+    const started = performance.now();
     try {
-      openTelemetryCollector.info(
-        `Processing order event: ${event.orderId} ${event.fromStatus} -> ${event.toStatus}`
+      await runJobInTraceContext(
+        ORDER_EVENTS_QUEUE,
+        event.id,
+        event.traceContext,
+        () => processOrderEvent(event, itemsByOrder.get(event.orderId))
       );
-
-      // A fresh scoped resolution per event, not one shared instance across
-      // the whole batch — same reason the HTTP handlers use ci.scopedResolver
-      // per request rather than a module-level singleton.
-      const inventoryService = inventoryServiceFactory();
-
-      // All items in one transaction, so the adjustment is all-or-nothing.
-      // Without this the loop had no per-item checkpoint: if item 2 threw
-      // (oversell guard, transient DB error), item 1's decrement had already
-      // committed, the whole event was requeued unchanged, and the retry
-      // decremented item 1 a second time — stock permanently wrong, then
-      // silently dropped once retryCount exceeded the consumer's limit.
-      // Rolling back on failure means the retry starts from a clean slate.
-      const applyStockDeltas = async (sign: 1 | -1) => {
-        await inventoryService.em.transactional(async (innerEm) => {
-          for (const item of event.items) {
-            await inventoryService.adjustStock(
-              {
-                variantId: item.variantId,
-                delta: sign * item.quantity
-              },
-              innerEm
-            );
-          }
-        });
-      };
-
-      if (event.toStatus === OrderStatus.PAID) {
-        await applyStockDeltas(-1);
-      } else if (
-        event.toStatus === OrderStatus.CANCELLED &&
-        // Restock only if stock was actually decremented earlier — that
-        // happens exactly once, at PENDING -> PAID. So restock on
-        // cancellation from any state that implies stock was already
-        // taken: PAID (ORDER_TRANSITIONS in order.service.ts allows
-        // PAID -> CANCELLED directly) or FULFILLED (FULFILLED -> CANCELLED
-        // is also legal — this order already passed through PAID to get
-        // there, so stock was decremented then and was never restocked in
-        // between). SHIPPED and DELIVERED are excluded not because stock
-        // wasn't taken (it was), but because ORDER_TRANSITIONS doesn't
-        // allow cancelling from either state — this branch can never
-        // observe fromStatus SHIPPED/DELIVERED in practice. Cancelling
-        // directly from PENDING never touched stock (found by testing: a
-        // pending->cancelled order was blindly restocking anyway,
-        // inflating stock for something that was never removed), so it's
-        // still deliberately excluded here.
-        (event.fromStatus === OrderStatus.PAID ||
-          event.fromStatus === OrderStatus.FULFILLED)
-      ) {
-        await applyStockDeltas(1);
-      }
-
       event.processed = true;
+      recordJobOutcome(
+        openTelemetryCollector,
+        ORDER_EVENTS_QUEUE,
+        'succeeded',
+        performance.now() - started
+      );
     } catch (error) {
+      recordJobOutcome(
+        openTelemetryCollector,
+        ORDER_EVENTS_QUEUE,
+        'failed',
+        performance.now() - started
+      );
       failedEvents.push({
         value: event,
         error: error instanceof Error ? error : new Error(String(error))
@@ -101,17 +93,200 @@ const processOrderEvents: WorkerProcessFunction<OrderEventRecord> = async (
   return failedEvents;
 };
 
+/**
+ * Applies one event's stock change at most once. The change and a
+ * ProcessedJob row for the event are written in one transaction, so a
+ * redelivered event (the queue retries failures, and a crash after commit
+ * redelivers the batch) finds its row, rolls back and changes nothing.
+ */
+type OrderItems = OrderEventRecord['items'];
+
+/** The items of every order in the batch, read in one query. */
+async function loadOrderItems(
+  events: OrderEventRecord[]
+): Promise<Map<string, OrderItems>> {
+  const orderIds = [...new Set(events.map((event) => event.orderId))];
+  if (orderIds.length === 0) return new Map();
+  const orders = await entityManagerFactory().find(
+    Order,
+    { id: { $in: orderIds } },
+    { fields: ['id', 'items'] }
+  );
+  return new Map(
+    orders.map((order) => [order.id, order.items as unknown as OrderItems])
+  );
+}
+
+async function processOrderEvent(
+  event: OrderEventRecord,
+  orderItems?: OrderItems
+): Promise<void> {
+  openTelemetryCollector.info('Processing order event', {
+    jobId: event.id,
+    orderId: event.orderId,
+    fromStatus: event.fromStatus,
+    toStatus: event.toStatus,
+    attempt: event.retryCount + 1
+  });
+
+  // A fresh scoped resolution per event, not one shared instance across
+  // the whole batch — same reason the HTTP handlers use ci.scopedResolver
+  // per request rather than a module-level singleton.
+  const inventoryService = inventoryServiceFactory();
+
+  // All items in one transaction, so the adjustment is all-or-nothing.
+  // Without this the loop had no per-item checkpoint: if item 2 threw
+  // (oversell guard, transient DB error), item 1's decrement had already
+  // committed, the whole event was requeued unchanged, and the retry
+  // decremented item 1 a second time — stock permanently wrong, then
+  // silently dropped once retryCount exceeded the consumer's limit.
+  // Rolling back on failure means the retry starts from a clean slate.
+  const applyStockDeltas = async (sign: 1 | -1) => {
+    try {
+      await inventoryService.em.transactional(async (innerEm) => {
+        innerEm.persist(
+          innerEm.create(ProcessedJob, {
+            queue: ORDER_EVENTS_QUEUE,
+            jobId: event.id
+          })
+        );
+        await innerEm.flush();
+        // The job carries the order id; the items come from the order, read
+        // for the whole batch at once (events queued by an earlier release
+        // still carry their own).
+        const items = orderItems ?? event.items;
+        for (const item of items) {
+          await inventoryService.adjustStock(
+            {
+              variantId: item.variantId,
+              delta: sign * item.quantity
+            },
+            innerEm
+          );
+        }
+      });
+    } catch (error) {
+      if (!(error instanceof UniqueConstraintViolationException)) {
+        throw error;
+      }
+      openTelemetryCollector.info(
+        'Order event already applied — skipping the repeat delivery',
+        { jobId: event.id, orderId: event.orderId }
+      );
+    }
+  };
+
+  if (event.toStatus === OrderStatus.PAID) {
+    await applyStockDeltas(-1);
+  } else if (
+    event.toStatus === OrderStatus.CANCELLED &&
+    // Restock only if stock was actually decremented earlier — that
+    // happens exactly once, at PENDING -> PAID. So restock on
+    // cancellation from any state that implies stock was already
+    // taken: PAID (ORDER_TRANSITIONS in order.service.ts allows
+    // PAID -> CANCELLED directly) or FULFILLED (FULFILLED -> CANCELLED
+    // is also legal — this order already passed through PAID to get
+    // there, so stock was decremented then and was never restocked in
+    // between). SHIPPED and DELIVERED are excluded not because stock
+    // wasn't taken (it was), but because ORDER_TRANSITIONS doesn't
+    // allow cancelling from either state — this branch can never
+    // observe fromStatus SHIPPED/DELIVERED in practice. Cancelling
+    // directly from PENDING never touched stock (found by testing: a
+    // pending->cancelled order was blindly restocking anyway,
+    // inflating stock for something that was never removed), so it's
+    // still deliberately excluded here.
+    (event.fromStatus === OrderStatus.PAID ||
+      event.fromStatus === OrderStatus.FULFILLED)
+  ) {
+    await applyStockDeltas(1);
+  }
+}
+
+
 const processFailures: WorkerFailureHandler<OrderEventRecord> = async (
   events
 ) => {
-  events.forEach((event) => {
-    openTelemetryCollector.error(
-      'Order event processing failed',
-      event.error,
-      event.value
+  for (const event of events) {
+    // Not re-queued: either the failure is not transient, or the retries ran out.
+    const exhausted = !shouldRequeue(event.value, event.error);
+    openTelemetryCollector.error('Order event processing failed', {
+      queue: ORDER_EVENTS_QUEUE,
+      'correlation.id': event.value.traceContext?.correlationId,
+      jobId: event.value.id,
+      orderId: event.value.orderId,
+      fromStatus: event.value.fromStatus,
+      toStatus: event.value.toStatus,
+      attempt: event.value.retryCount + 1,
+      exhausted,
+      ...errorFields(event.error)
+    });
+    if (!exhausted) continue;
+    recordJobOutcome(
+      openTelemetryCollector,
+      ORDER_EVENTS_QUEUE,
+      'dead_lettered',
+      0
     );
-  });
+    await keepDeadLetteredEventWithRetry(event.value);
+  }
 };
+
+/** Attempts to write a dead-lettered event to the failed set before giving up. */
+export const DEAD_LETTER_WRITE_ATTEMPTS = 4;
+
+/**
+ * Keeps an exhausted event in the failed set, retrying the write with
+ * exponential backoff and jitter. The event itself is never re-queued: its
+ * retries are spent, so running it again would bypass the retry limit.
+ */
+async function keepDeadLetteredEventWithRetry(
+  event: OrderEventRecord
+): Promise<void> {
+  for (let attempt = 1; attempt <= DEAD_LETTER_WRITE_ATTEMPTS; attempt++) {
+    try {
+      await keepDeadLetteredEvent(event);
+      return;
+    } catch (error) {
+      // Only a transient database failure (lost connection, timeout,
+      // deadlock, serialization) is worth another write; anything else fails
+      // the same way again.
+      const last =
+        attempt === DEAD_LETTER_WRITE_ATTEMPTS || !isTransientJobError(error);
+      openTelemetryCollector.error(
+        last
+          ? 'Exhausted order event could not be kept for inspection'
+          : 'Keeping an exhausted order event failed; retrying',
+        {
+          'correlation.id': event.traceContext?.correlationId,
+          jobId: event.id,
+          orderId: event.orderId,
+          attempt,
+          ...errorFields(error)
+        }
+      );
+      if (last) return;
+      await new Promise((resolve) =>
+        setTimeout(resolve, jitteredBackoffMs(attempt, 250, 4_000))
+      );
+    }
+  }
+}
+
+async function keepDeadLetteredEvent(event: OrderEventRecord): Promise<void> {
+  const em = entityManagerFactory();
+  await em.upsert(OrderEventRecordEntity, {
+    id: event.id,
+    orderId: event.orderId,
+    fromStatus: event.fromStatus,
+    toStatus: event.toStatus,
+    items: event.items,
+    processed: false,
+    retryCount: event.retryCount,
+    retentionAnonymizedAt: null,
+    createdAt: new Date(event.createdAt),
+    updatedAt: new Date()
+  });
+}
 
 const orderEventConsumerFactory = ci.resolve(tokens.OrderEventConsumer);
 const consumer = orderEventConsumerFactory(processOrderEvents, processFailures);

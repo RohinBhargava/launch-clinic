@@ -50,3 +50,9 @@ export const ROLE_PERMISSIONS: Record<ROLES, PERMISSIONS[]> = {
   [ROLES.OWNER]: [PERMISSIONS.PLATFORM_READ, PERMISSIONS.PLATFORM_WRITE],
   [ROLES.SYSTEM]: [PERMISSIONS.PLATFORM_READ, PERMISSIONS.PLATFORM_WRITE]
 };
+/**
+ * The algorithm IAM signs session tokens with (its JWT plugin's
+ * `jwks.keyPairConfig.alg`). Services verify tokens against IAM's published
+ * key, whose algorithm is fixed by the key itself.
+ */
+export const SESSION_TOKEN_ALGORITHMS = ['EdDSA'] as const;

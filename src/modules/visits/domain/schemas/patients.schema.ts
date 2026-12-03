@@ -4,16 +4,47 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { array, email, optional, string } from '@forklaunch/validator/zod';
+import {
+  array,
+  boolean,
+  email,
+  optional,
+  string,
+  uuid
+} from '@forklaunch/validator/zod';
+
+export const MAX_PATIENT_PAGE_SIZE = 200;
 
 export const CreatePatientRequestSchema = {
-  name: string,
-  email: email,
+  name: string.min(1).max(200),
+  email: email.max(320),
   // E.164, for example +12025550143
-  phone: string,
+  phone: string.max(16),
   // YYYY-MM-DD
-  dateOfBirth: string,
-  notes: optional(string)
+  dateOfBirth: string.max(10),
+  notes: optional(string.max(10_000)),
+  // Appointment reminders are optional: the patient's choice, recorded with
+  // when and how it was given. Email is on unless declined; text messages
+  // only when the patient opts in.
+  emailReminders: optional(boolean),
+  smsReminders: optional(boolean)
+};
+
+// A change to the patient's reminder choices, and where it came from (for
+// example "asked at the front desk" or "replied STOP").
+export const SetReminderPreferencesRequestSchema = {
+  emailReminders: optional(boolean),
+  smsReminders: optional(boolean),
+  source: string.min(1).max(200)
+};
+
+// One page of the patient list, in the order patients were added.
+export const ListPatientsQuerySchema = {
+  limit: optional(string.regex(/^\d{1,4}$/)),
+  // Keyset paging: the id of the last patient of the previous page. Pages
+  // continue from it without scanning the rows before it.
+  after: optional(uuid),
+  offset: optional(string.regex(/^\d{1,7}$/))
 };
 
 // What a patient list shows: enough to pick the right person, nothing more.
@@ -28,13 +59,28 @@ export const PatientSummarySchema = {
 
 export const PatientListResponseSchema = array(PatientSummarySchema);
 
-// The full record, read on purpose for one patient.
+// The full record, read on purpose for one patient. Staff who only view
+// get the name without contact details, date of birth or notes.
 export const PatientResponseSchema = {
   id: string,
   name: string,
-  email: string,
-  phone: string,
-  dateOfBirth: string,
+  email: optional(string),
+  phone: optional(string),
+  dateOfBirth: optional(string),
   notes: optional(string),
+  emailReminders: optional(boolean),
+  smsReminders: optional(boolean),
+  remindersConsentAt: optional(string),
+  remindersConsentSource: optional(string),
   createdAt: string
+};
+
+// The answer to a change of reminder choices: the choices and when and how
+// they were given, nothing else from the record.
+export const ReminderPreferencesResponseSchema = {
+  patientId: string,
+  emailReminders: boolean,
+  smsReminders: boolean,
+  remindersConsentAt: string,
+  remindersConsentSource: string
 };

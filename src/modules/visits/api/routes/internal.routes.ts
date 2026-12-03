@@ -11,7 +11,9 @@ import {
   resetDemo,
   sweepReminders,
   getReminderContact,
-  markReminderSent
+  markReminderSent,
+  listFailedSummaryJobs,
+  requeueSummaryJob
 } from '../controllers/internal.controller';
 import { ci, tokens } from '../../bootstrapper';
 
@@ -45,4 +47,12 @@ export const getReminderContactRoute = internalRouter.get(
 export const markReminderSentRoute = internalRouter.post(
   internalContract.markReminderSent.path,
   markReminderSent
+);
+export const listFailedSummaryJobsRoute = internalRouter.get(
+  internalContract.listFailedSummaryJobs.path,
+  listFailedSummaryJobs
+);
+export const requeueSummaryJobRoute = internalRouter.post(
+  internalContract.requeueSummaryJob.path,
+  requeueSummaryJob
 );

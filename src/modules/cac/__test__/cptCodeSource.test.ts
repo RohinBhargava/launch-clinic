@@ -20,28 +20,30 @@ import { EntityManagerCptCodeSource } from '../services/cptCodeSource.service';
 // holds up as the ready-to-use starting point for a real CPT connector —
 // unlike CptCodeProvider itself (tested against a fake source), nothing
 // previously verified this class actually queries CptCode correctly.
-function fakeEm(findOneResult: unknown): EntityManager {
-  return {
-    findOne: vi.fn(async () => findOneResult)
-  } as unknown as EntityManager;
+// The fake entity manager and its findOne mock, held separately so tests
+// assert on the mock itself rather than on a method of the manager.
+function fakeEm(findOneResult: unknown) {
+  const findOne = vi.fn(async () => findOneResult);
+  return { em: { findOne } as unknown as EntityManager, findOne };
 }
 
 describe('EntityManagerCptCodeSource', () => {
   it('looks up a code scoped to the given organization', async () => {
-    const em = fakeEm({ code: '69991', description: 'Synthetic code' });
+    const { em, findOne } = fakeEm({ code: '69991', description: 'Synthetic code' });
     const source = new EntityManagerCptCodeSource(em, 'org-1');
 
     const result = await source.lookup('69991');
 
     expect(result).toEqual({ code: '69991', description: 'Synthetic code' });
-    expect(em.findOne).toHaveBeenCalledWith(CptCode, {
-      code: '69991',
-      organizationId: 'org-1'
-    });
+    expect(findOne).toHaveBeenCalledWith(
+      CptCode,
+      { code: '69991', organizationId: 'org-1' },
+      { fields: ['code', 'description'] }
+    );
   });
 
   it('returns undefined when no row matches for that organization', async () => {
-    const em = fakeEm(null);
+    const { em } = fakeEm(null);
     const source = new EntityManagerCptCodeSource(em, 'org-1');
 
     const result = await source.lookup('99999');
@@ -50,14 +52,31 @@ describe('EntityManagerCptCodeSource', () => {
   });
 
   it('scopes the lookup to a different organization independently', async () => {
-    const em = fakeEm(null);
+    const { em, findOne } = fakeEm(null);
     const source = new EntityManagerCptCodeSource(em, 'org-2');
 
     await source.lookup('69991');
 
-    expect(em.findOne).toHaveBeenCalledWith(CptCode, {
-      code: '69991',
-      organizationId: 'org-2'
-    });
+    expect(findOne).toHaveBeenCalledWith(
+      CptCode,
+      { code: '69991', organizationId: 'org-2' },
+      { fields: ['code', 'description'] }
+    );
+  });
+});
+
+describe('related records are loaded in one query, not one query per row', () => {
+  it('reads every procedure code of a claim in one query, then answers lookups from it', async () => {
+    const find = vi.fn(async () => [{ code: '99213', description: 'Office visit' }]);
+    const findOne = vi.fn();
+    const em = { find, findOne } as unknown as EntityManager;
+    const source = new EntityManagerCptCodeSource(em, 'org-1');
+
+    await source.preload(['99213', '99999', ' 99213 ']);
+    expect(await source.lookup('99213')).toEqual({ code: '99213', description: 'Office visit' });
+    expect(await source.lookup('99999')).toBeUndefined();
+
+    expect(find).toHaveBeenCalledTimes(1);
+    expect(findOne).not.toHaveBeenCalled();
   });
 });

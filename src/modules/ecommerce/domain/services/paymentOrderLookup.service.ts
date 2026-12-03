@@ -52,14 +52,36 @@ export class PaymentOrderLookupService {
   async findPendingPaymentByOrderId(
     orderId: string
   ): Promise<{ id: string; providerRef: string } | null> {
-    const payment = await this.em.findOne(Payment, {
-      orderId,
-      status: PaymentStatus.PENDING,
-      providerRef: { $ne: null }
-    });
+    const payment = await this.em.findOne(
+      Payment,
+      { orderId, status: PaymentStatus.PENDING, providerRef: { $ne: null } },
+      { fields: ['id', 'providerRef'] }
+    );
     if (!payment?.providerRef) {
       return null;
     }
     return { id: payment.id, providerRef: payment.providerRef };
+  }
+
+  /** How many payment records this order has, of any status. */
+  async findPaymentIdByIdempotencyKey(key: string): Promise<string | null> {
+    const payment = await this.em.findOne(
+      Payment,
+      { idempotencyKey: key },
+      { fields: ['id'] }
+    );
+    return payment?.id ?? null;
+  }
+
+  async recordIdempotencyKey(paymentId: string, key: string): Promise<void> {
+    await this.em.nativeUpdate(
+      Payment,
+      { id: paymentId, idempotencyKey: null },
+      { idempotencyKey: key }
+    );
+  }
+
+  async countPaymentsForOrder(orderId: string): Promise<number> {
+    return this.em.count(Payment, { orderId });
   }
 }

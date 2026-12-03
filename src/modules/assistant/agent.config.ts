@@ -13,6 +13,8 @@ import {
 import { askBeforeActing } from './tools/approvals';
 import { currentTime } from './tools/currentTime.tool';
 import { evidenceEngine } from './tools/evidence';
+import { minimumNecessary } from './tools/minimumNecessary';
+import { tracedFetch } from './tools/tracedFetch';
 
 export const instructions = `
 You are the front-desk assistant for Launch Clinic. You help signed-in clinic staff with patients and visits: finding them, booking, cancelling and completing visits, sending reminders, and estimating or summarizing a visit.
@@ -72,15 +74,19 @@ const VISITS_TOOLS = {
 export const toolSources = (
   options: { fetch?: typeof fetch } = {}
 ): ToolSource[] => [
+  // Every source's results pass through the same minimum-necessary filter
+  // (tools/minimumNecessary.ts).
   // The agent's own tools, in ./tools. Connectors to external APIs live there too.
-  localTools('assistant', [currentTime]),
+  minimumNecessary(localTools('assistant', [currentTime])),
   // Routes of the visits service, called as the signed-in user (VISITS_URL).
-  askBeforeActing(
-    serviceTools('visits', { fetch: options.fetch }),
-    VISITS_TOOLS
+  minimumNecessary(
+    askBeforeActing(
+      serviceTools('visits', { fetch: tracedFetch(options.fetch) }),
+      VISITS_TOOLS
+    )
   ),
   // Cited sources for clinical questions (EVIDENCE_MCP_URL, EVIDENCE_MCP_TOKEN).
-  evidenceEngine()
+  minimumNecessary(evidenceEngine())
 ];
 
 /**

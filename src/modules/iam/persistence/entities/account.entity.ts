@@ -23,7 +23,7 @@ export const Account = defineComplianceEntity({
     ...sqlBaseProperties,
     // Null marks legacy ciphertext; never guess a new owner key for old rows.
     encryptionPolicy: fp.string().nullable().compliance('none'),
-    user: () => fp.manyToOne(User),
+    user: () => fp.manyToOne(User).index(),
     accountId: fp.string().compliance('none'),
     providerId: fp.string().compliance('none'),
     accessToken: fp.string().nullable().compliance('pci'),
@@ -37,7 +37,9 @@ export const Account = defineComplianceEntity({
     issuer: fp.string().nullable().compliance('none'),
     idToken: fp.string().nullable().compliance('pci'),
     password: fp.string().nullable().compliance('pci')
-  }
+  },
+  // One account per provider identity.
+  uniques: [{ properties: ['providerId', 'accountId'] }]
 });
 
 export type Account = InferEntity<typeof Account>;
