@@ -5,6 +5,8 @@ import type {
 } from '@forklaunch/interfaces-worker/types';
 import {
   jitteredBackoffMs,
+  MAX_CONSECUTIVE_POLL_FAILURES,
+  pollRetryDelayMs,
   recordJobOutcome,
   runJobInTraceContext,
   safeErrorFields,
@@ -119,7 +121,8 @@ export function provablyNotSent(error: unknown): boolean {
   if (error instanceof Error) {
     const code = (error as { code?: unknown }).code;
     const cause = (error as { cause?: { code?: unknown } }).cause;
-    if (typeof code === 'string' && NEVER_CONNECTED_CODES.has(code)) return true;
+    if (typeof code === 'string' && NEVER_CONNECTED_CODES.has(code))
+      return true;
     if (
       typeof cause?.code === 'string' &&
       NEVER_CONNECTED_CODES.has(cause.code)
@@ -165,13 +168,17 @@ const QUEUE = 'reminders';
 export class BoundedWorkerConsumer {
   private stopped = false;
   private timer: NodeJS.Timeout | undefined;
+  private consecutivePollFailures = 0;
 
   constructor(
     private readonly em: EntityManager,
     private readonly limits: BoundedWorkerLimits,
     private readonly processEvents: WorkerProcessFunction<RemindersEventRecord>,
     private readonly failureHandler: WorkerFailureHandler<RemindersEventRecord>,
-    private readonly otel: OpenTelemetryCollector<Metrics>
+    private readonly otel: OpenTelemetryCollector<Metrics>,
+    // What happens when polling has failed too many times in a row: by
+    // default the process exits, and its orchestrator starts a fresh one.
+    private readonly onGiveUp: () => void = () => process.exit(1)
   ) {}
 
   private dueFilter(now: Date) {
@@ -190,14 +197,21 @@ export class BoundedWorkerConsumer {
    * Each job's own work runs under its organization (see worker.ts).
    */
   private queueEm(): EntityManager {
-    return wrapEmWithTenantContext(getSuperAdminContext(this.em), undefined) as EntityManager;
+    return wrapEmWithTenantContext(
+      getSuperAdminContext(this.em),
+      undefined
+    ) as EntityManager;
   }
 
   async peekEvents(): Promise<RemindersEventRecord[]> {
-    return this.queueEm().find(RemindersEventRecord, this.dueFilter(new Date()), {
-      orderBy: { createdAt: 'ASC' },
-      limit: this.limits.batchSize
-    }) as Promise<RemindersEventRecord[]>;
+    return this.queueEm().find(
+      RemindersEventRecord,
+      this.dueFilter(new Date()),
+      {
+        orderBy: { createdAt: 'ASC' },
+        limit: this.limits.batchSize
+      }
+    ) as Promise<RemindersEventRecord[]>;
   }
 
   /** Runs one poll: fetch due jobs, process them, record the outcomes. */
@@ -223,7 +237,9 @@ export class BoundedWorkerConsumer {
           event.id,
           {
             ...event.traceContext,
-            ...(event.correlationId ? { correlationId: event.correlationId } : {})
+            ...(event.correlationId
+              ? { correlationId: event.correlationId }
+              : {})
           },
           () => this.processEvents([event])
         );
@@ -301,15 +317,36 @@ export class BoundedWorkerConsumer {
       let fetched = 0;
       try {
         fetched = await this.poll();
+        this.consecutivePollFailures = 0;
       } catch (error) {
+        this.consecutivePollFailures += 1;
         this.otel.error('Reminder worker poll failed', {
           queue: QUEUE,
+          consecutiveFailures: this.consecutivePollFailures,
           ...safeErrorFields(error)
         });
+        if (this.consecutivePollFailures >= MAX_CONSECUTIVE_POLL_FAILURES) {
+          this.otel.error(
+            'Reminder worker giving up after repeated poll failures',
+            {
+              queue: QUEUE,
+              consecutiveFailures: this.consecutivePollFailures
+            }
+          );
+          this.stop();
+          this.onGiveUp();
+          return;
+        }
       }
       if (this.stopped) return;
       // A full batch means more work is waiting: poll again straight away.
-      const delay = fetched >= this.limits.batchSize ? 0 : this.limits.interval;
+      // After a failed poll, wait longer each time (jittered).
+      const delay =
+        this.consecutivePollFailures > 0
+          ? pollRetryDelayMs(this.consecutivePollFailures, this.limits.interval)
+          : fetched >= this.limits.batchSize
+            ? 0
+            : this.limits.interval;
       this.timer = setTimeout(loop, delay);
     };
     await loop();

@@ -13,7 +13,8 @@ export const currentTime = defineTool({
   title: 'Current time',
   description:
     'The current date and time, optionally in an IANA time zone such as America/New_York.',
-  inputSchema: { timeZone: optional(string) },
+  // IANA names are short (the longest is under 40 characters).
+  inputSchema: { timeZone: optional(string.max(64)) },
   annotations: { readOnlyHint: true, idempotentHint: true },
   handler: async ({ timeZone }: { timeZone?: string }) => {
     try {

@@ -87,6 +87,8 @@ export function reportIncomplete(
   const referenceId = randomUUID();
   logger.error(`Compliance ${operation} incomplete`, {
     referenceId,
+    service: 'visits',
+    failedEntities: failures.length,
     operation,
     failures: failures.map((failure) => ({
       entityName: failure.entityName,

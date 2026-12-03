@@ -444,7 +444,7 @@ export class BaseVisitsService implements VisitsService {
     if (visit.status !== VisitStatus.SCHEDULED)
       throw new ClinicError(
         409,
-        `A ${visit.status} visit does not get a reminder.`
+        'Only a scheduled visit gets a reminder.'
       );
     const channels = {
       email: visit.patient.emailReminders,

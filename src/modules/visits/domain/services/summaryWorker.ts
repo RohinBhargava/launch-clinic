@@ -2,7 +2,9 @@ import { withAuditActor } from '../utils/phiAuditSubscriber';
 import {
   recordJobOutcome,
   runJobInTraceContext,
-  safeErrorFields
+  safeErrorFields,
+  MAX_CONSECUTIVE_POLL_FAILURES,
+  pollRetryDelayMs
 } from '@launch-clinic/monitoring';
 import {
   getSuperAdminContext,
@@ -142,7 +144,12 @@ export async function runDueSummaryJobs(options: {
         performance.now() - started
       );
     } catch (error) {
-      recordJobOutcome(options.otel, QUEUE, 'failed', performance.now() - started);
+      recordJobOutcome(
+        options.otel,
+        QUEUE,
+        'failed',
+        performance.now() - started
+      );
       options.logger.error('Summary job failed', {
         queue: QUEUE,
         jobId: job.id,
@@ -170,22 +177,48 @@ export async function runDueSummaryJobs(options: {
 
 /** Polls for summary jobs without overlapping itself; returns a stop function. */
 export function startSummaryWorker(
-  options: Parameters<typeof runDueSummaryJobs>[0] & { intervalMs?: number }
+  options: Parameters<typeof runDueSummaryJobs>[0] & {
+    intervalMs?: number;
+    // What happens when polling has failed too many times in a row: by
+    // default the process exits, and its orchestrator starts a fresh one.
+    onGiveUp?: () => void;
+  }
 ): () => void {
   let stopped = false;
+  let failures = 0;
   const interval = options.intervalMs ?? 2_000;
   const loop = async () => {
     while (!stopped) {
       let worked = 0;
       try {
         worked = await runDueSummaryJobs(options);
+        failures = 0;
       } catch (error) {
+        failures += 1;
         options.logger.error('Summary worker poll failed', {
           queue: QUEUE,
+          consecutiveFailures: failures,
           ...safeErrorFields(error)
         });
+        if (failures >= MAX_CONSECUTIVE_POLL_FAILURES) {
+          options.logger.error(
+            'Summary worker giving up after repeated poll failures',
+            {
+              queue: QUEUE,
+              consecutiveFailures: failures
+            }
+          );
+          stopped = true;
+          (options.onGiveUp ?? (() => process.exit(1)))();
+          return;
+        }
       }
-      if (worked === 0) {
+      if (failures > 0) {
+        // After a failed poll, wait longer each time (jittered).
+        await new Promise((resolve) =>
+          setTimeout(resolve, pollRetryDelayMs(failures, interval))
+        );
+      } else if (worked === 0) {
         await new Promise((resolve) =>
           setTimeout(resolve, interval + Math.floor(Math.random() * 500))
         );

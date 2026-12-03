@@ -55,9 +55,7 @@ export function captureJobTraceContext(): JobTraceContext {
   return {
     ...(carrier.traceparent ? { traceparent: carrier.traceparent } : {}),
     ...(carrier.tracestate ? { tracestate: carrier.tracestate } : {}),
-    ...(currentCorrelationId()
-      ? { correlationId: currentCorrelationId() }
-      : {})
+    ...(currentCorrelationId() ? { correlationId: currentCorrelationId() } : {})
   };
 }
 
@@ -73,8 +71,7 @@ export async function runJobInTraceContext<T>(
   fn: () => Promise<T>
 ): Promise<T> {
   const carrier: Record<string, string> = {};
-  if (traceContext?.traceparent)
-    carrier.traceparent = traceContext.traceparent;
+  if (traceContext?.traceparent) carrier.traceparent = traceContext.traceparent;
   if (traceContext?.tracestate) carrier.tracestate = traceContext.tracestate;
   const parent = propagation.extract(context.active(), carrier);
   const tracer = trace.getTracer('launch-clinic-workers');
@@ -85,7 +82,11 @@ export async function runJobInTraceContext<T>(
         'job.queue': queue,
         'job.id': jobId,
         ...(safeCorrelationId(traceContext?.correlationId)
-          ? { [CORRELATION_ATTRIBUTE]: safeCorrelationId(traceContext?.correlationId) as string }
+          ? {
+              [CORRELATION_ATTRIBUTE]: safeCorrelationId(
+                traceContext?.correlationId
+              ) as string
+            }
           : {})
       }
     },
@@ -94,7 +95,7 @@ export async function runJobInTraceContext<T>(
       try {
         return await fn();
       } catch (error) {
-        span.recordException(error as Error);
+        span.recordException(redactedException(error));
         throw error;
       } finally {
         span.end();
@@ -107,16 +108,45 @@ export async function runJobInTraceContext<T>(
  * Times a call to another service or vendor and records its duration and
  * outcome, so a slow or failing dependency shows up in the metrics.
  */
+/** How long a call to another service or provider may take by default. */
+export const DEFAULT_DEPENDENCY_TIMEOUT_MS = 20_000;
+
+/** A dependency did not answer within its deadline. */
+export class DependencyTimeoutError extends Error {
+  constructor(dependency: string, operation: string, timeoutMs: number) {
+    super(`${dependency} ${operation} did not answer within ${timeoutMs} ms`);
+    this.name = 'DependencyTimeoutError';
+  }
+}
+
+/**
+ * Calls a dependency, timing it and counting its failures. The call has a
+ * deadline (20 s unless the caller gives one): a dependency that does not
+ * answer in time fails the call instead of holding the request.
+ */
 export async function measureDependencyCall<T>(
   otel: Collector,
   dependency: string,
   operation: string,
-  fn: () => Promise<T>
+  fn: () => Promise<T>,
+  timeoutMs: number = DEFAULT_DEPENDENCY_TIMEOUT_MS
 ): Promise<T> {
   const started = performance.now();
   let outcome = 'success';
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    return await fn();
+    return await Promise.race([
+      fn(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () =>
+            reject(
+              new DependencyTimeoutError(dependency, operation, timeoutMs)
+            ),
+          timeoutMs
+        );
+      })
+    ]);
   } catch (error) {
     outcome = 'error';
     otel
@@ -124,6 +154,7 @@ export async function measureDependencyCall<T>(
       .add(1, { dependency, operation });
     throw error;
   } finally {
+    clearTimeout(timer);
     otel
       .getMetric('dependency_call_duration_ms')
       .record(performance.now() - started, { dependency, operation, outcome });
@@ -190,8 +221,7 @@ export function reportError(
 ): void {
   const fields = safeErrorFields(error);
   otel.error(message, { ...context, ...fields });
-  const exception =
-    error instanceof Error ? error : new Error(String(fields['error.message']));
+  const exception = redactedException(error);
   const active = trace.getActiveSpan();
   if (active) {
     active.recordException(exception);
@@ -231,11 +261,30 @@ export function jitteredBackoffMs(
   return Math.floor(Math.random() * ceiling);
 }
 
+/**
+ * A worker's poll that keeps failing is retried with growing, jittered
+ * delays, and only so many times in a row: after this many consecutive
+ * failures the worker gives up (its process exits and is restarted), rather
+ * than hammering a dependency that is down.
+ */
+export const MAX_CONSECUTIVE_POLL_FAILURES = 30;
+
+/** The wait before the next poll after `consecutiveFailures` failed ones. */
+export function pollRetryDelayMs(
+  consecutiveFailures: number,
+  intervalMs: number
+): number {
+  return intervalMs + jitteredBackoffMs(consecutiveFailures, 1_000, 60_000);
+}
+
 const REDACTIONS: Array<[RegExp, string]> = [
   // Authorization headers and bearer tokens
   [/\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}/gi, '$1 [redacted]'],
   // JSON web tokens
-  [/\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}/g, '[redacted-jwt]'],
+  [
+    /\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}/g,
+    '[redacted-jwt]'
+  ],
   // key=value / "key": "value" pairs for secrets and credentials
   [
     /((?:password|passwd|secret|token|api[_-]?key|authorization|cookie|session)["']?\s*[:=]\s*["']?)[^"'\s,;&}]+/gi,
@@ -259,7 +308,26 @@ export function redactSensitiveText(text: string): string {
 }
 
 /** The parts of an error that are safe to log: name, redacted message and stack, code. */
-export function safeErrorFields(error: unknown): Record<string, string | number | undefined> {
+/**
+ * What a span records of an exception: its type, and its message and stack
+ * with personal data and secrets redacted (the original can echo a request).
+ */
+export function redactedException(error: unknown): {
+  name: string;
+  message: string;
+  stack?: string;
+} {
+  const fields = safeErrorFields(error);
+  return {
+    name: String(fields['error.type'] ?? 'Error'),
+    message: String(fields['error.message'] ?? ''),
+    ...(fields['error.stack'] ? { stack: String(fields['error.stack']) } : {})
+  };
+}
+
+export function safeErrorFields(
+  error: unknown
+): Record<string, string | number | undefined> {
   if (!(error instanceof Error)) {
     return { 'error.message': redactSensitiveText(String(error)) };
   }
@@ -272,9 +340,14 @@ export function safeErrorFields(error: unknown): Record<string, string | number 
     'error.type': error.name,
     'error.message': redactSensitiveText(error.message),
     'error.stack': error.stack ? redactSensitiveText(error.stack) : undefined,
-    'error.code': typeof code === 'string' || typeof code === 'number' ? code : undefined,
+    'error.code':
+      typeof code === 'string' || typeof code === 'number' ? code : undefined,
     'http.response.status_code':
-      typeof status === 'number' ? status : typeof statusCode === 'number' ? statusCode : undefined
+      typeof status === 'number'
+        ? status
+        : typeof statusCode === 'number'
+          ? statusCode
+          : undefined
   };
 }
 
@@ -287,7 +360,8 @@ export function effectiveLogLevel(
   nodeEnv: string | undefined = process.env.NODE_ENV
 ): string {
   const requested = (level || 'info').toLowerCase();
-  return nodeEnv === 'production' && (requested === 'debug' || requested === 'trace')
+  return nodeEnv === 'production' &&
+    (requested === 'debug' || requested === 'trace')
     ? 'info'
     : requested;
 }
@@ -315,13 +389,21 @@ export function withRequestContext<T extends object>(collector: T): T {
       return (message: unknown, ...args: unknown[]) => {
         const context = requestLogContext();
         if (Object.keys(context).length === 0) {
-          return (value as (...a: unknown[]) => unknown).call(target, message, ...args);
+          return (value as (...a: unknown[]) => unknown).call(
+            target,
+            message,
+            ...args
+          );
         }
         const last = args[args.length - 1];
         const withContext = isPlainRecord(last)
           ? [...args.slice(0, -1), { ...context, ...last }]
           : [...args, context];
-        return (value as (...a: unknown[]) => unknown).call(target, message, ...withContext);
+        return (value as (...a: unknown[]) => unknown).call(
+          target,
+          message,
+          ...withContext
+        );
       };
     }
   });

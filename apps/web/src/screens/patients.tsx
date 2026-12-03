@@ -236,7 +236,7 @@ export function PatientPage() {
         title={summary.name}
         crumbs={[{ to: '/patients', label: 'Patients' }]}
         actions={
-          <NavLink className="btn btn-primary" to={`/visits?new=1&patient=${id}`}>
+          <NavLink className="btn btn-primary" to="/visits?new=1" state={{ patientId: id }}>
             Book a visit
           </NavLink>
         }
@@ -290,7 +290,7 @@ export function PatientPage() {
           {visits.data && visits.data.length === 0 && (
             <Empty
               action={
-                <NavLink className="btn" to={`/visits?new=1&patient=${id}`}>
+                <NavLink className="btn" to="/visits?new=1" state={{ patientId: id }}>
                   Book a visit
                 </NavLink>
               }
