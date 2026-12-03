@@ -346,7 +346,9 @@ export function VisitPage() {
                 {reminder.result.queued ? 'Reminder queued' : 'A reminder is already waiting to be sent'}
                 {' by '}
                 {[reminder.result.channels.email && 'email', reminder.result.channels.sms && 'text'].filter(Boolean).join(' and ')}.
-                {' It goes out within a minute.'}
+                {inSandbox
+                  ? ' In this sandbox it stays inside the demo and reaches no one. Use "Send to me" below to get one in your inbox.'
+                  : ' It goes out within a minute.'}
               </Note>
             )}
             {reminder.error && <Note tone="bad">Could not send the reminder. {reminder.error}</Note>}

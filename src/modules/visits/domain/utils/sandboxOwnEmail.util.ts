@@ -30,7 +30,10 @@ export function sandboxOwnEmailReminder(when: {
     // only change the time shown, so fall back to UTC rather than fail.
     timezone: validTimeZone(when.timezone) ? when.timezone : 'UTC'
   });
-  return { subject: message.subject, text: `${message.text}\n\n${FOOTER}` };
+  // The visit is made up, so the usual "contact the clinic" line would only
+  // contradict the footer.
+  const text = message.text.replace(/\n\nIf you need to change it, please contact the clinic\.$/, '');
+  return { subject: message.subject, text: `${text}\n\n${FOOTER}` };
 }
 
 function validTimeZone(timezone: string): boolean {
