@@ -26,30 +26,51 @@ export async function clinicPatientExists(
 /**
  * The copies of a patient's health data that live outside the patient and
  * visit rows: queued summary jobs for their visits and the version history of
- * their records (PhiRecordHistory). Audit events are never touched: they hold
- * only ids, actions and times, and the erasure itself is recorded as one.
+ * their records (PhiRecordHistory). Each deleted row is recorded in the audit
+ * trail as a delete, in the same transaction as the delete, so the copies
+ * cannot go without a trace. Audit events themselves are never touched: they
+ * hold only ids, actions and times, and the erasure is recorded as one.
  */
 export async function eraseDerivedCopies(
   em: EntityManager,
   patientId: string,
-  organizationId: string
+  organizationId: string,
+  actorId: string
 ): Promise<{ summaryJobs: number; historyRows: number }> {
-  const connection = (em as unknown as Execute).getConnection();
-  const visitIds = `select id::text from "visit" where patient_id = ? and organization_id = ?`;
-  const jobs = await connection.execute<{ affectedRows?: number }>(
-    `delete from "visit_summary_job" where organization_id = ? and visit_id in (${visitIds})`,
-    [organizationId, patientId, organizationId]
-  );
-  const history = await connection.execute<{ affectedRows?: number }>(
-    `delete from "phi_record_history"
-      where organization_id = ?
-        and (record_id = ? or record_id in (${visitIds}))`,
-    [organizationId, patientId, patientId, organizationId]
-  );
-  return {
-    summaryJobs: jobs?.affectedRows ?? 0,
-    historyRows: history?.affectedRows ?? 0
-  };
+  return em.transactional(async (tx) => {
+    const run = <T>(sql: string, params: unknown[]) =>
+      tx
+        .getConnection()
+        .execute<T>(sql, params, 'all', tx.getTransactionContext());
+    const visitIds = `select id::text from "visit" where patient_id = ? and organization_id = ?`;
+    const jobs = await run<Array<{ id: string }>>(
+      `delete from "visit_summary_job" where organization_id = ? and visit_id in (${visitIds}) returning id::text`,
+      [organizationId, patientId, organizationId]
+    );
+    const history = await run<Array<{ id: string }>>(
+      `delete from "phi_record_history"
+        where organization_id = ?
+          and (record_id = ? or record_id in (${visitIds}))
+        returning id::text`,
+      [organizationId, patientId, patientId, organizationId]
+    );
+    const deleted = [
+      ...jobs.map(
+        (row: { id: string }) => ['VisitSummaryJob', row.id] as const
+      ),
+      ...history.map(
+        (row: { id: string }) => ['PhiRecordHistory', row.id] as const
+      )
+    ];
+    for (const [entityType, recordId] of deleted) {
+      await run(
+        `insert into "phi_audit_event" ("id", "created_at", "updated_at", "organization_id", "actor_id", "action", "entity_type", "record_id", "occurred_at")
+         values (gen_random_uuid(), now(), now(), ?, ?, 'delete', ?, ?, now())`,
+        [organizationId, actorId, entityType, recordId]
+      );
+    }
+    return { summaryJobs: jobs.length, historyRows: history.length };
+  });
 }
 
 type Failure = { entityName: string; tenantId?: string; reason: string };
@@ -76,6 +97,8 @@ export function reportIncomplete(
   return {
     message: `The ${operation} is incomplete: some records could not be read. Quote the reference when reporting it.`,
     referenceId,
-    incompleteEntities: [...new Set(failures.map((failure) => failure.entityName))]
+    incompleteEntities: [
+      ...new Set(failures.map((failure) => failure.entityName))
+    ]
   };
 }

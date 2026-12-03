@@ -18,7 +18,12 @@ export type PhiAuditEntry = {
   organizationId: string;
   actorId: string;
   action: PhiAuditAction;
-  entityType: 'Patient' | 'Visit' | 'VisitSummaryJob' | 'ErasureRequest';
+  entityType:
+    | 'Patient'
+    | 'Visit'
+    | 'VisitSummaryJob'
+    | 'PhiRecordHistory'
+    | 'ErasureRequest';
   recordId: string;
   /** For a disclosure: who received the data. */
   recipient?: string;
