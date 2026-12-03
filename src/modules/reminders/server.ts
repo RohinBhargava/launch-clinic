@@ -3,7 +3,6 @@
  * File: server.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
-import { apiDocsEnabled } from '@launch-clinic/core';
 import { safeErrorFields } from '@launch-clinic/monitoring';
 import { demoRoutesEnabled, installGracefulShutdown } from '@launch-clinic/core';
 
