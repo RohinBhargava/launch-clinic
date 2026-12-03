@@ -6,6 +6,7 @@
 
 import { mikroOrmAdapter } from '@forklaunch/better-auth-mikro-orm-fork';
 import { isCompliantField } from '@forklaunch/core/persistence';
+import { holdsProtectedData } from './identityAudit.util';
 
 /** Better Auth's trusted adapter consumes plaintext hashes, provider tokens and
  * private JWKs. Keep fields wrapped everywhere else; reveal only adapter results
@@ -24,6 +25,59 @@ function reveal(value: unknown): unknown {
   );
 }
 
+type BulkArgs = { model: string; where?: unknown; update?: unknown };
+type RecordAdapter = {
+  findMany(args: {
+    model: string;
+    where?: unknown;
+    limit?: number;
+    offset?: number;
+  }): Promise<Array<{ id: string }>>;
+  update(args: {
+    model: string;
+    where: unknown;
+    update: unknown;
+  }): Promise<unknown>;
+  delete(args: { model: string; where: unknown }): Promise<unknown>;
+};
+
+const BULK_PAGE = 500;
+
+/**
+ * Better Auth's bulk update and delete run as native statements, which the
+ * identity audit subscriber cannot see. For records holding personal or
+ * credential data they are made one record at a time through the unit of
+ * work instead, so each change is audited in the same transaction as the
+ * change. The matching ids are read first, so the set cannot shift underfoot.
+ */
+async function auditedBulk(
+  adapter: RecordAdapter,
+  kind: 'updateMany' | 'deleteMany',
+  { model, where, update }: BulkArgs
+): Promise<number> {
+  const ids: string[] = [];
+  for (let offset = 0; ; offset += BULK_PAGE) {
+    const page = await adapter.findMany({
+      model,
+      where,
+      limit: BULK_PAGE,
+      offset
+    });
+    ids.push(...page.map((row) => row.id));
+    if (page.length < BULK_PAGE) break;
+  }
+  for (const id of ids) {
+    const one = [{ field: 'id', value: id, operator: 'eq' }];
+    if (kind === 'updateMany')
+      await adapter.update({ model, where: one, update });
+    else await adapter.delete({ model, where: one });
+  }
+  return ids.length;
+}
+
+const entityName = (model: string) =>
+  model.charAt(0).toUpperCase() + model.slice(1);
+
 function revealAdapter<T extends object>(adapter: T): T {
   return new Proxy(adapter, {
     get(target, property, receiver) {
@@ -34,6 +88,19 @@ function revealAdapter<T extends object>(adapter: T): T {
           Reflect.apply(method, target, [
             (transaction: object) => callback(revealAdapter(transaction))
           ]);
+      }
+      if (property === 'updateMany' || property === 'deleteMany') {
+        return async (...args: unknown[]) => {
+          const [bulk] = args as [BulkArgs];
+          if (bulk?.model && holdsProtectedData(entityName(bulk.model))) {
+            return auditedBulk(
+              target as unknown as RecordAdapter,
+              property,
+              bulk
+            );
+          }
+          return reveal(await Reflect.apply(method, target, args));
+        };
       }
       return async (...args: unknown[]) =>
         reveal(await Reflect.apply(method, target, args));

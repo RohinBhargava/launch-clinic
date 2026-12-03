@@ -36,6 +36,22 @@ export function holdsProtectedData(entityName: string): boolean {
 }
 
 /**
+ * Who acted. A signed-in user, or the service itself. During sign-up and
+ * sign-in no one is signed in yet: the person doing it is the user the
+ * record belongs to (the new user, or the user of the session, account or
+ * two-factor secret), so they are named as the actor; "anonymous" remains
+ * only when the record names no user.
+ */
+function actorFor(entityType: string, entity: unknown): string {
+  const actor = actorStorage.getStore() ?? SYSTEM_ACTOR;
+  if (actor !== ANONYMOUS_ACTOR) return actor;
+  const record = entity as { id?: string; user?: { id?: string } | string };
+  if (entityType === 'User' && record.id) return record.id;
+  const user = typeof record.user === 'string' ? record.user : record.user?.id;
+  return user ?? ANONYMOUS_ACTOR;
+}
+
+/**
  * Every create, update and delete of an IAM record holding personal or
  * credential data, including the ones Better Auth makes through this ORM, is
  * written to the audit trail by the same flush (same transaction) that makes
@@ -52,7 +68,7 @@ export class IdentityAuditSubscriber implements EventSubscriber {
       if (!entity.id) continue;
       const event = args.em.create(IdentityAuditEvent, {
         id: randomUUID(),
-        actorId: actorStorage.getStore() ?? SYSTEM_ACTOR,
+        actorId: actorFor(entityType, changeSet.entity),
         action,
         entityType,
         recordId: entity.id,

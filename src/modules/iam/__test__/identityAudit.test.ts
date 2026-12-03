@@ -32,7 +32,7 @@ describe('identity audit trail', () => {
     await cleanupTestDatabase();
   });
 
-  it('records a sign-up: the user and account created, by whom and when, with no personal data', async () => {
+  it('records a sign-up: the user and account created, by the person signing up, with no personal data', async () => {
     const { withAuthEncryptionPolicy } =
       await import('../domain/utils/authEncryptionPolicy.util');
     const { withAuditActor, ANONYMOUS_ACTOR } =
@@ -62,16 +62,42 @@ describe('identity audit trail', () => {
       `select "actor_id", "action", "entity_type", "record_id", "occurred_at" from "identity_audit_event" order by "occurred_at"`
     );
     const [user] = await rows(`select "id" from "user"`);
+    // No one was signed in: the person signing up is named as the actor.
     expect(events).toContainEqual(
       expect.objectContaining({
-        actor_id: 'anonymous',
+        actor_id: user.id,
         action: 'create',
         entity_type: 'User',
         record_id: user.id
       })
     );
+    expect(events.map((event) => event.actor_id)).not.toContain('anonymous');
     expect(events.map((event) => event.entity_type)).toContain('Account');
     expect(JSON.stringify(events)).not.toContain('audited@example.com');
+  });
+
+  it("audits Better Auth's bulk deletes one record at a time", async () => {
+    const { withAuthEncryptionPolicy } =
+      await import('../domain/utils/authEncryptionPolicy.util');
+    const { setupTestData } = await import('./test-utils');
+    await setupTestData(orm!.em.fork());
+    const userId = '123e4567-e89b-12d3-a456-426614174000';
+    const [session] = await rows(
+      `select "id" from "session" where "user_id" = ?`,
+      [userId]
+    );
+    const context = await auth.$context;
+    await withAuthEncryptionPolicy(() =>
+      context.internalAdapter.deleteUserSessions(userId)
+    );
+    expect(
+      await rows(`select "id" from "session" where "user_id" = ?`, [userId])
+    ).toHaveLength(0);
+    const deletes = await rows(
+      `select "entity_type" from "identity_audit_event" where "action" = 'delete' and "record_id" = ?`,
+      [session.id]
+    );
+    expect(deletes).toEqual([{ entity_type: 'Session' }]);
   });
 
   it('refuses to change or delete an audit row', async () => {
