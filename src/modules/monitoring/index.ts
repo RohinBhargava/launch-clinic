@@ -5,3 +5,5 @@
  */
 
 export * from './metricsDefinitions';
+export * from './telemetry';
+export * from './recordRef';

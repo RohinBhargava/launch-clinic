@@ -3,16 +3,26 @@
  * File: worker.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
+import { recordRef } from '@launch-clinic/monitoring';
 
 import {
   WorkerFailureHandler,
   WorkerProcessFunction
 } from '@forklaunch/interfaces-worker/types';
 import { getEnvVar } from '@forklaunch/common';
-import { setupRls, setupTenantFilter } from '@forklaunch/core/persistence';
+import {
+  setupRls,
+  setupTenantFilter,
+  wrapEmWithTenantContext
+} from '@forklaunch/core/persistence';
 import dotenv from 'dotenv';
 import { createDependencyContainer } from './registrations';
 import type { RemindersEventRecord } from './persistence/entities';
+import { RemindersEventRecord as RemindersEventRecordEntity } from './persistence/entities';
+import {
+  describeJobError,
+  isRetryable
+} from './domain/utils/boundedWorkerConsumer';
 
 const envFilePath = getEnvVar('DOTENV_FILE_PATH');
 dotenv.config({ path: envFilePath });
@@ -23,6 +33,10 @@ const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
 //! registers tenant isolation on the worker's ORM so background jobs are
 //! gated the same way as request handling
 const orm = ci.resolve(tokens.Orm);
+
+/** A fresh entity manager bound to the clinic a job belongs to. */
+const jobEm = (event: { organizationId: string }) =>
+  wrapEmWithTenantContext(orm.em.fork(), event.organizationId);
 setupTenantFilter(orm, { logger: openTelemetryCollector });
 setupRls(orm, { logger: openTelemetryCollector });
 
@@ -34,7 +48,36 @@ const processEvents: WorkerProcessFunction<RemindersEventRecord> =
 
     for (const event of events) {
       try {
-        await reminderDelivery.deliver(event);
+        await reminderDelivery.deliver(event, {
+          // A channel is claimed on the job row (set only if still empty)
+          // before its message goes out and released if the send fails, so
+          // a redelivered or concurrently delivered job never sends the same
+          // channel twice.
+          claimChannel: async (channel) => {
+            const at = new Date();
+            const field = channel === 'email' ? 'emailSentAt' : 'smsSentAt';
+            const claimed = await jobEm(event).nativeUpdate(
+                RemindersEventRecordEntity,
+                { id: event.id, [field]: null },
+                { [field]: at }
+              );
+            if (claimed === 1) event[field] = at;
+            return claimed === 1;
+          },
+          releaseChannel: async (channel) => {
+            const field = channel === 'email' ? 'emailSentAt' : 'smsSentAt';
+            await jobEm(event).nativeUpdate(RemindersEventRecordEntity, { id: event.id }, {
+                [field]: null
+              });
+            event[field] = null;
+          },
+          onSent: async () => {
+            event.sentAt = new Date();
+            await jobEm(event).nativeUpdate(RemindersEventRecordEntity, { id: event.id }, {
+                sentAt: event.sentAt
+              });
+          }
+        });
         event.processed = true;
       } catch (error) {
         failedEvents.push({
@@ -50,9 +93,19 @@ const processEvents: WorkerProcessFunction<RemindersEventRecord> =
 const processErrors: WorkerFailureHandler<RemindersEventRecord> = async (
   events
 ) => {
-  events.forEach(() => {
-    openTelemetryCollector.error('Worker message processing failed');
-  });
+  for (const { value, error } of events) {
+    openTelemetryCollector.error('Reminder job failed', {
+      queue: 'reminders',
+      jobId: value.id,
+      visitRef: recordRef(value.visitId),
+      organizationId: value.organizationId,
+      correlationId: value.correlationId ?? undefined,
+      attempt: value.retryCount + 1,
+      retryable: isRetryable(error),
+      error: describeJobError(error),
+      stack: error?.stack
+    });
+  }
 };
 
 const workerConsumer = ci.resolve(

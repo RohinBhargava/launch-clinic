@@ -1,4 +1,11 @@
+import {
+  measureDependencyCall,
+  outboundRequestHeaders,
+  type Metrics
+} from '@launch-clinic/monitoring';
+import type { OpenTelemetryCollector } from '@forklaunch/core/http';
 import { universalSdk } from '@forklaunch/universal-sdk';
+import { SERVICE_CALL_TIMEOUT_MS, withDeadline } from './deadline.util';
 import type { PricingSdkClient } from '@launch-clinic/pricing';
 import pricingOpenApi from '@launch-clinic/pricing/openapi.json' with { type: 'json' };
 import type { VisitType } from '../enum/visitType.enum';
@@ -76,6 +83,7 @@ export function createPricingClient(options: {
   // (PRICING_ALLOW_PLAINTEXT_DEVELOPMENT) is only for a development setup
   // whose names do not look private; it never opens a public name.
   allowPlaintextDevelopment?: boolean;
+  otel: OpenTelemetryCollector<Metrics>;
 }): PricingClient {
   let sdk: Promise<PricingSdkClient> | undefined;
   const client = () => {
@@ -99,10 +107,20 @@ export function createPricingClient(options: {
   return {
     async estimate(request, authorization) {
       const pricing = await client();
-      const response = await pricing.estimates.createEstimate({
-        body: request,
-        headers: { authorization }
-      });
+      const response = await measureDependencyCall(
+        options.otel,
+        'pricing',
+        'createEstimate',
+        () =>
+          withDeadline(
+            pricing.estimates.createEstimate({
+              body: request,
+              headers: { ...outboundRequestHeaders(), authorization }
+            }),
+            SERVICE_CALL_TIMEOUT_MS,
+            'pricing createEstimate'
+          )
+      );
       if (response.code !== 200)
         throw new Error(`The pricing service answered ${response.code}.`);
       return response.response;

@@ -4,7 +4,11 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { defineComplianceEntity, fp } from '@forklaunch/core/persistence';
+import {
+  defineComplianceEntity,
+  fp,
+  RetentionDuration
+} from '@forklaunch/core/persistence';
 import type { InferEntity } from '@mikro-orm/core';
 import { sqlBaseProperties } from '@launch-clinic/core';
 
@@ -12,13 +16,26 @@ export const Invitation = defineComplianceEntity({
   name: 'Invitation',
   properties: {
     ...sqlBaseProperties,
-    organizationId: fp.string().compliance('none'),
-    email: fp.string().compliance('none'),
+    organizationId: fp.string().index().compliance('none'),
+    email: fp
+      .string()
+      .nullable()
+      .fieldName('email_sealed')
+      .compliance('pii', { queryable: true, normalize: 'lowercase' }),
+    // The plaintext column the previous release reads, kept up to date until
+    // the contract step drops it (expand/contract; LegacyPlaintextSubscriber).
+    legacyEmail: fp.string().nullable().fieldName('email').compliance('none'),
     role: fp.string().nullable().compliance('none'),
     status: fp.string().default('pending').compliance('none'),
     inviterId: fp.string().compliance('none'),
-    teamId: fp.string().nullable().compliance('none'),
+    teamId: fp.string().nullable().index().compliance('none'),
     expiresAt: fp.datetime().compliance('none')
+  },
+  // Invitations expire after 48 hours; the record of who was invited is
+  // kept 90 days, then deleted.
+  retention: {
+    duration: RetentionDuration.days(90),
+    action: 'delete'
   }
 });
 

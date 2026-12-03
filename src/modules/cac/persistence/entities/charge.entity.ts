@@ -5,19 +5,33 @@
  */
 
 import { sqlBaseProperties } from '@launch-clinic/core';
-import { defineComplianceEntity, fp } from '@forklaunch/core/persistence';
+import { defineComplianceEntity, fp, RetentionDuration } from '@forklaunch/core/persistence';
 import { Encounter } from './encounter.entity';
 
 export const Charge = defineComplianceEntity({
   name: 'Charge',
   properties: {
     ...sqlBaseProperties,
-    organizationId: fp.uuid().compliance('none'),
-    encounter: () => fp.manyToOne(Encounter).deleteRule('cascade').updateRule('cascade'),
+    organizationId: fp.uuid().index().compliance('none'),
+    encounter: () => fp.manyToOne(Encounter).deleteRule('cascade').updateRule('cascade').index(),
     // Either a MockProcedureCodeProvider code or, once an org's own real
-    // connector is active (§5), a real CPT code supplied by that org — the
-    // column shape is identical either way, 'none' since it's just a code.
-    procedureCode: fp.string().compliance('none'),
+    // connector is active (§5), a real CPT code supplied by that org. Tied
+    // to a patient's encounter it says what was done to them, so it is
+    // health information.
+    // Nullable until the contract step: rows the previous release writes during
+    // the rollout have only the legacy column until the backfill runs again.
+    procedureCode: fp
+      .string()
+      .nullable()
+      .fieldName('procedure_code_sealed')
+      .compliance('phi'),
+    // The plaintext column the previous release reads, kept up to date until
+    // the contract step drops it (expand/contract; LegacyPlaintextSubscriber).
+    legacyProcedureCode: fp
+      .string()
+      .nullable()
+      .fieldName('procedure_code')
+      .compliance('none'),
     // Matters for NCCI MUE unit-cap checks in the scrubbing engine (§6).
     units: fp.integer().compliance('none'),
     // numeric(12,2), not double precision: this is currency on a billable
@@ -32,5 +46,10 @@ export const Charge = defineComplianceEntity({
     // Optional: rows without one fall back to createdAt, then id, which is
     // stable but cannot tell apart rows saved in the same millisecond.
     lineNumber: fp.integer().nullable().compliance('none')
+  },
+  // Kept seven years with the encounter it belongs to, then deleted.
+  retention: {
+    duration: RetentionDuration.years(7),
+    action: 'delete'
   }
 });

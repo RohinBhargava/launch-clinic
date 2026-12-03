@@ -47,19 +47,13 @@ export class BaseClinicProfileService implements ClinicProfileService {
         'timezone must be an IANA time zone, for example America/Chicago.'
       );
     }
-    const clinic = await this.entityManager.findOne(Clinic, {});
-    if (clinic) {
-      this.entityManager.assign(clinic, { name, timezone: data.timezone });
-    } else {
-      this.entityManager.persist(
-        this.entityManager.create(Clinic, {
-          organizationId,
-          name,
-          timezone: data.timezone
-        })
-      );
-    }
-    await this.entityManager.flush();
+    // One atomic statement (insert, or update on the clinic's unique row):
+    // no read-then-write, so two saves at the same moment cannot interleave.
+    await this.entityManager.upsert(
+      Clinic,
+      { organizationId, name, timezone: data.timezone },
+      { onConflictFields: ['organizationId'] }
+    );
     this.openTelemetryCollector.info('Clinic profile saved');
     return { name, timezone: data.timezone, configured: true };
   };

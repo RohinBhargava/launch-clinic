@@ -16,7 +16,7 @@ import { BaseClinicProfileService } from './domain/services/clinicProfile.servic
 import { DemoService } from './domain/services/demo.service';
 import { BaseInternalService } from './domain/services/internal.service';
 import { BasePatientsService } from './domain/services/patients.service';
-import { metrics } from '@launch-clinic/monitoring';
+import { effectiveLogLevel, metrics, withRequestContext } from '@launch-clinic/monitoring';
 import { RedisTtlCache } from '@forklaunch/infrastructure-redis';
 import {
   type EmailClient,
@@ -25,7 +25,9 @@ import {
   SmsClient,
   createEmailClient,
   createModelGatewayClient,
-  createSmsClient
+  createSmsClient,
+  type HmacNonceStore,
+  ttlCacheHmacNonceStore
 } from '@forklaunch/core/http';
 import {
   ComplianceDataService,
@@ -225,10 +227,12 @@ const runtimeDependencies = environmentConfig.chain({
     lifetime: Lifetime.Singleton,
     type: OpenTelemetryCollector,
     factory: ({ OTEL_SERVICE_NAME, OTEL_LEVEL }) =>
-      new OpenTelemetryCollector(
-        OTEL_SERVICE_NAME,
-        OTEL_LEVEL || 'info',
-        metrics
+      withRequestContext(
+        new OpenTelemetryCollector(
+          OTEL_SERVICE_NAME,
+          effectiveLogLevel(OTEL_LEVEL),
+          metrics
+        )
       )
   },
   TtlCache: {
@@ -255,6 +259,15 @@ const runtimeDependencies = environmentConfig.chain({
         }
       )
   },
+  // Nonces of signed internal requests, shared by every copy of the service
+  // (Redis SET NX with a TTL), so a captured request cannot be replayed on
+  // another one.
+  HmacNonceStore: {
+    lifetime: Lifetime.Singleton,
+    type: type<HmacNonceStore>(),
+    factory: ({ TtlCache }) =>
+      ttlCacheHmacNonceStore(TtlCache, 'hmac-nonce:visits:')
+  },
   EntityMgr: {
     lifetime: Lifetime.Scoped,
     type: EntityManager,
@@ -273,7 +286,7 @@ const runtimeDependencies = environmentConfig.chain({
   AuthCacheService: {
     lifetime: Lifetime.Singleton,
     type: type<AuthCacheService>(),
-    factory: ({ TtlCache }) => createAuthCacheService(TtlCache)
+    factory: ({ TtlCache, OtelCollector }) => createAuthCacheService(TtlCache, OtelCollector)
   },
   EmailClient: {
     lifetime: Lifetime.Scoped,
@@ -309,34 +322,51 @@ const runtimeDependencies = environmentConfig.chain({
   CodingClient: {
     lifetime: Lifetime.Singleton,
     type: type<CodingClient>(),
-    factory: ({ CAC_URL, HMAC_SECRET_KEY }) =>
-      createCodingClient({ cacUrl: CAC_URL, hmacSecretKey: HMAC_SECRET_KEY })
+    factory: ({ CAC_URL, HMAC_SECRET_KEY, OtelCollector }) =>
+      createCodingClient({
+        cacUrl: CAC_URL,
+        hmacSecretKey: HMAC_SECRET_KEY,
+        otel: OtelCollector
+      })
   },
   PricingClient: {
     lifetime: Lifetime.Singleton,
     type: type<PricingClient>(),
-    factory: ({ PRICING_URL, PRICING_ALLOW_PLAINTEXT_DEVELOPMENT }) =>
+    factory: ({
+      PRICING_URL,
+      PRICING_ALLOW_PLAINTEXT_DEVELOPMENT,
+      OtelCollector
+    }) =>
       createPricingClient({
         pricingUrl: PRICING_URL,
-        allowPlaintextDevelopment: PRICING_ALLOW_PLAINTEXT_DEVELOPMENT === 'true'
+        allowPlaintextDevelopment: PRICING_ALLOW_PLAINTEXT_DEVELOPMENT === 'true',
+        otel: OtelCollector
       })
   },
   DemoPeerClient: {
     lifetime: Lifetime.Singleton,
     type: type<DemoPeerClient>(),
-    factory: ({ IAM_URL, ECOMMERCE_URL, CAC_URL, HMAC_SECRET_KEY }) =>
+    factory: ({
+      IAM_URL,
+      ECOMMERCE_URL,
+      CAC_URL,
+      HMAC_SECRET_KEY,
+      OtelCollector
+    }) =>
       createDemoPeerClient({
         urls: { iam: IAM_URL, ecommerce: ECOMMERCE_URL, cac: CAC_URL },
-        hmacSecretKey: HMAC_SECRET_KEY
+        hmacSecretKey: HMAC_SECRET_KEY,
+        otel: OtelCollector
       })
   },
   ReminderQueueClient: {
     lifetime: Lifetime.Singleton,
     type: type<ReminderQueueClient>(),
-    factory: ({ REMINDERS_URL, HMAC_SECRET_KEY }) =>
+    factory: ({ REMINDERS_URL, HMAC_SECRET_KEY, OtelCollector }) =>
       createReminderQueueClient({
         remindersUrl: REMINDERS_URL,
-        hmacSecretKey: HMAC_SECRET_KEY
+        hmacSecretKey: HMAC_SECRET_KEY,
+        otel: OtelCollector
       })
   }
 });
@@ -349,24 +379,28 @@ const serviceDependencies = runtimeDependencies.chain({
       {
         EntityMgr,
         OtelCollector,
-        SmsClient,
         CodingClient,
         PricingClient,
+        ReminderQueueClient,
         VISIT_SUMMARY_MODEL
       },
       context,
       resolve
     ) =>
-      new BaseVisitsService(EntityMgr, OtelCollector, {
-        // Built on first use: without gateway settings these two refuse to
-        // be created, and most routes never need them.
-        email: () => resolve('EmailClient', context),
+      new BaseVisitsService(
+        EntityMgr,
+        OtelCollector,
+        {
+        // Built on first use: without gateway settings it refuses to be
+        // created, and most routes never need it.
         models: () => resolve('ModelGatewayClient', context),
-        sms: SmsClient,
         coding: CodingClient,
         pricing: PricingClient,
+        reminders: ReminderQueueClient,
         summaryModel: VISIT_SUMMARY_MODEL || 'luna'
-      })
+        },
+        { actorId: (context as { actorId?: string } | undefined)?.actorId }
+      )
   },
   RetentionService: {
     lifetime: Lifetime.Singleton,
@@ -377,15 +411,23 @@ const serviceDependencies = runtimeDependencies.chain({
   ComplianceDataService: {
     lifetime: Lifetime.Singleton,
     type: ComplianceDataService,
+    // The subject of an erase/export is a patient: their row, and their visits.
     factory: ({ Orm, OtelCollector }) =>
-      new ComplianceDataService(Orm, OtelCollector)
+      new ComplianceDataService(Orm, OtelCollector, {
+        Patient: 'id',
+        Visit: 'patient'
+      })
   },
   PatientsService: {
     lifetime: Lifetime.Scoped,
     type: BasePatientsService,
-    factory: ({ EntityMgr, OtelCollector, DEMO_LOCKED }) =>
+    factory: (
+      { EntityMgr, OtelCollector, DEMO_LOCKED },
+      context?: { actorId?: string }
+    ) =>
       new BasePatientsService(EntityMgr, OtelCollector, {
-        demoLocked: DEMO_LOCKED?.trim().toLowerCase() === 'true'
+        demoLocked: DEMO_LOCKED?.trim().toLowerCase() === 'true',
+        actorId: context?.actorId
       })
   },
   DemoService: {

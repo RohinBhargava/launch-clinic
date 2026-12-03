@@ -4,6 +4,7 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
+import { MAX_WEBHOOK_BODY_BYTES } from '../../domain/utils/webhookLimits.util';
 import { randomUUID } from 'node:crypto';
 import { handlers, schemaValidator, string, unknown } from '../../schema';
 import { OrderStatus } from '@forklaunch/interfaces-ecommerce/types';
@@ -19,6 +20,11 @@ import {
   StripeWebhookHeadersSchema
 } from '../../domain/schemas/webhook.schema';
 import { ci, tokens } from '../../bootstrapper';
+import {
+  captureJobTraceContext,
+  recordBusinessEvent
+} from '@launch-clinic/monitoring';
+import { errorFields } from '../../domain/utils/errorFields.util';
 
 const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
 const stripePaymentServiceFactory = ci.scopedResolver(tokens.PaymentService);
@@ -62,6 +68,7 @@ export async function transitionOrderToPaid(orderId: string): Promise<void> {
     id: orderId,
     to: OrderStatus.PAID
   });
+  recordBusinessEvent(openTelemetryCollector, 'order_paid');
 
   const now = new Date();
   await orderEventProducerFactory().enqueueJob({
@@ -69,12 +76,14 @@ export async function transitionOrderToPaid(orderId: string): Promise<void> {
     orderId: updated.id,
     fromStatus: before.status,
     toStatus: updated.status,
-    items: updated.items,
+    // A reference, not the data: the worker reads the order's items.
+    items: [],
     processed: false,
     retryCount: 0,
     retentionAnonymizedAt: null,
     createdAt: now,
-    updatedAt: now
+    updatedAt: now,
+    traceContext: captureJobTraceContext()
   });
 
   // The cart is emptied here, alongside the inventory event, because this is
@@ -102,7 +111,7 @@ export async function transitionOrderToPaid(orderId: string): Promise<void> {
   } catch (error) {
     openTelemetryCollector.error(
       'Cart could not be cleared after the order was paid — order and payment both succeeded, continuing',
-      { orderId: updated.id, error }
+      { orderId: updated.id, ...errorFields(error) }
     );
   }
 }
@@ -135,10 +144,8 @@ export async function handleStripePaymentSucceeded(
       {
         paymentId: payment.id,
         orderId: payment.orderId,
-        storedAmountCents: payment.amountCents,
-        storedCurrency: payment.currency,
-        eventAmountCents: paymentIntent.amount,
-        eventCurrency: paymentIntent.currency
+        amountMatches: payment.amountCents === paymentIntent.amount,
+        currencyMatches: payment.currency === paymentIntent.currency
       }
     );
     return;
@@ -194,6 +201,10 @@ export const handleStripeWebhook = handlers.post(
       res.status(400).send('Missing request body or stripe-signature header');
       return;
     }
+    if (rawBody.length > MAX_WEBHOOK_BODY_BYTES) {
+      res.status(400).send('Webhook body too large');
+      return;
+    }
 
     let event: Stripe.Event;
     try {
@@ -206,7 +217,7 @@ export const handleStripeWebhook = handlers.post(
       // Never fall through to processing on a bad/missing signature.
       openTelemetryCollector.error(
         'Stripe webhook signature verification failed',
-        error instanceof Error ? error.message : 'Unknown error'
+        errorFields(error)
       );
       res.status(400).send('Webhook signature verification failed');
       return;
@@ -252,7 +263,12 @@ export const handleStripeWebhook = handlers.post(
       // is ours, not the caller's, and Stripe's dashboard tells whoever is
       // debugging a 400 to check that the endpoint is reachable, which sends
       // them after the wrong thing. A 5xx points them at our logs.
-      openTelemetryCollector.error('Stripe webhook handling failed', error);
+      openTelemetryCollector.error('Stripe webhook handling failed', {
+        provider: 'stripe',
+        eventId: event.id,
+        eventType: event.type,
+        ...errorFields(error)
+      });
       throw error;
     }
 
@@ -306,10 +322,8 @@ async function handlePaypalOrderApproved(
       {
         paymentId: payment.id,
         orderId: payment.orderId,
-        storedAmountCents: payment.amountCents,
-        storedCurrency: payment.currency,
-        eventAmountCents,
-        eventCurrency
+        amountMatches: payment.amountCents === eventAmountCents,
+        currencyMatches: payment.currency === eventCurrency
       }
     );
     return;
@@ -380,6 +394,10 @@ export const handlePaypalWebhook = handlers.post(
       res.status(400).send('Missing request body');
       return;
     }
+    if (rawBody.length > MAX_WEBHOOK_BODY_BYTES) {
+      res.status(400).send('Webhook body too large');
+      return;
+    }
 
     const verified = await paypalClient.verifyWebhookSignature({
       transmissionId: req.headers['paypal-transmission-id'],
@@ -432,7 +450,12 @@ export const handlePaypalWebhook = handlers.post(
       // confirmPayment/failPayment/transitionOrder are all idempotent, and
       // rethrow so the failure is reported as ours. PayPal retries on any
       // non-2xx, so the status code changes nothing about redelivery.
-      openTelemetryCollector.error('PayPal webhook handling failed', error);
+      openTelemetryCollector.error('PayPal webhook handling failed', {
+        provider: 'paypal',
+        eventId: event.id,
+        eventType: event.event_type,
+        ...errorFields(error)
+      });
       throw error;
     }
 

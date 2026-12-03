@@ -11,8 +11,22 @@ import {
   SchemaValidator,
   string
 } from './schema';
-import { Metrics, metrics } from '@launch-clinic/monitoring';
-import { OpenTelemetryCollector, createStripeClient } from '@forklaunch/core/http';
+import { Metrics, metrics, effectiveLogLevel, withRequestContext } from '@launch-clinic/monitoring';
+import { createAuthCacheService, type AuthCacheService } from '@launch-clinic/core';
+import {
+  OpenTelemetryCollector,
+  type HmacNonceStore,
+  ttlCacheHmacNonceStore,
+  createPaymentsClient,
+  createStripeClient,
+  type PaymentsClient
+} from '@forklaunch/core/http';
+import { approvedRecipient, type } from '@launch-clinic/core';
+import { measureDependencyCall, safeErrorFields } from '@launch-clinic/monitoring';
+import {
+  IdempotentPaypalClient,
+  withStripeIdempotency
+} from './domain/utils/idempotencyKey.util';
 import {
   FieldEncryptor,
   wrapEmWithTenantContext
@@ -20,6 +34,7 @@ import {
 import { RedisTtlCache } from '@forklaunch/infrastructure-redis';
 import { STORE_ENCRYPTION_TENANT } from './domain/utils/storeEncryptionTenant.util';
 import {
+  ComplianceDataService,
   createConfigInjector,
   getEnvVar,
   Lifetime,
@@ -37,7 +52,7 @@ import {
   PaypalPaymentService
 } from '@forklaunch/implementation-ecommerce-paypal/services';
 import { StripePaymentService } from '@forklaunch/implementation-ecommerce-stripe/services';
-import { RedisWorkerConsumer } from '@forklaunch/implementation-worker-redis/consumers';
+import { BoundedRedisWorkerConsumer } from './domain/utils/boundedRedisWorkerConsumer';
 import { RedisWorkerProducer } from '@forklaunch/implementation-worker-redis/producers';
 import { RedisWorkerSchemas } from '@forklaunch/implementation-worker-redis/schemas';
 import { RedisWorkerOptions } from '@forklaunch/implementation-worker-redis/types';
@@ -53,6 +68,8 @@ import { OrderCartLookupService } from './domain/services/orderCartLookup.servic
 import { PaymentOrderLookupService } from './domain/services/paymentOrderLookup.service';
 import { CatalogLookupService } from './domain/services/catalogLookup.service';
 import { ShopCartService } from './domain/services/shopCart.service';
+import { CustomerErasureService } from './domain/services/customerErasure.service';
+import { ProductRemovalService } from './domain/services/productRemoval.service';
 import { ForkOptions } from '@mikro-orm/core';
 import { EntityManager, MikroORM } from '@mikro-orm/postgresql';
 import Stripe from 'stripe';
@@ -100,6 +117,7 @@ import {
   VariantMapperTypes
 } from './domain/types/ecommerceMappers.types';
 import mikroOrmOptionsConfig from './mikro-orm.config';
+
 
 const RedisWorkerOptionsSchema = RedisWorkerSchemas({
   validator: schemaValidator
@@ -205,6 +223,12 @@ const environmentConfig = configInjector.chain({
     type: string,
     value: getEnvVar('HMAC_SECRET_KEY')
   },
+  //! where IAM answers which roles a signed-in person holds in their clinic
+  IAM_URL: {
+    lifetime: Lifetime.Singleton,
+    type: string,
+    value: getEnvVar('IAM_URL')
+  },
   //! where IAM publishes the keys that sign session tokens; the browser-facing shop routes check tokens against it
   JWKS_PUBLIC_KEY_URL: {
     lifetime: Lifetime.Singleton,
@@ -287,24 +311,68 @@ const runtimeDependencies = environmentConfig.chain({
       STRIPE_API_KEY,
       PLATFORM_GATEWAY_URL,
       INSTANCE_ID,
-      INSTANCE_HMAC_KEY
+      INSTANCE_HMAC_KEY,
+      OtelCollector
     }) =>
       STRIPE_API_KEY ||
       (PLATFORM_GATEWAY_URL && INSTANCE_ID && INSTANCE_HMAC_KEY)
-        ? createStripeClient({ Stripe, apiKey: STRIPE_API_KEY })
+        ? approvedRecipient('stripe', 'pci', () =>
+            withStripeIdempotency(
+              createStripeClient({ Stripe, apiKey: STRIPE_API_KEY }),
+              (operation, call) =>
+                measureDependencyCall(OtelCollector, 'stripe', operation, call)
+            )
+          )
         : paymentsNotConfigured()
+  },
+  /**
+   * The managed payments gateway (onboarding, status, payouts), created once.
+   * Null when this deploy has no gateway settings; the shop routes answer
+   * that payments are not switched on.
+   */
+  PaymentsClient: {
+    lifetime: Lifetime.Singleton,
+    type: type<PaymentsClient | null>(),
+    factory: ({ OtelCollector }) => {
+      try {
+        return approvedRecipient('forklaunch-payments-gateway', 'pii', () =>
+          createPaymentsClient()
+        );
+      } catch (error) {
+        // Without gateway settings the shop reports payments as not set up.
+        OtelCollector.warn(
+          'Payments gateway client not created',
+          safeErrorFields(error)
+        );
+        return null;
+      }
+    }
   },
   PaypalClient: {
     lifetime: Lifetime.Singleton,
     type: PaypalClient,
-    factory: ({ PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET, PAYPAL_BASE_URL }) =>
+    factory: ({
+      PAYPAL_CLIENT_ID,
+      PAYPAL_CLIENT_SECRET,
+      PAYPAL_BASE_URL,
+      OtelCollector
+    }) =>
       // Optional, like Stripe: without them the service starts and only a
       // PayPal call fails.
-      new PaypalClient({
-        clientId: PAYPAL_CLIENT_ID ?? '',
-        clientSecret: PAYPAL_CLIENT_SECRET ?? '',
-        baseUrl: PAYPAL_BASE_URL ?? 'https://api-m.sandbox.paypal.com'
-      })
+      approvedRecipient(
+        'paypal',
+        'pci',
+        () =>
+          new IdempotentPaypalClient(
+            {
+              clientId: PAYPAL_CLIENT_ID ?? '',
+              clientSecret: PAYPAL_CLIENT_SECRET ?? '',
+              baseUrl: PAYPAL_BASE_URL ?? 'https://api-m.sandbox.paypal.com'
+            },
+            (operation, call) =>
+              measureDependencyCall(OtelCollector, 'paypal', operation, call)
+          )
+      )
   },
   TaxService: {
     lifetime: Lifetime.Singleton,
@@ -332,9 +400,25 @@ const runtimeDependencies = environmentConfig.chain({
         30 * 60 * 1000,
         OtelCollector,
         { url: REDIS_URL },
-        { enabled: true, level: OTEL_LEVEL || 'info' },
+        { enabled: true, level: effectiveLogLevel(OTEL_LEVEL) },
         { encryptor: new FieldEncryptor(ENCRYPTION_KEY) }
       )
+  },
+  // Nonces of signed internal requests, shared by every copy of the service
+  // (Redis SET NX), so a captured request cannot be replayed on another one.
+  HmacNonceStore: {
+    lifetime: Lifetime.Singleton,
+    type: type<HmacNonceStore>(),
+    factory: ({ TtlCache }) =>
+      ttlCacheHmacNonceStore(TtlCache, 'hmac-nonce:ecommerce:')
+  },
+  // Required by the IAM role lookup's factory signature; role lookups are
+  // never cached (iam/surfacing.ts), erasure clears whatever it holds.
+  AuthCacheService: {
+    lifetime: Lifetime.Singleton,
+    type: type<AuthCacheService>(),
+    factory: ({ TtlCache, OtelCollector }) =>
+      createAuthCacheService(TtlCache, OtelCollector)
   },
   Orm: {
     lifetime: Lifetime.Singleton,
@@ -347,14 +431,25 @@ const runtimeDependencies = environmentConfig.chain({
     factory: ({ Orm, OtelCollector }) =>
       new RetentionService(Orm, OtelCollector)
   },
+  ComplianceDataService: {
+    lifetime: Lifetime.Singleton,
+    type: ComplianceDataService,
+    factory: ({ Orm, OtelCollector }) =>
+      new ComplianceDataService(Orm, OtelCollector, {
+        Order: 'customerId',
+        Cart: 'customerId'
+      })
+  },
   OtelCollector: {
     lifetime: Lifetime.Singleton,
     type: OpenTelemetryCollector<Metrics>,
     factory: ({ OTEL_SERVICE_NAME, OTEL_LEVEL }) =>
-      new OpenTelemetryCollector(
+      withRequestContext(
+        new OpenTelemetryCollector(
         OTEL_SERVICE_NAME,
-        OTEL_LEVEL || 'info',
+        effectiveLogLevel(OTEL_LEVEL),
         metrics
+      )
       )
   },
   EntityManager: {
@@ -585,6 +680,21 @@ const serviceDependencies = runtimeDependencies.chain({
    * shop routes — see ShopCartService's doc comment. Registered like the
    * lookups above.
    */
+  CustomerErasureService: {
+    lifetime: Lifetime.Scoped,
+    type: CustomerErasureService,
+    factory: ({ EntityManager }) => new CustomerErasureService(EntityManager)
+  },
+  ProductRemovalService: {
+    lifetime: Lifetime.Scoped,
+    type: ProductRemovalService,
+    factory: ({ EntityManager }, context, resolve) =>
+      new ProductRemovalService(
+        context?.entityManagerOptions
+          ? resolve('EntityManager', context)
+          : EntityManager
+      )
+  },
   ShopCartService: {
     lifetime: Lifetime.Scoped,
     type: ShopCartService,
@@ -628,19 +738,20 @@ const serviceDependencies = runtimeDependencies.chain({
     type: null as unknown as (
       processEventsFunction: WorkerProcessFunction<OrderEventRecord>,
       failureHandler: WorkerFailureHandler<OrderEventRecord>
-    ) => RedisWorkerConsumer<OrderEventRecord, RedisWorkerOptions>,
+    ) => BoundedRedisWorkerConsumer<OrderEventRecord, RedisWorkerOptions>,
     factory:
-      ({ TtlCache, ORDER_EVENT_QUEUE, RedisWorkerOptions }) =>
+      ({ TtlCache, ORDER_EVENT_QUEUE, RedisWorkerOptions, OtelCollector }) =>
       (
         processEventsFunction: WorkerProcessFunction<OrderEventRecord>,
         failureHandler: WorkerFailureHandler<OrderEventRecord>
       ) =>
-        new RedisWorkerConsumer(
+        new BoundedRedisWorkerConsumer(
           ORDER_EVENT_QUEUE,
           TtlCache,
           RedisWorkerOptions,
           processEventsFunction,
-          failureHandler
+          failureHandler,
+          OtelCollector
         )
   }
 });

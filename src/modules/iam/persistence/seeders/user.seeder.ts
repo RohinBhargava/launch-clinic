@@ -4,6 +4,8 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
+import { withEncryptionContext } from '@forklaunch/core/persistence';
+import { AUTH_ENCRYPTION_CONTEXT } from '../../domain/utils/authEncryptionPolicy.util';
 import { EntityManager } from '@mikro-orm/core';
 import { Seeder } from '@mikro-orm/seeder';
 import { User as UserEntity } from '../entities/user.entity';
@@ -11,7 +13,9 @@ import { user } from '../seed.data';
 
 export class UserSeeder extends Seeder {
   async run(em: EntityManager): Promise<void> {
-    const createdUser = em.create(UserEntity, user);
-    await em.persist(createdUser).flush();
+    await withEncryptionContext(AUTH_ENCRYPTION_CONTEXT, async () => {
+      const createdUser = em.create(UserEntity, user);
+      await em.persist(createdUser).flush();
+    });
   }
 }

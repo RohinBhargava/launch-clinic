@@ -15,9 +15,16 @@ import {
 type AssistantRequest = Schema<typeof AssistantRequestSchema, SchemaValidator>;
 type AssistantResponse = Schema<typeof AssistantResponseSchema, SchemaValidator>;
 
+/** Who sent the message, from the verified session. */
+export type AssistantMessageAuthor = {
+  organizationId: string;
+  userId: string;
+};
+
 // Interface that defines the methods that the AssistantService must implement
 export interface AssistantService {
   assistantPost: (
-    data: AssistantRequest
+    data: AssistantRequest,
+    author: AssistantMessageAuthor
   ) => Promise<AssistantResponse>;
 }

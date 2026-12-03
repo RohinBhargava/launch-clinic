@@ -1,13 +1,20 @@
+import { readSealed } from '@launch-clinic/core';
+import { recordRef } from '@launch-clinic/monitoring';
 import {
   MetricsDefinition,
   OpenTelemetryCollector
 } from '@forklaunch/core/http';
-import { EntityManager } from '@mikro-orm/postgresql';
+import {
+  EntityManager,
+  UniqueConstraintViolationException
+} from '@mikro-orm/postgresql';
 import { Charge } from '../persistence/entities/charge.entity';
 import { Claim } from '../persistence/entities/claim.entity';
 import { Diagnosis } from '../persistence/entities/diagnosis.entity';
 import { Encounter } from '../persistence/entities/encounter.entity';
 import { Patient } from '../persistence/entities/patient.entity';
+import { recordPhiAudit } from './phiAudit';
+import { randomUUID } from 'node:crypto';
 
 export interface RecordEncounterCommand {
   /** The caller's own identifier for the patient. Stored as the MRN. */
@@ -48,16 +55,40 @@ export class EncounterIntakeService {
     id: string,
     command: RecordEncounterCommand
   ): Promise<RecordedEncounter | null> {
-    let patient = await this.em.findOne(Patient, {
-      organizationId,
-      mrn: command.patientReference
-    });
-    if (!patient) {
+    // During the expand/contract window a patient the previous release
+    // recorded has only the plaintext MRN until the backfill seals it.
+    let patient =
+      (await this.em.findOne(Patient, {
+        organizationId,
+        mrn: command.patientReference
+      })) ??
+      (await this.em.findOne(Patient, {
+        organizationId,
+        legacyMrn: command.patientReference
+      }));
+    if (patient) {
+      recordPhiAudit(this.em, {
+        organizationId,
+        actorId: recordedBy,
+        action: 'read',
+        entityType: 'Patient',
+        recordId: patient.id
+      });
+    } else {
+      const patientId = randomUUID();
       patient = this.em.create(Patient, {
+        id: patientId,
         organizationId,
         mrn: command.patientReference
       });
       this.em.persist(patient);
+      recordPhiAudit(this.em, {
+        organizationId,
+        actorId: recordedBy,
+        action: 'create',
+        entityType: 'Patient',
+        recordId: patientId
+      });
     }
 
     const existing = await this.em.findOne(
@@ -67,17 +98,61 @@ export class EncounterIntakeService {
     );
     if (existing) {
       if (existing.patient.id !== patient.id) return null;
-      existing.visitDate = command.visitDate;
+      // What this change replaces, encrypted in the audit row, so an
+      // alteration of the record can be seen and undone.
+      recordPhiAudit(this.em, {
+        organizationId,
+        actorId: recordedBy,
+        action: 'update',
+        entityType: 'Encounter',
+        recordId: id,
+        changedFields: ['visitDate', 'diagnoses', 'charges'],
+        previousValues: {
+          visitDate:
+            readSealed(existing.visitDate, existing.legacyVisitDate)?.toISOString() ??
+            null,
+          diagnoses: existing.diagnoses
+            .getItems()
+            .map((diagnosis) => readSealed(diagnosis.icd10Code, diagnosis.legacyIcd10Code)),
+          charges: existing.charges.getItems().map((charge) => ({
+            procedureCode: readSealed(charge.procedureCode, charge.legacyProcedureCode),
+            units: charge.units,
+            amount: charge.amount
+          }))
+        }
+      });
+      this.em.assign(existing, { visitDate: command.visitDate });
+      for (const diagnosis of existing.diagnoses.getItems()) {
+        recordPhiAudit(this.em, {
+          organizationId,
+          actorId: recordedBy,
+          action: 'delete',
+          entityType: 'Diagnosis',
+          recordId: diagnosis.id,
+          previousValues: {
+              icd10Code: readSealed(diagnosis.icd10Code, diagnosis.legacyIcd10Code)
+            }
+        });
+      }
+      for (const charge of existing.charges.getItems()) {
+        recordPhiAudit(this.em, {
+          organizationId,
+          actorId: recordedBy,
+          action: 'delete',
+          entityType: 'Charge',
+          recordId: charge.id,
+          previousValues: {
+            procedureCode: readSealed(charge.procedureCode, charge.legacyProcedureCode),
+            units: charge.units,
+            amount: charge.amount
+          }
+        });
+      }
       this.em.remove([
         ...existing.charges.getItems(),
         ...existing.diagnoses.getItems()
       ]);
     } else {
-      // The tenant filter hides other organizations' rows, so an id that is
-      // taken elsewhere looks free here. Checked without the filter, reading
-      // only the id, so it answers "not yours" instead of failing on insert.
-      const taken = await this.em.count(Encounter, { id }, { filters: false });
-      if (taken > 0) return null;
       this.em.persist(
         this.em.create(Encounter, {
           id,
@@ -90,22 +165,40 @@ export class EncounterIntakeService {
           visitDate: command.visitDate
         })
       );
+      recordPhiAudit(this.em, {
+        organizationId,
+        actorId: recordedBy,
+        action: 'create',
+        entityType: 'Encounter',
+        recordId: id
+      });
     }
     const encounter = this.em.getReference(Encounter, id);
 
     command.diagnosisCodes.forEach((icd10Code, index) => {
+      const diagnosisId = randomUUID();
       this.em.persist(
         this.em.create(Diagnosis, {
+          id: diagnosisId,
           organizationId,
           encounter,
           icd10Code,
           lineNumber: index + 1
         })
       );
+      recordPhiAudit(this.em, {
+        organizationId,
+        actorId: recordedBy,
+        action: 'create',
+        entityType: 'Diagnosis',
+        recordId: diagnosisId
+      });
     });
     command.charges.forEach((charge, index) => {
+      const chargeId = randomUUID();
       this.em.persist(
         this.em.create(Charge, {
+          id: chargeId,
           organizationId,
           encounter,
           procedureCode: charge.procedureCode,
@@ -114,13 +207,41 @@ export class EncounterIntakeService {
           lineNumber: index + 1
         })
       );
+      recordPhiAudit(this.em, {
+        organizationId,
+        actorId: recordedBy,
+        action: 'create',
+        entityType: 'Charge',
+        recordId: chargeId
+      });
     });
-    // flush on its own statement, so it runs inside the tenant wrapper
-    await this.em.flush();
+    // flush on its own statement, so it runs inside the tenant wrapper.
+    // The tenant filter hides other organizations' rows, so an id taken by
+    // another organization looks free above; the primary key refuses it here
+    // and the whole flush rolls back.
+    try {
+      await this.em.flush();
+    } catch (error) {
+      if (!existing && error instanceof UniqueConstraintViolationException) {
+        this.em.clear();
+        return null;
+      }
+      throw error;
+    }
 
     const claim = await this.em.findOne(Claim, { encounter: id, organizationId });
+    if (claim) {
+      recordPhiAudit(this.em, {
+        organizationId,
+        actorId: recordedBy,
+        action: 'read',
+        entityType: 'Claim',
+        recordId: claim.id
+      });
+      await this.em.flush();
+    }
     this.otel.info('Recorded encounter', {
-      encounterId: id,
+      encounterRef: recordRef(id),
       diagnoses: command.diagnosisCodes.length,
       charges: command.charges.length
     });

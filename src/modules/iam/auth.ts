@@ -16,12 +16,14 @@ import {
   DEMO_DISABLED_AUTH_PATHS,
   isDemoLocked
 } from './domain/utils/demoLock.util';
-import { PERMISSIONS, ROLES } from '@launch-clinic/core';
+import { PERMISSIONS, ROLES, SESSION_TOKEN_ALGORITHMS } from '@launch-clinic/core';
 import { Metrics } from '@launch-clinic/monitoring';
+import { randomUUID } from 'node:crypto';
 import { getEnvVar } from '@forklaunch/common';
 import { OpenTelemetryCollector } from '@forklaunch/core/http';
 import type { AnyMikroORM } from '@forklaunch/core/persistence';
 import { betterAuth, BetterAuthOptions } from 'better-auth';
+import { z } from 'zod';
 import { createAccessControl } from 'better-auth/plugins/access';
 import {
   adminAc,
@@ -29,7 +31,8 @@ import {
   memberAc,
   ownerAc
 } from 'better-auth/plugins/organization/access';
-import { jwt, openAPI, organization } from 'better-auth/plugins';
+import { jwt, openAPI, organization, twoFactor } from 'better-auth/plugins';
+import { createAuthSecurityHooks } from './domain/utils/authSecurityHooks.util';
 
 // Better Auth's own organization permissions (who may invite members, change
 // roles, update or delete the organization) plus this app's platform
@@ -78,8 +81,22 @@ const sessionTokenAudience = getEnvVar('JWT_AUDIENCE') || undefined;
 // (domain/services/demoSeed.service.ts), which works on the server.
 const demoLocked = isDemoLocked();
 
+// Signing keys rotate; a rotated key keeps verifying tokens for the grace
+// period so services that cached the JWKS do not reject live tokens.
+const JWKS_ROTATION_DAYS = 30;
+const JWKS_GRACE_DAYS = 30;
+const DAY_SECONDS = 24 * 60 * 60;
+
+// Length limits on what a person can send for their profile.
+export const PROFILE_FIELD_LIMITS = { name: 100, phoneNumber: 32, domain: 253 } as const;
+
 const plugins = [
   jwt({
+    jwks: {
+      keyPairConfig: { alg: SESSION_TOKEN_ALGORITHMS[0] },
+      rotationInterval: JWKS_ROTATION_DAYS * DAY_SECONDS,
+      gracePeriod: JWKS_GRACE_DAYS * DAY_SECONDS
+    },
     jwt: {
       ...(sessionTokenIssuer ? { issuer: sessionTokenIssuer } : {}),
       ...(sessionTokenAudience ? { audience: sessionTokenAudience } : {}),
@@ -106,6 +123,10 @@ const plugins = [
   }),
   openAPI({
     disableDefaultReference: true
+  }),
+  // TOTP authenticator apps, with single-use backup codes.
+  twoFactor({
+    issuer: getEnvVar('TWO_FACTOR_ISSUER') || 'Launch Clinic'
   }),
   organization({
     // Better Auth still lets the server create one for a user (the demo seed).
@@ -135,17 +156,20 @@ const plugins = [
         additionalFields: {
           domain: {
             type: 'string',
-            required: false
+            required: false,
+            validator: { input: z.string().max(PROFILE_FIELD_LIMITS.domain) }
           },
           subscription: {
             type: 'string',
             required: false,
-            defaultValue: 'free'
+            defaultValue: 'free',
+            input: false
           },
           status: {
             type: 'string',
             required: false,
-            defaultValue: 'active'
+            defaultValue: 'active',
+            input: false
           }
         }
       }
@@ -153,20 +177,40 @@ const plugins = [
   })
 ];
 
-const userAdditionalFields = {
+export const userAdditionalFields = {
   firstName: {
     type: 'string',
-    required: true
+    required: true,
+    validator: { input: z.string().trim().min(1).max(PROFILE_FIELD_LIMITS.name) }
   },
   lastName: {
     type: 'string',
-    required: true
+    required: true,
+    validator: { input: z.string().trim().min(1).max(PROFILE_FIELD_LIMITS.name) }
   },
   phoneNumber: {
     type: 'string',
-    required: false
+    required: false,
+    validator: { input: z.string().max(PROFILE_FIELD_LIMITS.phoneNumber) }
   }
 } as const;
+
+/**
+ * Session cookies are never readable from scripts (HttpOnly), are only sent
+ * to this site (SameSite=Lax), and are HTTPS-only (Secure) in production and
+ * wherever the service is served over HTTPS.
+ */
+export function sessionCookiePolicy(baseURL: string, nodeEnv: string | undefined) {
+  const secure = nodeEnv === 'production' || baseURL.startsWith('https://');
+  return {
+    useSecureCookies: secure,
+    defaultCookieAttributes: {
+      httpOnly: true,
+      sameSite: 'lax' as const,
+      secure
+    }
+  };
+}
 
 export const betterAuthConfig = ({
   BETTER_AUTH_BASE_PATH,
@@ -229,8 +273,21 @@ export const betterAuthConfig = ({
     }),
     emailAndPassword: {
       enabled: true,
-      disableSignUp: demoLocked
+      disableSignUp: demoLocked,
+      // Sign-up never signs in: Better Auth then answers a sign-up for an
+      // address that already has an account exactly as it answers a new one,
+      // so the response does not reveal which addresses are registered. The
+      // web app signs in with the same credentials right after.
+      autoSignIn: false,
+      customSyntheticUser: ({ coreFields, additionalFields }) => ({
+        ...coreFields,
+        ...additionalFields,
+        id: randomUUID()
+      }),
+      // A password reset ends every session the account had.
+      revokeSessionsOnPasswordReset: true
     },
+    hooks: createAuthSecurityHooks(openTelemetryCollector),
     // Routes that create or change accounts and clinics answer 404 when the
     // demo is locked. Paths with a parameter are never matched by this list;
     // they are unreachable anyway, because the routes that start them are here.
@@ -246,7 +303,8 @@ export const betterAuthConfig = ({
     advanced: {
       database: {
         generateId: false
-      }
+      },
+      ...sessionCookiePolicy(baseURL, getEnvVar('NODE_ENV'))
     },
     // Better Auth owns /api/auth/* and handles its own failures, so nothing it
     // throws passes through the middleware that logs everything else. Without

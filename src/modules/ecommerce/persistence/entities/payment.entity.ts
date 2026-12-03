@@ -18,8 +18,12 @@ export const Payment = defineComplianceEntity({
     currency: fp.string().compliance('none'),
     status: fp.enum(() => PaymentStatus).compliance('none'),
     // Stripe PaymentIntent id — never raw card data (Stripe holds that).
-    providerRef: fp.string().nullable().unique().compliance('none')
+    providerRef: fp.string().nullable().unique().compliance('none'),
+    // The Idempotency-Key the create request carried: a retry with the same
+    // key returns this payment instead of creating another.
+    idempotencyKey: fp.string().nullable().unique().compliance('none')
   },
+  indexes: [{ properties: ['orderId'] }],
   uniques: [
     {
       name: 'payment_order_id_pending_unique',

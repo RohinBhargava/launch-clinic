@@ -4,13 +4,23 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { array, boolean, number, string } from '@forklaunch/validator/zod';
+import {
+  array,
+  boolean,
+  number,
+  optional,
+  string,
+  uuid
+} from '@forklaunch/validator/zod';
 
 // A reminder job names a visit and its clinic. It carries no patient data:
 // the worker asks the visits service for what the message needs when it runs.
 export const EnqueueReminderRequestSchema = {
-  visitId: string,
-  organizationId: string
+  visitId: uuid,
+  organizationId: uuid,
+  // A person asked for it from the visit: sent even when a reminder for the
+  // visit already went out.
+  resend: optional(boolean)
 };
 
 export const EnqueueReminderResponseSchema = {
@@ -25,7 +35,19 @@ export const ReminderJobSchema = {
   organizationId: string,
   processed: boolean,
   retryCount: number,
-  createdAt: string
+  createdAt: string,
+  nextAttemptAt: optional(string),
+  deadLetteredAt: optional(string),
+  lastError: optional(string)
 };
 
 export const ReminderJobListResponseSchema = array(ReminderJobSchema);
+
+export const ReminderJobIdParamsSchema = {
+  id: uuid
+};
+
+export const RequeueReminderJobResponseSchema = {
+  id: string,
+  requeued: boolean
+};

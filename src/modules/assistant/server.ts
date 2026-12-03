@@ -3,8 +3,15 @@
  * File: server.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
+import { reportError } from '@launch-clinic/monitoring';
+import { installGracefulShutdown } from '@launch-clinic/core';
+import { healthRouter } from './api/routes/health.routes';
 
-import { forklaunchExpress, SchemaValidator } from '@launch-clinic/core';
+import {
+  forklaunchExpress,
+  SchemaValidator,
+  securityHeaders
+} from '@launch-clinic/core';
 import { createSurfacePermissions, createSurfaceRoles } from '@launch-clinic/iam';
 import { assistantRouter } from './api/routes/assistant.routes';
 import { agentRouter } from './api/routes/agent.routes';
@@ -34,8 +41,8 @@ async function createAuthOptions() {
 
   // Only IAM is configured
   const [surfaceRoles, surfacePermissions] = await Promise.all([
-    createSurfaceRoles({ authCacheService, iamUrl, hmacSecretKey }),
-    createSurfacePermissions({ authCacheService, iamUrl, hmacSecretKey })
+    createSurfaceRoles({ authCacheService, iamUrl, hmacSecretKey, logger: openTelemetryCollector }),
+    createSurfacePermissions({ authCacheService, iamUrl, hmacSecretKey, logger: openTelemetryCollector })
   ]);
 
   return {
@@ -68,7 +75,11 @@ async function startServer() {
   const version = ci.resolve(tokens.VERSION);
   const docsPath = ci.resolve(tokens.DOCS_PATH);
 
+  //! security headers on every response (the API reference keeps its own policy)
+  app.internal.use(securityHeaders({ htmlPaths: [`/api/${version}${docsPath}`] }));
+
   //! mounts the routes to the app
+  app.use(healthRouter);
   app.use(assistantRouter);
   app.use(agentRouter);
   app.use(complianceRouter);
@@ -76,17 +87,36 @@ async function startServer() {
   //! mounts the sdk to the app
   app.registerSdks(assistantSdkClient);
 
-  //! starts the server
+  const serviceMetadata = ci.resolve(tokens.SERVICE_METADATA);
+
+//! starts the server
   // hyper-express returns a Promise from listen; nothing awaits startup here.
-  void app.listen(port, host, () => {
+
+  const listening = app.listen(port, host, () => {
     openTelemetryCollector.info(
       `🎉 Assistant Server is running at ${protocol}://${host}:${port} 🎉.
-      // An API reference can be accessed at ${protocol}://${host}:${port}/api/${version}${docsPath}`
-    );
+      // An API reference can be accessed at ${protocol}://${host}:${port}/api/${version}${docsPath}`,
+    {
+      service: serviceMetadata.name,
+      version: serviceMetadata.version,
+      commit:
+        process.env.GIT_SHA ?? process.env.COMMIT_SHA ?? process.env.SOURCE_COMMIT ?? 'unknown'
+    }
+  );
+  });
+
+  //! graceful shutdown: drain requests, close the pool, log it
+  installGracefulShutdown({
+    service: 'assistant',
+    logger: openTelemetryCollector,
+    orm,
+    server: listening
   });
 }
 
 startServer().catch((error) => {
-  console.error('Failed to start server:', error);
+  reportError(openTelemetryCollector, 'Failed to start server', error, {
+    service: 'assistant'
+  });
   process.exit(1);
 });

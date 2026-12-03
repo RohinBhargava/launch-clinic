@@ -4,6 +4,7 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
+import { databaseTls } from '@launch-clinic/core';
 import { createConfigInjector, getEnvVar, Lifetime } from '@forklaunch/core/services';
 import { FieldEncryptor, parseEncryptionKeyList, registerEncryptor } from '@forklaunch/core/persistence';
 
@@ -96,14 +97,27 @@ const mikroOrmOptionsConfig = defineConfig({
   port: validConfigInjector.resolve(
     tokens.DB_PORT
   ),
+  // instances x pool max must stay under the database's connection limit
+  pool: {
+    min: 0,
+    max: 10,
+    idleTimeoutMillis: 30_000
+  },
   driverOptions: {
+    // waiting for a free pooled connection fails after this long
+    connectionTimeoutMillis: 5_000,
+    // the server cancels any statement running longer than this
+    statement_timeout: 30_000,
+    query_timeout: 35_000,
+    idle_in_transaction_session_timeout: 60_000,
     // DB_SSL=true enables TLS with FULL certificate verification — never
     // disable rejectUnauthorized; RDS trust comes from the CA bundle baked
     // into the image via NODE_EXTRA_CA_CERTS
-    ssl:
-      getEnvVar('DB_SSL') != null
-        ? getEnvVar('DB_SSL') === 'true'
-        : validConfigInjector.resolve(tokens.NODE_ENV) !== 'development'
+    // TLS with full certificate verification in production; see databaseTls
+    ssl: databaseTls({
+      NODE_ENV: validConfigInjector.resolve(tokens.NODE_ENV),
+      DB_SSL: getEnvVar('DB_SSL')
+    })
   },
   // per-app schema on shared-infrastructure tiers (one database, many schemas)
   schema: getEnvVar('DB_SCHEMA') || 'public',
@@ -137,7 +151,10 @@ const mikroOrmOptionsConfig = defineConfig({
     path: 'migrations-postgresql',
     // distinct per-service table so services can share one database on
     // shared-infrastructure tiers
-    tableName: 'mikro_orm_migrations_reminders'
+    tableName: 'mikro_orm_migrations_reminders',
+    // Each migration commits on its own (in its own transaction unless it
+    // opts out), so an index can be built CONCURRENTLY outside one.
+    allOrNothing: false
   },
   // Individual seeders live in persistence/seeders/ and are wired through DatabaseSeeder.
   seeder: {

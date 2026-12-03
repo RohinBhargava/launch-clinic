@@ -12,6 +12,7 @@ import {
   CreateVisitRequestSchema,
   EstimateVisitRequestSchema,
   ListVisitsQuerySchema,
+  PatientVisitsRequestSchema,
   VisitEstimateResponseSchema,
   VisitReminderResponseSchema,
   VisitResponseSchema,
@@ -34,6 +35,10 @@ export type CreateVisitRequestDto = Schema<
 >;
 export type ListVisitsQueryDto = Schema<
   typeof ListVisitsQuerySchema,
+  SchemaValidator
+>;
+export type PatientVisitsRequestDto = Schema<
+  typeof PatientVisitsRequestSchema,
   SchemaValidator
 >;
 export type CompleteVisitRequestDto = Schema<

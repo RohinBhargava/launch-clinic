@@ -22,7 +22,7 @@ import { array, optional, string } from '../../schema';
  * HMAC secret.
  */
 export const StripeWebhookHeadersSchema = {
-  'stripe-signature': string
+  'stripe-signature': string.max(2048)
 };
 
 /**
@@ -30,11 +30,11 @@ export const StripeWebhookHeadersSchema = {
  * lower-cases incoming header names, hence the lowercase keys here).
  */
 export const PaypalWebhookHeadersSchema = {
-  'paypal-transmission-id': string,
-  'paypal-transmission-time': string,
-  'paypal-transmission-sig': string,
-  'paypal-cert-url': string,
-  'paypal-auth-algo': string
+  'paypal-transmission-id': string.max(128),
+  'paypal-transmission-time': string.max(64),
+  'paypal-transmission-sig': string.max(4096),
+  'paypal-cert-url': string.max(2048),
+  'paypal-auth-algo': string.max(64)
 };
 
 /**
@@ -52,25 +52,26 @@ export const PaypalWebhookHeadersSchema = {
  * same as any other endpoint, rather than via a hand-rolled guard.
  */
 export const PaypalWebhookResourceSchema = {
-  id: optional(string),
+  id: optional(string.max(128)),
   supplementary_data: optional({
     related_ids: optional({
-      order_id: optional(string)
+      order_id: optional(string.max(128))
     })
   }),
+  // PayPal allows at most 10 purchase units per order.
   purchase_units: optional(
     array({
       amount: optional({
-        value: optional(string),
-        currency_code: optional(string)
+        value: optional(string.max(32)),
+        currency_code: optional(string.max(8))
       })
-    })
+    }).max(10)
   )
 };
 
 export const PaypalWebhookEventSchema = {
-  id: string,
-  event_type: string,
+  id: string.max(128),
+  event_type: string.max(128),
   resource: PaypalWebhookResourceSchema
 };
 

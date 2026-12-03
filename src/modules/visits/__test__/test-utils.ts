@@ -27,6 +27,17 @@ let gatewayMock: ChildProcess | undefined;
 let appServer: { close?: (callback?: () => void) => void } | undefined;
 
 dotenv.config({ path: path.join(__dirname, '../.env.test') });
+// Test-only settings, so the suite runs from a fresh clone (CI) without the
+// git-ignored .env.test; a local .env.test still overrides them.
+const TEST_DEFAULTS: Record<string, string> = {
+  DATABASE_TYPE: 'postgresql',
+  MIGRATIONS_PATH: '../migrations-postgresql',
+  ENCRYPTION_KEY: 'test-encryption-key-not-a-real-secret',
+  DB_SSL: 'false'
+};
+for (const [name, value] of Object.entries(TEST_DEFAULTS)) {
+  process.env[name] ??= value;
+}
 
 // Two clinics (IAM organizations) and a member of each.
 export const CLINIC_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -125,18 +136,24 @@ export const startTestApp = async (): Promise<string> => {
   const { internalRouter } = await import('../api/routes/internal.routes');
   const { clinicProfileRouter } =
     await import('../api/routes/clinicProfile.routes');
+  const { healthRouter } = await import('../api/routes/health.routes');
+  const { complianceRouter } = await import('../api/routes/compliance.routes');
 
+  const { rememberCallerRoles } =
+    await import('../domain/utils/callerRoles.util');
   const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
   setupTenantFilter(ci.resolve(tokens.Orm), { logger: openTelemetryCollector });
 
   const app = forklaunchExpress(SchemaValidator(), openTelemetryCollector, {
     cors: 'environment',
-    auth: surfaceFromTestClaims
+    auth: rememberCallerRoles(surfaceFromTestClaims)
   });
   app.use(visitsRouter);
   app.use(patientsRouter);
   app.use(internalRouter);
   app.use(clinicProfileRouter);
+  app.use(healthRouter);
+  app.use(complianceRouter);
 
   const port = await freePort();
   await new Promise<void>((resolve) => {
@@ -158,6 +175,12 @@ export const clearDatabase = async (options?: {
   orm?: AnyMikroORM;
   redis?: TestSetupResult['redis'];
 }): Promise<void> => {
+  // The audit table refuses row deletes; TRUNCATE (a test-only reset) is a
+  // table operation that its row trigger does not see.
+  await options?.orm?.em
+    .fork()
+    .getConnection()
+    .execute('truncate table "phi_audit_event"');
   await clearTestDatabase(options);
   await fetch(`${gatewayUrl}/__mock/reset`, { method: 'POST' });
 };
@@ -166,7 +189,7 @@ export const clearDatabase = async (options?: {
 export const signIn = async (
   setup: TestSetupResult,
   organizationId: string,
-  role: 'viewer' | 'editor' | 'admin' | 'owner' = 'owner'
+  role: 'viewer' | 'editor' | 'admin' | 'owner' | 'system' = 'owner'
 ): Promise<string> => {
   if (!setup.jwt) throw new Error('JWT issuer not started');
   return setup.jwt.bearer({
@@ -183,6 +206,12 @@ export const call = async <T = any>( // eslint-disable-line @typescript-eslint/n
   route: string,
   options: { authorization?: string; body?: unknown; headers?: Record<string, string> } = {}
 ): Promise<{ status: number; body: T }> => {
+  // Like the web app, every create carries an Idempotency-Key unless the test sets one.
+  const headers =
+    method === 'POST' && !options.headers?.['idempotency-key']
+      ? { ...options.headers, 'idempotency-key': crypto.randomUUID() }
+      : options.headers;
+  options = { ...options, headers };
   const response = await fetch(`${appUrl}${route}`, {
     method,
     headers: {

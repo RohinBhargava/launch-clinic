@@ -127,6 +127,17 @@ impl EndpointPolicy<AppState> for SignedIn {
 }
 
 /// Settings `register` requires that these tests never contact.
+/// The database-backed tests run whenever a migrated PostgreSQL is configured
+/// (DATABASE_URL and TENANT_ID, as `./dev.sh` and CI provide); without one
+/// they report that they did not run instead of failing.
+fn database_configured(test: &str) -> bool {
+    let configured = env::var_os("DATABASE_URL").is_some() && env::var_os("TENANT_ID").is_some();
+    if !configured {
+        eprintln!("{test}: not run, DATABASE_URL and TENANT_ID are not set");
+    }
+    configured
+}
+
 fn test_environment() {
     static SET: Once = Once::new();
     SET.call_once(|| {
@@ -171,8 +182,10 @@ async fn send(router: &axum::Router, request: Request<Body>) -> (u16, Value) {
 }
 
 #[tokio::test]
-#[ignore = "requires migrated PostgreSQL, restricted DATABASE_URL and TENANT_ID"]
 async fn a_signed_in_caller_gets_an_itemized_estimate() {
+    if !database_configured("a_signed_in_caller_gets_an_itemized_estimate") {
+        return;
+    }
     let router = signed_in_router(state().await);
     let (status, body) = send(
         &router,
@@ -194,8 +207,10 @@ async fn a_signed_in_caller_gets_an_itemized_estimate() {
 }
 
 #[tokio::test]
-#[ignore = "requires migrated PostgreSQL, restricted DATABASE_URL and TENANT_ID"]
 async fn bad_input_is_answered_with_400() {
+    if !database_configured("bad_input_is_answered_with_400") {
+        return;
+    }
     let router = signed_in_router(state().await);
     for body in [
         json!({"visitType": "house-call", "durationMinutes": 30, "insured": false}),
@@ -212,8 +227,10 @@ async fn bad_input_is_answered_with_400() {
 }
 
 #[tokio::test]
-#[ignore = "requires migrated PostgreSQL, restricted DATABASE_URL and TENANT_ID"]
 async fn the_fee_schedule_lists_the_four_seeded_visit_types() {
+    if !database_configured("the_fee_schedule_lists_the_four_seeded_visit_types") {
+        return;
+    }
     let router = signed_in_router(state().await);
     let request = Request::builder().uri("/fee-schedule").body(Body::empty()).unwrap();
     let (status, body) = send(&router, request).await;
@@ -235,8 +252,10 @@ async fn the_fee_schedule_lists_the_four_seeded_visit_types() {
 }
 
 #[tokio::test]
-#[ignore = "requires migrated PostgreSQL, restricted DATABASE_URL and TENANT_ID"]
 async fn the_real_router_refuses_callers_without_a_session() {
+    if !database_configured("the_real_router_refuses_callers_without_a_session") {
+        return;
+    }
     let router = pricing::server::router(state().await).unwrap();
     let estimate =
         post_estimate(&json!({"visitType": "follow-up", "durationMinutes": 30, "insured": true}));

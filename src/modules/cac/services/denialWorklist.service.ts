@@ -3,11 +3,14 @@
  * File: denialWorklist.service.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
+import { recordRef } from '@launch-clinic/monitoring';
 
+import { recordPhiAudit, recordPhiReads } from './phiAudit';
 import {
   MetricsDefinition,
   OpenTelemetryCollector
 } from '@forklaunch/core/http';
+import type { FilterQuery } from '@mikro-orm/core';
 import { EntityManager } from '@mikro-orm/postgresql';
 import { WorklistStatus } from '../domain/enum/worklistStatus.enum';
 import { Denial } from '../persistence/entities/denial.entity';
@@ -15,7 +18,17 @@ import { Denial } from '../persistence/entities/denial.entity';
 export interface DenialListFilter {
   claimId?: string;
   worklistStatus?: WorklistStatus;
+  /** Page size; at most MAX_DENIAL_PAGE_SIZE. */
+  limit?: number;
+  /** Rows to skip; at most MAX_DENIAL_OFFSET. Prefer `after`. */
+  offset?: number;
+  /** Id of the last denial of the previous page (keyset paging). */
+  after?: string;
 }
+
+export const DEFAULT_DENIAL_PAGE_SIZE = 50;
+export const MAX_DENIAL_PAGE_SIZE = 100;
+export const MAX_DENIAL_OFFSET = 1000;
 
 // Backs the denial worklist API — the one piece of the old "eligibility &
 // remittance" phase that never depended on Stedi (plan §12 item 12, §14).
@@ -30,9 +43,10 @@ export class DenialWorklistService {
 
   async listDenials(
     organizationId: string,
-    filter?: DenialListFilter
+    filter?: DenialListFilter,
+    actorId?: string
   ): Promise<Denial[]> {
-    const where: {
+    const where: FilterQuery<Denial> & {
       organizationId: string;
       claim?: string;
       worklistStatus?: WorklistStatus;
@@ -40,23 +54,90 @@ export class DenialWorklistService {
     if (filter?.claimId) where.claim = filter.claimId;
     if (filter?.worklistStatus) where.worklistStatus = filter.worklistStatus;
 
+    const limit = Math.min(
+      Math.max(1, Math.floor(filter?.limit ?? DEFAULT_DENIAL_PAGE_SIZE)),
+      MAX_DENIAL_PAGE_SIZE
+    );
+    let offset = Math.min(
+      Math.max(0, Math.floor(filter?.offset ?? 0)),
+      MAX_DENIAL_OFFSET
+    );
+    if (filter?.after) {
+      // Keyset paging on (createdAt, id), newest first: the rows after the
+      // given denial, read from the (organizationId, worklistStatus,
+      // createdAt) index without scanning the skipped ones.
+      const anchor = await this.em.findOne(
+        Denial,
+        { id: filter.after, organizationId },
+        { fields: ['id', 'createdAt'] }
+      );
+      if (anchor) {
+        (where as Record<string, unknown>).$or = [
+          { createdAt: { $lt: anchor.createdAt } },
+          { createdAt: anchor.createdAt, id: { $lt: anchor.id } }
+        ];
+        offset = 0;
+      }
+    }
     const denials = await this.em.find(Denial, where, {
-      orderBy: { createdAt: 'desc' }
+      orderBy: { createdAt: 'desc', id: 'desc' },
+      limit,
+      offset
     });
-    this.otel.debug('Listed denials', { filter, count: denials.length });
+    this.otel.debug('Listed denials', {
+      claimRef: recordRef(filter?.claimId),
+      worklistStatus: filter?.worklistStatus,
+      limit,
+      offset,
+      count: denials.length
+    });
+    if (actorId) {
+      await recordPhiReads(
+        this.em,
+        { organizationId, actorId, entityType: 'Denial' },
+        denials.map((denial) => denial.id)
+      );
+    }
     return denials;
   }
 
-  async getDenial(organizationId: string, id: string): Promise<Denial | null> {
-    return this.em.findOne(Denial, { id, organizationId });
+  async getDenial(
+    organizationId: string,
+    id: string,
+    actorId?: string
+  ): Promise<Denial | null> {
+    const denial = await this.em.findOne(Denial, { id, organizationId });
+    if (denial && actorId) {
+      await recordPhiReads(
+        this.em,
+        { organizationId, actorId, entityType: 'Denial' },
+        [denial.id]
+      );
+    }
+    return denial;
   }
 
   async resolveDenial(
     organizationId: string,
-    id: string
+    id: string,
+    actorId?: string
   ): Promise<Denial | null> {
     const denial = await this.em.findOne(Denial, { id, organizationId });
     if (!denial) return null;
+    if (actorId) {
+      recordPhiAudit(this.em, {
+        organizationId,
+        actorId,
+        action: 'update',
+        entityType: 'Denial',
+        recordId: denial.id,
+        changedFields: ['worklistStatus', 'resolvedAt'],
+        previousValues: {
+          worklistStatus: denial.worklistStatus,
+          resolvedAt: denial.resolvedAt?.toISOString() ?? null
+        }
+      });
+    }
 
     denial.worklistStatus = WorklistStatus.RESOLVED;
     denial.resolvedAt = new Date();
@@ -64,7 +145,7 @@ export class DenialWorklistService {
     this.em.persist(denial);
     await this.em.flush();
 
-    this.otel.info('Resolved denial', { id });
+    this.otel.info('Resolved denial', { recordRef: recordRef(id) });
     return denial;
   }
 }

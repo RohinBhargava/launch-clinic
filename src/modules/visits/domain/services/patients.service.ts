@@ -5,17 +5,23 @@
  */
 
 import { isE164, OpenTelemetryCollector } from '@forklaunch/core/http';
-import { EntityManager } from '@mikro-orm/core';
+import { EntityManager, UniqueConstraintViolationException } from '@mikro-orm/core';
 
-import { Metrics } from '@launch-clinic/monitoring';
+import { Metrics, recordBusinessEvent } from '@launch-clinic/monitoring';
 import { PatientsService } from '../interfaces/patients.interface';
 import {
   CreatePatientRequestDto,
+  ListPatientsQueryDto,
   PatientResponseDto,
-  PatientSummaryDto
+  PatientSummaryDto,
+  SetReminderPreferencesRequestDto,
+  ReminderPreferencesResponseDto
 } from '../types/patients.types';
 import { ClinicError } from '../utils/clinicError.util';
 import { Patient } from '../../persistence/entities';
+import { MAX_PATIENT_PAGE_SIZE } from '../schemas/patients.schema';
+import { recordPhiAudit } from '../utils/phiAudit.util';
+import { pageOf } from '../utils/page.util';
 
 // The full record: every protected field is read with `.deanon`, on purpose.
 // example.com never accepts mail (RFC 2606), and 555-0100 to 555-0199 are the
@@ -32,6 +38,20 @@ export function toPatientDto(patient: Patient): PatientResponseDto {
     phone: patient.phone.deanon,
     dateOfBirth: patient.dateOfBirth.deanon.toISOString().slice(0, 10),
     notes: patient.notes?.deanon ?? undefined,
+    emailReminders: patient.emailReminders,
+    smsReminders: patient.smsReminders,
+    remindersConsentAt: patient.remindersConsentAt?.toISOString(),
+    remindersConsentSource: patient.remindersConsentSource ?? undefined,
+    createdAt: patient.createdAt.toISOString()
+  };
+}
+
+// Minimum necessary: who the patient is, without contact details, date of
+// birth or notes.
+export function toLimitedPatientDto(patient: Patient): PatientResponseDto {
+  return {
+    id: patient.id,
+    name: patient.name.deanon,
     createdAt: patient.createdAt.toISOString()
   };
 }
@@ -44,23 +64,59 @@ export class BasePatientsService implements PatientsService {
   private readonly openTelemetryCollector: OpenTelemetryCollector<Metrics>;
 
   private readonly demoLocked: boolean;
+  // Who is acting, for the health-record audit trail.
+  private readonly actorId: string;
 
   constructor(
     entityManager: EntityManager,
     openTelemetryCollector: OpenTelemetryCollector<Metrics>,
-    options: { demoLocked?: boolean } = {}
+    options: { demoLocked?: boolean; actorId?: string } = {}
   ) {
     this.entityManager = entityManager;
     this.openTelemetryCollector = openTelemetryCollector;
     this.demoLocked = options.demoLocked === true;
+    this.actorId = options.actorId ?? 'unknown';
   }
 
-  listPatients = async (): Promise<PatientSummaryDto[]> => {
-    const patients = await this.entityManager.find(
-      Patient,
-      {},
-      { orderBy: { createdAt: 'ASC' } }
-    );
+  listPatients = async (
+    query: ListPatientsQueryDto = {}
+  ): Promise<PatientSummaryDto[]> => {
+    const page = pageOf(query, MAX_PATIENT_PAGE_SIZE);
+    // Keyset paging: continue after the given patient in (createdAt, id)
+    // order, without scanning the rows before it.
+    let where = {};
+    if (query.after) {
+      const anchor = await this.entityManager.findOne(
+        Patient,
+        { id: query.after },
+        { fields: ['id', 'createdAt'] }
+      );
+      if (!anchor)
+        throw new ClinicError(400, 'after must be a patient in the list.');
+      where = {
+        $or: [
+          { createdAt: { $gt: anchor.createdAt } },
+          { createdAt: anchor.createdAt, id: { $gt: anchor.id } }
+        ]
+      };
+    }
+    const patients = await this.entityManager.find(Patient, where, {
+      orderBy: { createdAt: 'ASC', id: 'ASC' },
+      limit: page.limit,
+      offset: query.after ? 0 : page.offset,
+      fields: ['id', 'organizationId', 'name', 'dateOfBirth', 'phone']
+    });
+    // Every listed patient's name is shown: one audit row per record,
+    // written together in one flush.
+    for (const patient of patients)
+      recordPhiAudit(this.entityManager, {
+        organizationId: patient.organizationId,
+        actorId: this.actorId,
+        action: 'read',
+        entityType: 'Patient',
+        recordId: patient.id
+      });
+    if (patients.length > 0) await this.entityManager.flush();
     return patients.map((patient) => ({
       id: patient.id,
       name: patient.name.deanon,
@@ -70,15 +126,47 @@ export class BasePatientsService implements PatientsService {
     }));
   };
 
-  getPatient = async (id: string): Promise<PatientResponseDto | null> => {
+  // Reads one patient's record and audits the read. The caller shapes the
+  // response for its role (toPatientDto or toLimitedPatientDto).
+  readPatient = async (id: string): Promise<Patient | null> => {
     const patient = await this.entityManager.findOne(Patient, { id });
-    return patient ? toPatientDto(patient) : null;
+    if (!patient) return null;
+    recordPhiAudit(this.entityManager, {
+      organizationId: patient.organizationId,
+      actorId: this.actorId,
+      action: 'read',
+      entityType: 'Patient',
+      recordId: patient.id
+    });
+    await this.entityManager.flush();
+    return patient;
+  };
+
+  private returnExisting = async (patient: Patient): Promise<Patient> => {
+    recordPhiAudit(this.entityManager, {
+      organizationId: patient.organizationId,
+      actorId: this.actorId,
+      action: 'read',
+      entityType: 'Patient',
+      recordId: patient.id
+    });
+    await this.entityManager.flush();
+    return patient;
   };
 
   createPatient = async (
     organizationId: string,
-    data: CreatePatientRequestDto
-  ): Promise<PatientResponseDto> => {
+    data: CreatePatientRequestDto,
+    idempotencyKey: string
+  ): Promise<Patient> => {
+    // A retried registration with the same Idempotency-Key returns the
+    // patient the first attempt made (audited as a read).
+    if (idempotencyKey) {
+      const earlier = await this.entityManager.findOne(Patient, {
+        idempotencyKey
+      });
+      if (earlier) return this.returnExisting(earlier);
+    }
     if (!isE164(data.phone))
       throw new ClinicError(
         400,
@@ -105,10 +193,103 @@ export class BasePatientsService implements PatientsService {
       email: data.email,
       phone: data.phone,
       dateOfBirth,
-      notes: data.notes ?? null
+      notes: data.notes ?? null,
+      emailReminders: data.emailReminders ?? true,
+      smsReminders: data.smsReminders ?? false,
+      remindersConsentAt: new Date(),
+      remindersConsentSource: 'registration',
+      idempotencyKey
     });
-    await this.entityManager.persist(patient).flush();
-    this.openTelemetryCollector.info('Patient created', { id: patient.id });
-    return toPatientDto(patient);
+    this.entityManager.persist(patient);
+    recordPhiAudit(this.entityManager, {
+      organizationId,
+      actorId: this.actorId,
+      action: 'create',
+      entityType: 'Patient',
+      recordId: patient.id
+    });
+    try {
+      await this.entityManager.flush();
+    } catch (error) {
+      // Two attempts with one key raced: the other one's patient stands.
+      if (idempotencyKey && error instanceof UniqueConstraintViolationException) {
+        this.entityManager.clear();
+        const earlier = await this.entityManager.findOne(Patient, {
+          idempotencyKey
+        });
+        if (earlier) return this.returnExisting(earlier);
+      }
+      throw error;
+    }
+    recordBusinessEvent(this.openTelemetryCollector, 'patient_registered');
+    return patient;
+  };
+
+  setReminderPreferences = async (
+    id: string,
+    data: SetReminderPreferencesRequestDto
+  ): Promise<ReminderPreferencesResponseDto | null> => {
+    // Only the consent fields: the patient's health data stays unloaded.
+    const patient = await this.entityManager.findOne(
+      Patient,
+      { id },
+      {
+        fields: [
+          'id',
+          'organizationId',
+          'emailReminders',
+          'smsReminders',
+          'remindersConsentAt',
+          'remindersConsentSource'
+        ]
+      }
+    );
+    if (!patient) return null;
+    const previous = {
+      emailReminders: patient.emailReminders,
+      smsReminders: patient.smsReminders,
+      remindersConsentAt: patient.remindersConsentAt?.toISOString() ?? null,
+      remindersConsentSource: patient.remindersConsentSource ?? null
+    };
+    this.entityManager.assign(patient, {
+      ...(data.emailReminders !== undefined
+        ? { emailReminders: data.emailReminders }
+        : {}),
+      ...(data.smsReminders !== undefined
+        ? { smsReminders: data.smsReminders }
+        : {}),
+      remindersConsentAt: new Date(),
+      remindersConsentSource: data.source.trim()
+    });
+    recordPhiAudit(this.entityManager, {
+      organizationId: patient.organizationId,
+      actorId: this.actorId,
+      action: 'update',
+      entityType: 'Patient',
+      recordId: patient.id,
+      changedFields: [
+        'emailReminders',
+        'smsReminders',
+        'remindersConsentAt',
+        'remindersConsentSource'
+      ],
+      previousValues: previous
+    });
+    await this.entityManager.flush();
+    recordBusinessEvent(
+      this.openTelemetryCollector,
+      'reminder_preferences_changed',
+      {
+        email_reminders: patient.emailReminders,
+        sms_reminders: patient.smsReminders
+      }
+    );
+    return {
+      patientId: patient.id,
+      emailReminders: patient.emailReminders,
+      smsReminders: patient.smsReminders,
+      remindersConsentAt: (patient.remindersConsentAt ?? new Date()).toISOString(),
+      remindersConsentSource: patient.remindersConsentSource ?? data.source.trim()
+    };
   };
 }

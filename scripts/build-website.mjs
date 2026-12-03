@@ -8,8 +8,8 @@
 //                                        which `forklaunch release create` runs)
 //
 // The build is a production build: service addresses are paths on the
-// website's own address and VITE_DEMO_LOCKED comes from apps/web/.env.production
-// (see apps/web/README.md). `website/` is committed, so a release made from a
+// website's own address and the demo is locked unless VITE_DEMO_LOCKED=false
+// (apps/web/src/config.ts). `website/` is committed, so a release made from a
 // clean checkout carries the website too; this script replaces it.
 
 import { spawnSync } from 'node:child_process';

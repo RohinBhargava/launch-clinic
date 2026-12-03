@@ -158,10 +158,25 @@ describe('Purchase Loop E2E Test with PostgreSQL Container', () => {
     const orderResponse = expectOk(
       await createOrderRoute.sdk.createOrder({
         body: createOrderBody,
-        headers: { authorization: signTestRequest('POST', '/', createOrderBody) }
+        headers: {
+          authorization: signTestRequest('POST', '/', createOrderBody),
+          'idempotency-key': 'purchase-loop-order-1'
+        }
       })
     );
     expect(orderResponse.response.status).toBe('pending');
+
+    // A retry with the same key returns the same order.
+    const retried = expectOk(
+      await createOrderRoute.sdk.createOrder({
+        body: createOrderBody,
+        headers: {
+          authorization: signTestRequest('POST', '/', createOrderBody),
+          'idempotency-key': 'purchase-loop-order-1'
+        }
+      })
+    );
+    expect(retried.response.id).toBe(orderResponse.response.id);
     const orderId = orderResponse.response.id;
 
     // 5. Full legal transition chain.

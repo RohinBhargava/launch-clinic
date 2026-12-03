@@ -45,8 +45,10 @@ export const CartMapper = responseMapper({
   entity: Cart,
   mapperDefinition: {
     toDto: async (entity) => ({
-      ...entity,
-      customerId: entity.customerId ?? undefined
+      id: entity.id,
+      customerId: entity.customerId ?? undefined,
+      status: entity.status,
+      items: entity.items
     })
   }
 });

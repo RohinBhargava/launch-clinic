@@ -17,7 +17,7 @@ export const Team = defineComplianceEntity({
     // memberCount on each team (created at 0); without it the mikro-orm adapter
     // throws "Can't find property memberCount on entity Team" on org creation.
     memberCount: fp.integer().default(0).compliance('none'),
-    organizationId: fp.string().compliance('none')
+    organizationId: fp.string().index().compliance('none')
   }
 });
 

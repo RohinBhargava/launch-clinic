@@ -1,0 +1,16 @@
+{
+  "$comment": "Production alert rules for every environment, applied with scripts/apply-alerts.mjs. Metrics are the platform evaluator's names: error_rate (share of requests that failed), latency_p95 (ms), request_rate (requests/s), security_events and security_events:<event_type> (count in the window). The runbook for each alert is docs/runbooks/alerts.md.",
+  "notifier": {
+    "emailFrom": "ALERT_EMAIL",
+    "slackWebhookFrom": "ALERT_SLACK_WEBHOOK_URL"
+  },
+  "rules": [
+    { "id": "error-rate-high", "metric": "error_rate", "operator": "GT", "value": 0.05, "window": "5m", "severity": "ALERT" },
+    { "id": "error-rate-incident", "metric": "error_rate", "operator": "GT", "value": 0.2, "window": "5m", "severity": "INCIDENT" },
+    { "id": "latency-p95-slow", "metric": "latency_p95", "operator": "GT", "value": 1500, "window": "15m", "severity": "ALERT" },
+    { "id": "latency-p95-incident", "metric": "latency_p95", "operator": "GT", "value": 5000, "window": "5m", "severity": "INCIDENT" },
+    { "id": "no-traffic", "metric": "request_rate", "operator": "LT", "value": 0.001, "window": "1h", "severity": "ALERT", "environments": ["production", "demo"] },
+    { "id": "security-events-burst", "metric": "security_events", "operator": "GT", "value": 20, "window": "15m", "severity": "ALERT" },
+    { "id": "failed-sign-in-burst", "metric": "security_events:auth.sign_in_failed", "operator": "GT", "value": 50, "window": "15m", "severity": "INCIDENT" }
+  ]
+}

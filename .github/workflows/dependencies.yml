@@ -1,0 +1,46 @@
+name: Dependencies
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    # Advisories are published after code merges; check main every Monday too.
+    - cron: '0 13 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Dependencies
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - run: npm install -g pnpm@11.28.7
+      # Known vulnerabilities in what ships (production dependencies), high
+      # and critical. Development tools are reported by Dependabot.
+      - name: Audit the root workspace
+        run: pnpm audit --prod --audit-level high
+      - name: Audit the services
+        working-directory: src/modules
+        run: pnpm audit --prod --audit-level high
+      - name: Audit the web app
+        working-directory: apps/web
+        run: pnpm audit --prod --audit-level high
+      # Nothing turns TLS certificate verification off.
+      - name: TLS certificate checks are not disabled
+        run: node scripts/check-tls-verification.mjs
+      # One version of each shared library across the workspaces.
+      - name: Shared libraries are on one version
+        run: node scripts/check-dependency-alignment.mjs
+      - name: Install Rust 1.98.0
+        run: rustup toolchain install 1.98.0 --profile minimal && rustup default 1.98.0
+      # Fails on vulnerabilities; unmaintained-crate notices are printed.
+      - name: Audit the Rust crates
+        run: |
+          cargo install cargo-audit --locked
+          cargo audit

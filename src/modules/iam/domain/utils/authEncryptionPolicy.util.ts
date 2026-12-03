@@ -25,7 +25,7 @@ export function createAuthEncryptionOrm<
   const modelName = (entity: unknown) =>
     String(orm.getMetadata().find(entity)?.className ?? '').toLowerCase();
   const protectedModel = (entity: unknown) =>
-    ['account', 'jwks'].includes(modelName(entity));
+    ['account', 'jwks', 'twofactor'].includes(modelName(entity));
   const assertScope = () => {
     if (getBoundTenantId() !== AUTH_ENCRYPTION_CONTEXT)
       throw new Error(

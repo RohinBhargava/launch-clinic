@@ -22,6 +22,17 @@ export { TEST_TOKENS, TestSetupResult };
 let harness: BlueprintTestHarness;
 
 dotenv.config({ path: path.join(__dirname, '../.env.test') });
+// Test-only settings, so the suite runs from a fresh clone (CI) without the
+// git-ignored .env.test; a local .env.test still overrides them.
+const TEST_DEFAULTS: Record<string, string> = {
+  DATABASE_TYPE: 'postgresql',
+  MIGRATIONS_PATH: '../migrations-postgresql',
+  ENCRYPTION_KEY: 'test-encryption-key-not-a-real-secret',
+  DB_SSL: 'false'
+};
+for (const [name, value] of Object.entries(TEST_DEFAULTS)) {
+  process.env[name] ??= value;
+}
 
 export const setupTestDatabase = async (): Promise<TestSetupResult> => {
   harness = new BlueprintTestHarness({
@@ -59,6 +70,12 @@ export const clearDatabase = async (options?: {
   orm?: AnyMikroORM;
   redis?: TestSetupResult['redis'];
 }): Promise<void> => {
+  // The audit table refuses row deletes; TRUNCATE (a test-only reset) is a
+  // table operation its row trigger does not see.
+  await options?.orm?.em
+    .fork()
+    .getConnection()
+    .execute('truncate table "phi_audit_event"');
   await clearTestDatabase(options);
 };
 
@@ -68,12 +85,19 @@ export const setupTestData = async (em: EntityManager) => {
     '../persistence/entities/assistantRecord.entity'
   );
 
-  em.create(AssistantRecord, {
-    id: '123e4567-e89b-12d3-a456-426614174000',
-    message: 'Test message'
+  const { withEncryptionContext } = await import(
+    '@forklaunch/core/persistence'
+  );
+  const organizationId = '00000000-0000-4000-8000-000000000001';
+  await withEncryptionContext(organizationId, async () => {
+    em.create(AssistantRecord, {
+      id: '123e4567-e89b-12d3-a456-426614174000',
+      organizationId,
+      userId: 'test-user',
+      message: 'Test message'
+    });
+    await em.flush();
   });
-
-  await em.flush();
 };
 
 

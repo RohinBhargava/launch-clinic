@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { assistantApi, messageOf, visitsApi, type AgentTool, type Approval, type TaskResult } from '../api';
 import { Empty, Failed, Loading, dateTimeOf, useLoad, visitTypes } from '../ui';
+import { noteFailure } from '../failures';
 import { PageHead } from '../shell';
 import { Icon } from '../brand';
 
@@ -145,7 +146,16 @@ export function useAssistant() {
 /** Holds one clinic's conversation. Keyed by clinic, so switching clinics starts a fresh one. */
 export function AssistantProvider({ active, children }: { active: boolean; children: React.ReactNode }) {
   // Times are shown in the clinic's time zone, as on the Visits screen. Nothing to load until a clinic is open.
-  const clinic = useLoad(() => (active ? visitsApi.getClinic().catch(() => null) : Promise.resolve(null)), [active]);
+  const clinic = useLoad(
+    () =>
+      active
+        ? visitsApi.getClinic().catch(error => {
+            noteFailure('clinic settings; showing times in this browser\'s zone', error);
+            return null;
+          })
+        : Promise.resolve(null),
+    [active]
+  );
   const [messages, setMessages] = useState<Message[]>([]);
   const [thinking, setThinking] = useState(false);
   const [open, setOpen] = useState(false);
@@ -163,7 +173,10 @@ export function AssistantProvider({ active, children }: { active: boolean; child
     async (result: TaskResult) => {
       if (result.answer) add({ kind: 'answer', text: result.answer, tools: result.toolCalls });
       if (result.approval) {
-        const lines = await describe(result.approval, timeZone).catch(() => [toolLabel(result.approval!.name)]);
+        const lines = await describe(result.approval, timeZone).catch(error => {
+          noteFailure('approval details; showing the tool name only', error);
+          return [toolLabel(result.approval!.name)];
+        });
         add({ kind: 'approval', approval: result.approval, lines, state: 'waiting', visitId: visitIdOf(result.approval) });
       } else if (!result.answer) add({ kind: 'answer', text: 'Done. There was nothing more to say.', tools: result.toolCalls });
     },

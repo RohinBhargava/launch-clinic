@@ -20,6 +20,7 @@ const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
 const cartServiceFactory = ci.scopedResolver(tokens.CartService);
 const shopCartServiceFactory = ci.scopedResolver(tokens.ShopCartService);
 const HMAC_SECRET_KEY = ci.resolve(tokens.HMAC_SECRET_KEY);
+const HMAC_NONCE_STORE = ci.resolve(tokens.HmacNonceStore);
 
 export const seedDemo = handlers.post(
   schemaValidator,
@@ -29,7 +30,12 @@ export const seedDemo = handlers.post(
     access: 'internal',
     summary:
       'Loads the demo shop catalog; with restore, also empties every cart, forgets every order and puts stock back',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
     body: { restore: optional(boolean) },
     responses: {
       200: {

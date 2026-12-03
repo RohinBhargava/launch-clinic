@@ -9,7 +9,8 @@ import { SchemaValidator } from '@launch-clinic/core';
 import {
   EnqueueReminderRequestSchema,
   EnqueueReminderResponseSchema,
-  ReminderJobSchema
+  ReminderJobSchema,
+  RequeueReminderJobResponseSchema
 } from '../schemas/reminders.schema';
 
 export type EnqueueReminderRequestDto = Schema<
@@ -21,3 +22,7 @@ export type EnqueueReminderResponseDto = Schema<
   SchemaValidator
 >;
 export type ReminderJobDto = Schema<typeof ReminderJobSchema, SchemaValidator>;
+export type RequeueReminderJobResponseDto = Schema<
+  typeof RequeueReminderJobResponseSchema,
+  SchemaValidator
+>;

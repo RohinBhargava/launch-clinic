@@ -4,7 +4,11 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { defineComplianceEntity, fp } from '@forklaunch/core/persistence';
+import {
+  defineComplianceEntity,
+  fp,
+  RetentionDuration
+} from '@forklaunch/core/persistence';
 import type { InferEntity } from '@mikro-orm/core';
 import { sqlBaseProperties } from '@launch-clinic/core';
 import { User } from './user.entity';
@@ -13,13 +17,39 @@ export const Session = defineComplianceEntity({
   name: 'Session',
   properties: {
     ...sqlBaseProperties,
-    user: () => fp.manyToOne(User),
-    token: fp.string().compliance('none'),
+    user: () => fp.manyToOne(User).index(),
+    token: fp.string().unique().compliance('none'),
     expiresAt: fp.datetime().compliance('none'),
-    ipAddress: fp.string().nullable().compliance('none'),
-    userAgent: fp.string().nullable().compliance('none'),
+    ipAddress: fp
+      .string()
+      .nullable()
+      .fieldName('ip_address_sealed')
+      .compliance('pii'),
+    userAgent: fp
+      .string()
+      .nullable()
+      .fieldName('user_agent_sealed')
+      .compliance('pii'),
+    // The plaintext column the previous release reads, kept up to date until
+    // the contract step drops it (expand/contract; LegacyPlaintextSubscriber).
+    legacyIpAddress: fp
+      .string()
+      .nullable()
+      .fieldName('ip_address')
+      .compliance('none'),
+    legacyUserAgent: fp
+      .string()
+      .nullable()
+      .fieldName('user_agent')
+      .compliance('none'),
     activeOrganizationId: fp.string().nullable().compliance('none'),
     activeTeamId: fp.string().nullable().compliance('none')
+  },
+  // A session lives at most 30 days from sign-in: then it is deleted, with
+  // the IP address and browser it recorded, and the user signs in again.
+  retention: {
+    duration: RetentionDuration.days(30),
+    action: 'delete'
   }
 });
 

@@ -106,6 +106,128 @@ describe('Patients Routes E2E Tests', () => {
       expect(booking.status).toBe(404);
     });
 
+    it('reads a patient record with the id in the body, never the URL', async () => {
+      const created = await call('POST', '/patients', {
+        authorization: clinicA,
+        body: mockPatientData
+      });
+      const read = await call('POST', '/patients/record', {
+        authorization: clinicA,
+        body: { id: created.body.id }
+      });
+      expect(read.status).toBe(200);
+      expect(read.body.name).toBe(mockPatientData.name);
+      expect(
+        (
+          await call('POST', '/patients/record', {
+            authorization: clinicB,
+            body: { id: created.body.id }
+          })
+        ).status
+      ).toBe(404);
+    });
+
+    it("erase and export reach only the patients of the system token's clinic", async () => {
+      const created = await call('POST', '/patients', {
+        authorization: clinicA,
+        body: mockPatientData
+      });
+      const id = created.body.id;
+      const systemA = await signIn(setup, CLINIC_A, 'system');
+      const systemB = await signIn(setup, CLINIC_B, 'system');
+
+      expect(
+        (await call('GET', `/compliance/export/${id}`, { authorization: systemB })).status
+      ).toBe(404);
+      expect(
+        (await call('DELETE', `/compliance/erase/${id}`, { authorization: systemB })).status
+      ).toBe(404);
+
+      const exported = await call('GET', `/compliance/export/${id}`, {
+        authorization: systemA
+      });
+      expect(exported.status).toBe(200);
+      const erased = await call('DELETE', `/compliance/erase/${id}`, {
+        authorization: systemA
+      });
+      expect(erased.status).toBe(200);
+      expect(
+        (await call('GET', `/patients/${id}`, { authorization: clinicA })).status
+      ).toBe(404);
+    });
+
+    it('erasure leaves no identity in audit rows and keeps the audit trail', async () => {
+      const created = await call('POST', '/patients', {
+        authorization: clinicA,
+        body: mockPatientData
+      });
+      const id = created.body.id as string;
+      await call('POST', '/patients/record', { authorization: clinicA, body: { id } });
+      const connection = setup.orm!.em.getConnection();
+      const before = (await connection.execute(
+        'select count(*)::int as n from phi_audit_event where organization_id = ?',
+        [CLINIC_A]
+      )) as Array<{ n: number }>;
+      expect(before[0].n).toBeGreaterThan(0);
+
+      const systemA = await signIn(setup, CLINIC_A, 'system');
+      const erased = await call('DELETE', `/compliance/erase/${id}`, {
+        authorization: systemA
+      });
+      expect(erased.status).toBe(200);
+
+      // The trail is unchanged and gains the erasure itself; what named the
+      // patient (their record, its history) is gone.
+      const after = (await connection.execute(
+        'select count(*)::int as n from phi_audit_event where organization_id = ?',
+        [CLINIC_A]
+      )) as Array<{ n: number }>;
+      expect(after[0].n).toBeGreaterThan(before[0].n);
+      // The erasure is recorded under its own request id, never the person's.
+      const erasure = (await connection.execute(
+        "select actor_id, entity_type, record_id from phi_audit_event where action = 'erase' and entity_type = 'ErasureRequest'"
+      )) as Array<{ actor_id: string; entity_type: string; record_id: string }>;
+      expect(erasure).toHaveLength(1);
+      expect(erasure[0].record_id).not.toBe(id);
+      const namingErased = (await connection.execute(
+        "select count(*)::int as n from phi_audit_event where action = 'erase' and record_id = ?",
+        [id]
+      )) as Array<{ n: number }>;
+      expect(namingErased[0].n).toBe(0);
+      const patientRows = (await connection.execute(
+        'select count(*)::int as n from patient where id = ?',
+        [id]
+      )) as Array<{ n: number }>;
+      expect(patientRows[0].n).toBe(0);
+      const history = (await connection.execute(
+        'select count(*)::int as n from phi_record_history where record_id = ?',
+        [id]
+      )) as Array<{ n: number }>;
+      expect(history[0].n).toBe(0);
+      const identity = (await connection.execute(
+        `select count(*)::int as n from phi_audit_event
+          where record_id = ? and (previous_values is not null or recipient ilike '%@%')`,
+        [id]
+      )) as Array<{ n: number }>;
+      expect(identity[0].n).toBe(0);
+    });
+
+    it('returns the first patient when a registration is retried with the same Idempotency-Key', async () => {
+      const headers = { 'idempotency-key': 'registration-attempt-0001' };
+      const first = await call('POST', '/patients', {
+        authorization: clinicA,
+        body: mockPatientData,
+        headers
+      });
+      const retry = await call('POST', '/patients', {
+        authorization: clinicA,
+        body: mockPatientData,
+        headers
+      });
+      expect(first.status).toBe(201);
+      expect(retry.body.id).toBe(first.body.id);
+    });
+
     it("clinic B's key cannot decrypt clinic A's data", async () => {
       const created = await call('POST', '/patients', {
         authorization: clinicA,
@@ -196,6 +318,168 @@ describe('Patients Routes E2E Tests', () => {
         body: { ...mockPatientData, phone: '555-0101' }
       });
       expect(response.status).toBe(400);
+    });
+  });
+
+  describe('minimum necessary, paging and the audit trail', () => {
+    it('gives a viewer the name only, and staff who edit the full record', async () => {
+      const created = await call('POST', '/patients', {
+        authorization: clinicA,
+        body: mockPatientData
+      });
+      const viewer = await signIn(setup, CLINIC_A, 'viewer');
+      const limited = await call('GET', `/patients/${created.body.id}`, {
+        authorization: viewer
+      });
+      expect(limited.status).toBe(200);
+      expect(limited.body).toEqual({
+        id: created.body.id,
+        name: mockPatientData.name,
+        createdAt: created.body.createdAt
+      });
+      const editor = await signIn(setup, CLINIC_A, 'editor');
+      const full = await call('GET', `/patients/${created.body.id}`, {
+        authorization: editor
+      });
+      expect(full.body.email).toBe(mockPatientData.email);
+    });
+
+    it('returns one page of patients at a time', async () => {
+      for (let i = 0; i < 3; i++)
+        await call('POST', '/patients', {
+          authorization: clinicA,
+          body: { ...mockPatientData, name: `Patient ${i}` }
+        });
+      const first = await call('GET', '/patients?limit=2', {
+        authorization: clinicA
+      });
+      const second = await call('GET', '/patients?limit=2&offset=2', {
+        authorization: clinicA
+      });
+      expect(first.body.map((p: { name: string }) => p.name)).toEqual([
+        'Patient 0',
+        'Patient 1'
+      ]);
+      expect(second.body.map((p: { name: string }) => p.name)).toEqual([
+        'Patient 2'
+      ]);
+    });
+
+    it('pages by keyset after a given patient', async () => {
+      const ids: string[] = [];
+      for (let i = 0; i < 3; i++)
+        ids.push(
+          (
+            await call('POST', '/patients', {
+              authorization: clinicA,
+              body: { ...mockPatientData, name: `Patient ${i}` }
+            })
+          ).body.id
+        );
+      const next = await call('GET', `/patients?limit=2&after=${ids[0]}`, {
+        authorization: clinicA
+      });
+      expect(next.body.map((p: { name: string }) => p.name)).toEqual([
+        'Patient 1',
+        'Patient 2'
+      ]);
+    });
+
+    it('records a read for every patient a list shows', async () => {
+      const created = await call('POST', '/patients', {
+        authorization: clinicA,
+        body: mockPatientData
+      });
+      await call('GET', '/patients', { authorization: clinicA });
+      const rows = await setup.orm!.em
+        .getConnection()
+        .execute(
+          "select e.action from phi_audit_event e where e.record_id = ? and e.action = 'read'",
+          [created.body.id]
+        );
+      expect(rows).toHaveLength(1);
+    });
+
+    it('records reminder choices with when and how they were given', async () => {
+      const created = await call('POST', '/patients', {
+        authorization: clinicA,
+        body: mockPatientData
+      });
+      expect(created.body).toMatchObject({
+        emailReminders: true,
+        smsReminders: false,
+        remindersConsentSource: 'registration'
+      });
+      const changed = await call(
+        'PUT',
+        `/patients/${created.body.id}/reminder-preferences`,
+        {
+          authorization: clinicA,
+          body: { smsReminders: true, source: 'asked at the front desk' }
+        }
+      );
+      expect(changed.status).toBe(200);
+      expect(changed.body).toMatchObject({
+        emailReminders: true,
+        smsReminders: true,
+        remindersConsentSource: 'asked at the front desk'
+      });
+      expect(changed.body.remindersConsentAt).toBeDefined();
+      expect(Object.keys(changed.body).sort()).toEqual([
+        'emailReminders',
+        'patientId',
+        'remindersConsentAt',
+        'remindersConsentSource',
+        'smsReminders'
+      ]);
+    });
+
+    it('records who created and who read a patient, and the rows cannot be changed or deleted', async () => {
+      const created = await call('POST', '/patients', {
+        authorization: clinicA,
+        body: mockPatientData
+      });
+      await call('GET', `/patients/${created.body.id}`, {
+        authorization: clinicA
+      });
+      const rows = await setup.orm!.em
+        .getConnection()
+        .execute(
+          'select e.organization_id, e.actor_id, e.action, e.entity_type, e.occurred_at from phi_audit_event e where e.record_id = ? order by e.occurred_at',
+          [created.body.id]
+        );
+      expect(rows.map((row: { action: string }) => row.action)).toEqual([
+        'create',
+        'read'
+      ]);
+      for (const row of rows) {
+        expect(row.organization_id).toBe(CLINIC_A);
+        expect(row.entity_type).toBe('Patient');
+        expect(row.actor_id).toMatch(/^[0-9a-f-]{36}$/);
+      }
+      await expect(
+        setup.orm!.em
+          .getConnection()
+          .execute("update phi_audit_event set action = 'x'")
+      ).rejects.toThrow(/cannot be changed/);
+      await expect(
+        setup.orm!.em.getConnection().execute('delete from phi_audit_event')
+      ).rejects.toThrow(/cannot be deleted/);
+      // Retention may mark a row anonymized, once, changing nothing it records.
+      await setup.orm!.em
+        .getConnection()
+        .execute(
+          'update phi_audit_event set retention_anonymized_at = now() where record_id = ?',
+          [created.body.id]
+        );
+      await expect(
+        setup.orm!.em
+          .getConnection()
+          .execute(
+            'update phi_audit_event set retention_anonymized_at = now() where record_id = ?',
+            [created.body.id]
+          )
+      ).rejects.toThrow(/cannot be changed/);
     });
   });
 });

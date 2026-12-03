@@ -15,6 +15,7 @@ import { ci, tokens } from '../../bootstrapper';
 const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
 const serviceFactory = ci.scopedResolver(tokens.CodeValidationService);
 const HMAC_SECRET_KEY = ci.resolve(tokens.HMAC_SECRET_KEY);
+const HMAC_NONCE_STORE = ci.resolve(tokens.HmacNonceStore);
 
 // Free code sets only — ICD-10-CM and HCPCS, backed by scripts/refresh-code-sets.ts
 // (§7). No CPT here: ForkLaunch never holds real CPT content, and this is
@@ -31,11 +32,12 @@ export const validateIcd10Code = handlers.get(
       hmac: {
         secretKeys: {
           default: HMAC_SECRET_KEY
-        }
+        },
+        nonceStore: HMAC_NONCE_STORE
       }
     },
     params: {
-      code: string
+      code: string.max(32)
     },
     responses: {
       200: {
@@ -47,7 +49,7 @@ export const validateIcd10Code = handlers.get(
   },
   async (req, res) => {
     const { code } = req.params;
-    openTelemetryCollector.debug('Validating ICD-10-CM code', { code });
+    openTelemetryCollector.debug('Validating an ICD-10-CM code');
     const result = await serviceFactory().validateIcd10(code);
     res.status(200).json(result);
   }
@@ -64,11 +66,12 @@ export const validateHcpcsCode = handlers.get(
       hmac: {
         secretKeys: {
           default: HMAC_SECRET_KEY
-        }
+        },
+        nonceStore: HMAC_NONCE_STORE
       }
     },
     params: {
-      code: string
+      code: string.max(32)
     },
     responses: {
       200: {
@@ -80,7 +83,7 @@ export const validateHcpcsCode = handlers.get(
   },
   async (req, res) => {
     const { code } = req.params;
-    openTelemetryCollector.debug('Validating HCPCS code', { code });
+    openTelemetryCollector.debug('Validating an HCPCS code');
     const result = await serviceFactory().validateHcpcs(code);
     res.status(200).json(result);
   }

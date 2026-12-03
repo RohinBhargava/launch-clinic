@@ -92,12 +92,21 @@ describe('Reminders Routes E2E Tests', () => {
         .execute('select * from reminders_event_record');
       expect(rows).toHaveLength(1);
       expect(Object.keys(rows[0]).sort()).toEqual([
+        'correlation_id',
         'created_at',
+        'dead_lettered_at',
+        'email_sent_at',
         'id',
+        'last_error',
+        'next_attempt_at',
         'organization_id',
         'processed',
+        'resend',
         'retention_anonymized_at',
         'retry_count',
+        'sent_at',
+        'sms_sent_at',
+        'trace_context',
         'updated_at',
         'visit_id'
       ]);
@@ -116,6 +125,17 @@ describe('Reminders Routes E2E Tests', () => {
 
       const jobs = await request('GET');
       expect(jobs.status).toBe(200);
+      expect(jobs.body).toHaveLength(1);
+    });
+
+    it('queues one reminder per visit even when requests race', async () => {
+      const answers = await Promise.all(
+        Array.from({ length: 6 }, () => request('POST', mockRemindersData))
+      );
+      expect(answers.every((answer) => answer.status === 200)).toBe(true);
+      expect(answers.filter((answer) => answer.body.queued)).toHaveLength(1);
+
+      const jobs = await request('GET');
       expect(jobs.body).toHaveLength(1);
     });
   });
@@ -179,13 +199,219 @@ describe('Reminders Routes E2E Tests', () => {
       expect(visits.markReminderSent).not.toHaveBeenCalled();
     });
 
+    it('sends only the channels the patient agreed to', async () => {
+      const { service } = await delivery({
+        ...mockReminderContact,
+        smsConsent: false
+      });
+      expect(await service.deliver(job)).toBe('sent');
+      expect(await sentEmails()).toHaveLength(1);
+      expect(await sentTexts()).toHaveLength(0);
+    });
+
+    it('sends nothing when the patient agreed to no reminders', async () => {
+      const { service, visits } = await delivery({
+        ...mockReminderContact,
+        emailConsent: false,
+        smsConsent: false
+      });
+      expect(await service.deliver(job)).toBe('skipped');
+      expect(await sentEmails()).toHaveLength(0);
+      expect(await sentTexts()).toHaveLength(0);
+      expect(visits.markReminderSent).not.toHaveBeenCalled();
+    });
+
+    it('does not resend a channel an earlier attempt delivered', async () => {
+      const { service, visits } = await delivery(mockReminderContact);
+      const sent: string[] = [];
+      expect(
+        await service.deliver(
+          { ...job, emailSentAt: new Date() },
+          { onChannelSent: (channel) => void sent.push(channel) }
+        )
+      ).toBe('sent');
+      expect(await sentEmails()).toHaveLength(0);
+      expect(await sentTexts()).toHaveLength(1);
+      expect(sent).toEqual(['sms']);
+      expect(visits.markReminderSent).toHaveBeenCalledWith(job);
+    });
+
+    it('skips a channel another delivery of the same job already claimed', async () => {
+      const { service } = await delivery(mockReminderContact);
+      const claimed: string[] = [];
+      expect(
+        await service.deliver(job, {
+          claimChannel: async (channel) => {
+            claimed.push(channel);
+            return channel !== 'email';
+          }
+        })
+      ).toBe('sent');
+      expect(claimed.sort()).toEqual(['email', 'sms']);
+      expect(await sentEmails()).toHaveLength(0);
+      expect(await sentTexts()).toHaveLength(1);
+    });
+
+    it('gives a channel back when its message could not be sent', async () => {
+      const { service } = await delivery(
+        mockReminderContact,
+        'http://127.0.0.1:59999'
+      );
+      const released: string[] = [];
+      await expect(
+        service.deliver(job, {
+          claimChannel: async () => true,
+          releaseChannel: async (channel) => void released.push(channel)
+        })
+      ).rejects.toThrow(/could not be sent/);
+      expect(released.sort()).toEqual(['email', 'sms']);
+    });
+
+    it('sends a reminder a person asked for again', async () => {
+      const { service } = await delivery({
+        ...mockReminderContact,
+        alreadySent: true
+      });
+      expect(await service.deliver({ ...job, resend: true })).toBe('sent');
+      expect(await sentEmails()).toHaveLength(1);
+    });
+
     it('fails the job, for a retry, when neither message can be sent', async () => {
       const { service, visits } = await delivery(
         mockReminderContact,
-        'http://127.0.0.1:9'
+        'http://127.0.0.1:59999'
       );
       await expect(service.deliver(job)).rejects.toThrow(/could not be sent/);
       expect(visits.markReminderSent).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('the bounded worker consumer', () => {
+    const consumerWith = async (
+      process: (event: { id: string }) => Promise<void>
+    ) => {
+      const { BoundedWorkerConsumer, DEFAULT_WORKER_LIMITS } =
+        await import('../domain/utils/boundedWorkerConsumer');
+      const { ci, tokens } = await import('../bootstrapper');
+      if (!orm) throw new Error('ORM not initialized');
+      const handled: string[] = [];
+      const consumer = new BoundedWorkerConsumer(
+        orm.em.fork() as never,
+        { ...DEFAULT_WORKER_LIMITS, retries: 2 },
+        async (events) => {
+          const failed = [];
+          for (const event of events) {
+            try {
+              await process(event);
+              event.processed = true;
+            } catch (error) {
+              failed.push({ value: event, error: error as Error });
+            }
+          }
+          return failed;
+        },
+        async (failed) => {
+          handled.push(...failed.map((f) => f.value.id));
+        },
+        ci.resolve(tokens.OtelCollector)
+      );
+      return { consumer, handled };
+    };
+
+    const jobRow = async () => {
+      if (!orm) throw new Error('ORM not initialized');
+      const rows = await orm.em
+        .getConnection()
+        .execute('select * from reminders_event_record');
+      return rows[0];
+    };
+
+    it('stores the trace context of the request that queued the job', async () => {
+      await request('POST', mockRemindersData);
+      const row = await jobRow();
+      expect(row.trace_context).not.toBeUndefined();
+    });
+
+    it('backs off a transient failure and keeps the job queued', async () => {
+      await request('POST', mockRemindersData);
+      const { consumer, handled } = await consumerWith(async () => {
+        throw new Error('The visits service answered 503.');
+      });
+      expect(await consumer.poll()).toBe(1);
+      const row = await jobRow();
+      expect(handled).toHaveLength(1);
+      expect(row.retry_count).toBe(1);
+      expect(row.dead_lettered_at).toBeNull();
+      expect(row.next_attempt_at).not.toBeNull();
+      expect(row.last_error).toContain('503');
+      // not due again until its backoff has passed
+      expect(await consumer.poll()).toBe(0);
+    });
+
+    it('dead-letters a permanent failure at once, and it can be requeued', async () => {
+      await request('POST', mockRemindersData);
+      const { consumer } = await consumerWith(async () => {
+        throw new Error('The visits service answered 400 for juniper@example.com.');
+      });
+      await consumer.poll();
+      const row = await jobRow();
+      expect(row.dead_lettered_at).not.toBeNull();
+      expect(row.last_error).not.toContain('juniper@example.com');
+
+      const signed = (method: 'GET' | 'POST', path: string) =>
+        generateHmacAuthHeaders({
+          secretKey: process.env.HMAC_SECRET_KEY as string,
+          method,
+          path
+        });
+      const listed = await fetch(`${appUrl}/reminders/dead-letter`, {
+        headers: signed('GET', '/reminders/dead-letter')
+      });
+      expect(listed.status).toBe(200);
+      expect(await listed.json()).toHaveLength(1);
+
+      const path = `/reminders/dead-letter/${row.id}/requeue`;
+      const requeued = await fetch(`${appUrl}${path}`, {
+        method: 'POST',
+        headers: signed('POST', path)
+      });
+      expect(requeued.status).toBe(200);
+      expect(await requeued.json()).toEqual({ id: row.id, requeued: true });
+      const after = await jobRow();
+      expect(after.dead_lettered_at).toBeNull();
+      expect(after.retry_count).toBe(0);
+    });
+
+    it('marks a job done once it succeeds', async () => {
+      await request('POST', mockRemindersData);
+      const { consumer } = await consumerWith(async () => undefined);
+      await consumer.poll();
+      expect((await jobRow()).processed).toBe(true);
+    });
+  });
+
+  describe('a redelivered job whose message was already sent', () => {
+    it('only tells visits again, and sends nothing', async () => {
+      const { ReminderDeliveryService } =
+        await import('../domain/services/reminderDelivery.service');
+      const { ci, tokens } = await import('../bootstrapper');
+      const visits = {
+        getReminderContact: vi.fn(),
+        markReminderSent: vi.fn().mockResolvedValue(undefined)
+      };
+      const service = new ReminderDeliveryService(
+        visits,
+        () => {
+          throw new Error('no email expected');
+        },
+        { send: vi.fn() } as never,
+        ci.resolve(tokens.OtelCollector)
+      );
+      expect(
+        await service.deliver({ ...mockRemindersData, sentAt: new Date() })
+      ).toBe('sent');
+      expect(visits.getReminderContact).not.toHaveBeenCalled();
+      expect(visits.markReminderSent).toHaveBeenCalledWith(mockRemindersData);
     });
   });
 });

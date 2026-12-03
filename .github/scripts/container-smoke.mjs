@@ -6,10 +6,16 @@
  */
 
 // Build one application Dockerfile and start each Rust HTTP process it serves.
-// Processes are discovered from docker-compose.yaml without interpolation: only
-// non-secret HTTP settings are passed, so startup must not require a database.
+// Processes are discovered from docker-compose.yaml without interpolation. A
+// process whose settings name a database (pricing needs its fee schedule at
+// startup) gets a throwaway PostgreSQL provisioned the way docker-compose.yaml
+// does it (the postgresql-provision service, its migrate service first), and
+// its settings resolved from .env.example, with test-only values for the ones
+// .env.example leaves to ./dev.sh (a key, a tenant id).
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
+import {randomBytes, randomUUID} from 'node:crypto';
+import {existsSync, readFileSync} from 'node:fs';
 
 const [dockerfile] = process.argv.slice(2);
 assert.ok(dockerfile, 'Usage: node .github/scripts/container-smoke.mjs <Dockerfile>');
@@ -26,7 +32,12 @@ for (const image of images) if (image !== tag) docker('tag', tag, image);
 
 const HTTP_SETTINGS = ['HOST', 'PORT', 'PROTOCOL', 'VERSION', 'RUST_LOG',
   'PUBLIC_ORIGIN', 'DOCS_PATH', 'MCP_ENABLED', 'MCP_LISTENER'];
-const processes = services.filter(([, service]) => images.has(service.image) &&
+// One-shot jobs (a service others wait on to complete, such as a migrate
+// step) run before the process that needs them, not as HTTP processes.
+const jobs = new Set(services.flatMap(([, service]) => Object.entries(service.depends_on ?? {})
+  .filter(([, dependency]) => dependency?.condition === 'service_completed_successfully')
+  .map(([name]) => name)));
+const processes = services.filter(([name, service]) => !jobs.has(name) && images.has(service.image) &&
   service.environment?.PORT !== undefined && Array.isArray(service.command) &&
   /^(\/app\/bin\/|\.\/target\/release\/)/.test(service.command[0]));
 
@@ -40,14 +51,76 @@ async function rpc(base, method, params = {}) {
   return body.result;
 }
 
+// Settings as .env.example gives them, plus test-only values for what it
+// leaves empty for ./dev.sh to generate.
+const example = existsSync('.env.example') ? Object.fromEntries(readFileSync('.env.example', 'utf8')
+  .split('\n').map(line => line.trim()).filter(line => line && !line.startsWith('#') && line.includes('='))
+  .map(line => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)])) : {};
+const SMOKE_ONLY = {ENCRYPTION_KEY_HEX: randomBytes(32).toString('hex'), PRICING_TENANT_ID: randomUUID()};
+const smokeEnv = {...example, ...Object.fromEntries(Object.entries(SMOKE_ONLY)
+  .filter(([key]) => !example[key]))};
+const resolve = value => String(value).replace(/\$\{(\w+)(?::?([-?])([^}]*))?\}/g,
+  (_, key, kind, fallback) => smokeEnv[key] || (kind === '-' ? fallback : ''));
+const needsDatabase = service => Object.keys(service.environment ?? {})
+  .some(key => key === 'DATABASE_URL' || key === 'MIGRATION_DATABASE_URL');
+
+let network;
+const settingsOf = service => needsDatabase(service)
+  ? Object.entries(service.environment).flatMap(([key, value]) => ['--env', `${key}=${resolve(value)}`])
+  : HTTP_SETTINGS.flatMap(key => service.environment[key] === undefined ? []
+    : ['--env', `${key}=${service.environment[key]}`]);
+
+// A throwaway PostgreSQL named like the compose one, provisioned by the compose
+// provisioning service, so database URLs from .env.example reach it unchanged.
+function startDatabase() {
+  const postgres = compose.services.postgresql;
+  const provision = compose.services['postgresql-provision'];
+  assert.ok(postgres && provision, 'docker-compose.yaml must define postgresql and postgresql-provision');
+  network = docker('network', 'create', `forklaunch-smoke-${process.pid}`);
+  docker('run', '--detach', '--name', `forklaunch-smoke-db-${process.pid}`, '--network', network,
+    '--network-alias', 'postgresql', ...Object.entries(postgres.environment ?? {})
+      .flatMap(([key, value]) => ['--env', `${key}=${resolve(value)}`]), postgres.image);
+  const user = postgres.environment?.POSTGRES_USER ?? 'postgres';
+  for (let attempt = 0; ; attempt++) {
+    try {
+      docker('exec', `forklaunch-smoke-db-${process.pid}`, 'pg_isready', '-h', '127.0.0.1', '-U', user);
+      docker('exec', `forklaunch-smoke-db-${process.pid}`, 'psql', '-h', '127.0.0.1', '-U', user, '-d', 'postgres', '-c', 'select 1');
+      break;
+    } catch (error) {
+      if (attempt >= 60) throw error;
+      execFileSync('sleep', ['1']);
+    }
+  }
+  execFileSync('docker', ['run', '--rm', '--network', network,
+    ...(provision.entrypoint ? ['--entrypoint', provision.entrypoint[0]] : []), provision.image,
+    ...(provision.entrypoint ?? []).slice(1), ...(provision.command ?? [])], {stdio: 'inherit'});
+}
+
+function stopDatabase() {
+  if (!network) return;
+  try { docker('rm', '--force', `forklaunch-smoke-db-${process.pid}`); } catch {}
+  try { docker('network', 'rm', network); } catch {}
+}
+
+process.on('exit', stopDatabase);
+if (processes.some(([, service]) => needsDatabase(service))) startDatabase();
+
 for (const [name, service] of processes) {
   const port = Number(service.environment.PORT);
-  const settings = HTTP_SETTINGS.flatMap(key => service.environment[key] === undefined ? []
-    : ['--env', `${key}=${service.environment[key]}`]);
-  const container = docker('run', '--detach', '--publish', `127.0.0.1::${port}`,
-    '--workdir', service.working_dir ?? '/app', ...settings, service.image, ...service.command);
+  const onNetwork = needsDatabase(service) ? ['--network', network] : [];
+  // The migrate service it depends on, if any, runs first, as compose orders it.
+  for (const dependency of Object.keys(service.depends_on ?? {})) {
+    const migrate = compose.services[dependency];
+    if (!migrate || migrate.image !== service.image) continue;
+    execFileSync('docker', ['run', '--rm', ...onNetwork, '--workdir', migrate.working_dir ?? '/app',
+      ...settingsOf(migrate), migrate.image, ...migrate.command], {stdio: 'inherit'});
+  }
+  const container = docker('run', '--detach', '--publish', `127.0.0.1::${port}`, ...onNetwork,
+    '--workdir', service.working_dir ?? '/app', ...settingsOf(service), service.image, ...service.command);
   try {
-    const base = `http://${docker('port', container, `${port}/tcp`).split('\n')[0]}`;
+    // As localhost, the host a service's MCP_ALLOWED_HOSTS names for local use.
+    const published = docker('port', container, `${port}/tcp`).split('\n')[0];
+    const base = `http://localhost:${published.slice(published.lastIndexOf(':') + 1)}`;
     let healthy = false;
     for (let attempt = 0; attempt < 120 && !healthy; attempt++) {
       assert.equal(docker('inspect', '--format', '{{.State.Running}}', container), 'true', `${name} exited during startup`);

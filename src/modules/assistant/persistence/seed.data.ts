@@ -8,5 +8,7 @@ import { AssistantRecord } from './entities/assistantRecord.entity';
 import { InferEntity, RequiredEntityData } from '@mikro-orm/core';
 //! Begin seed data
 export const assistantRecordData = {
+  organizationId: '00000000-0000-4000-8000-000000000000',
+  userId: 'seed',
   message: 'Hello, world!'
 } satisfies RequiredEntityData<InferEntity<typeof AssistantRecord>>;

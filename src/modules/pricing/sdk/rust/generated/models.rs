@@ -145,6 +145,27 @@ pub struct HealthResponse {
     #[serde(flatten)]
     pub additional_properties: BTreeMap<String, ::serde_json::Value>,
 }
+#[derive(
+    ::std::fmt::Debug,
+    ::std::clone::Clone,
+    ::std::default::Default,
+    ::std::cmp::PartialEq,
+    ::serde::Serialize,
+    ::serde::Deserialize
+)]
+pub struct LivenessResponse {
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "service")]
+    pub service: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "status")]
+    pub status: String,
+    #[serde(deserialize_with = "deserialize_required_field")]
+    #[serde(rename = "version")]
+    pub version: String,
+    #[serde(flatten)]
+    pub additional_properties: BTreeMap<String, ::serde_json::Value>,
+}
 pub type CreateEstimateRequestBody = EstimateRequest;
 pub type CreateEstimateResponseLinesItem = EstimateLinesItem;
 pub type EstimateLinesItem = EstimateLine;
@@ -240,6 +261,66 @@ impl fmt::Debug for GetHealthRequest {
 }
 #[derive(Debug, Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize)]
 pub enum GetHealthResponses {
+    Status200(Box<HealthResponse>),
+    Status400(Box<EndpointFailure>),
+    Status401(Box<EndpointFailure>),
+    Status403(Box<EndpointFailure>),
+    Status404(Box<EndpointFailure>),
+    Status408(Box<EndpointFailure>),
+    Status409(Box<EndpointFailure>),
+    Status413(Box<EndpointFailure>),
+    Status415(Box<EndpointFailure>),
+    Status429(Box<EndpointFailure>),
+    Status500(Box<EndpointFailure>),
+    Status502(Box<EndpointFailure>),
+    Status503(Box<EndpointFailure>),
+}
+#[derive(Default, Clone, PartialEq, Eq, ::serde::Serialize, ::serde::Deserialize)]
+pub struct GetLivenessRequest {
+    pub headers: BTreeMap<String, String>,
+}
+impl fmt::Debug for GetLivenessRequest {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("GetLivenessRequest")
+            .field("params", &"<redacted>")
+            .field("query", &"<redacted>")
+            .field("headers", &"<redacted>")
+            .finish_non_exhaustive()
+    }
+}
+#[derive(Debug, Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize)]
+pub enum GetLivenessResponses {
+    Status200(Box<LivenessResponse>),
+    Status400(Box<EndpointFailure>),
+    Status401(Box<EndpointFailure>),
+    Status403(Box<EndpointFailure>),
+    Status404(Box<EndpointFailure>),
+    Status408(Box<EndpointFailure>),
+    Status409(Box<EndpointFailure>),
+    Status413(Box<EndpointFailure>),
+    Status415(Box<EndpointFailure>),
+    Status429(Box<EndpointFailure>),
+    Status500(Box<EndpointFailure>),
+    Status502(Box<EndpointFailure>),
+    Status503(Box<EndpointFailure>),
+}
+#[derive(Default, Clone, PartialEq, Eq, ::serde::Serialize, ::serde::Deserialize)]
+pub struct GetReadinessRequest {
+    pub headers: BTreeMap<String, String>,
+}
+impl fmt::Debug for GetReadinessRequest {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("GetReadinessRequest")
+            .field("params", &"<redacted>")
+            .field("query", &"<redacted>")
+            .field("headers", &"<redacted>")
+            .finish_non_exhaustive()
+    }
+}
+#[derive(Debug, Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize)]
+pub enum GetReadinessResponses {
     Status200(Box<HealthResponse>),
     Status400(Box<EndpointFailure>),
     Status401(Box<EndpointFailure>),

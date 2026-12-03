@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { HashRouter, Routes, Route, NavLink, Navigate, useLocation } from 'react-router-dom';
+import { ErrorBoundary, installGlobalErrorReporting } from './errorBoundary';
 import { productName } from './product';
 import { Landing } from './landing';
 import { switchClinic, useClinics } from './clinic';
@@ -16,6 +17,7 @@ import { Shop } from './screens/shop';
 import { Coding } from './screens/coding';
 import { Assistant } from './screens/assistant';
 import './styles.css';
+import { noteFailure } from './failures';
 
 /** Someone in more than one clinic (the floating nurse) picks one here, in one click. */
 function PickClinic({ clinics }: { clinics: Clinics }) {
@@ -85,6 +87,12 @@ function Screen({ clinics, children }: { clinics: Clinics; children: React.React
   );
 }
 
+/** A failing screen is replaced by a fallback; moving to another screen clears it. */
+function RouteErrorBoundary({ children }: { children: React.ReactNode }) {
+  const location = useLocation();
+  return <ErrorBoundary resetKey={location.pathname}>{children}</ErrorBoundary>;
+}
+
 function Routed({ clinics }: { clinics: Clinics }) {
   const location = useLocation();
   const signedIn = Boolean(clinics.user);
@@ -100,6 +108,7 @@ function Routed({ clinics }: { clinics: Clinics }) {
   }, [location.pathname]);
 
   const routes = (
+    <RouteErrorBoundary>
     <Routes>
       <Route path="/" element={<Landing signedIn={signedIn} />} />
       <Route path="/account" element={<Account clinics={clinics} />} />
@@ -124,6 +133,7 @@ function Routed({ clinics }: { clinics: Clinics }) {
         }
       />
     </Routes>
+    </RouteErrorBoundary>
   );
 
   // Until the session is known, show neither frame, so the page does not jump from one to the other.
@@ -144,7 +154,7 @@ function App() {
   // Someone who belongs to exactly one clinic never has to pick it.
   const onlyClinic = signedIn && !clinics.activeId && clinics.clinics.length === 1 ? clinics.clinics[0].id : null;
   useEffect(() => {
-    if (onlyClinic) switchClinic(onlyClinic).catch(() => undefined);
+    if (onlyClinic) switchClinic(onlyClinic).catch(error => noteFailure('switch clinic', error));
   }, [onlyClinic]);
   return (
     <HashRouter>
@@ -161,8 +171,11 @@ function App() {
   );
 }
 document.title = productName;
+installGlobalErrorReporting();
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
   </React.StrictMode>,
 );

@@ -8,6 +8,7 @@ import {
   array,
   handlers,
   IdSchema,
+  MAX_IDS_PER_REQUEST,
   number,
   optional,
   schemaValidator,
@@ -15,6 +16,7 @@ import {
 } from '../../schema';
 import { ProductSearchQuerySchema } from '../../domain/schemas/productSearch.schema';
 import { CatalogPageSchema } from '../../domain/schemas/catalog.schema';
+import { decodeCatalogCursor } from '../../domain/services/catalogLookup.service';
 import { ci, tokens } from '../../bootstrapper';
 import {
   CreateProductMapper,
@@ -25,9 +27,11 @@ import {
 const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
 const serviceFactory = ci.scopedResolver(tokens.ProductService);
 const variantServiceFactory = ci.scopedResolver(tokens.VariantService);
-const inventoryServiceFactory = ci.scopedResolver(tokens.InventoryService);
 const catalogLookupServiceFactory = ci.scopedResolver(
   tokens.CatalogLookupService
+);
+const productRemovalServiceFactory = ci.scopedResolver(
+  tokens.ProductRemovalService
 );
 
 /**
@@ -37,8 +41,14 @@ const catalogLookupServiceFactory = ci.scopedResolver(
  * replace — not something to serve faster.
  */
 const CATALOG_MAX_LIMIT = 100;
+/**
+ * Offset paging stops here: deeper pages are reached with the `after`
+ * cursor, whose cost does not grow with depth.
+ */
+export const CATALOG_MAX_OFFSET = 1_000;
 const CATALOG_DEFAULT_LIMIT = 24;
 const HMAC_SECRET_KEY = ci.resolve(tokens.HMAC_SECRET_KEY);
+const HMAC_NONCE_STORE = ci.resolve(tokens.HmacNonceStore);
 
 export const createProduct = handlers.post(
   schemaValidator,
@@ -47,12 +57,20 @@ export const createProduct = handlers.post(
     name: 'Create Product',
     access: 'internal',
     summary: 'Create a product',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
     body: CreateProductMapper.schema,
     responses: { 200: ProductMapper.schema }
   },
   async (req, res) => {
-    openTelemetryCollector.debug('Creating product', req.body);
+    openTelemetryCollector.debug('Creating product', {
+      externalId: req.body.externalId,
+      handle: req.body.handle
+    });
     res.status(200).json(await serviceFactory().createProduct(req.body));
   }
 );
@@ -64,7 +82,12 @@ export const getProduct = handlers.get(
     name: 'Get Product',
     access: 'internal',
     summary: 'Get a product',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
     params: IdSchema,
     responses: { 200: ProductMapper.schema }
   },
@@ -80,8 +103,13 @@ export const getProductByHandle = handlers.get(
     name: 'Get Product By Handle',
     access: 'internal',
     summary: 'Get a product by its URL handle',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
-    params: { handle: string },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
+    params: { handle: string.max(255) },
     responses: { 200: ProductMapper.schema }
   },
   async (req, res) => {
@@ -96,7 +124,12 @@ export const updateProduct = handlers.put(
     name: 'Update Product',
     access: 'internal',
     summary: 'Update a product',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
     body: UpdateProductMapper.schema,
     responses: { 200: ProductMapper.schema }
   },
@@ -112,12 +145,23 @@ export const deleteProduct = handlers.delete(
     name: 'Delete Product',
     access: 'internal',
     summary: 'Delete a product',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
     params: IdSchema,
     responses: { 200: string }
   },
   async (req, res) => {
-    await serviceFactory().deleteProduct(req.params);
+    const removed = await productRemovalServiceFactory().deleteProduct(
+      req.params.id
+    );
+    openTelemetryCollector.info('Deleted product', {
+      productId: req.params.id,
+      ...removed
+    });
     res.status(200).send('Deleted product');
   }
 );
@@ -132,24 +176,34 @@ export async function loadCatalogPage(query: {
   title?: string;
   limit?: number;
   offset?: number;
+  after?: string;
 }) {
   const { ids, title } = query;
   const limit = Math.min(
     Math.max(query.limit ?? CATALOG_DEFAULT_LIMIT, 1),
     CATALOG_MAX_LIMIT
   );
-  const offset = Math.max(query.offset ?? 0, 0);
+  const offset = Math.min(Math.max(query.offset ?? 0, 0), CATALOG_MAX_OFFSET);
 
   // The page is taken in SQL, not sliced out of the whole catalog in
   // memory: the response was already bounded, but reading every product to
   // return a couple of dozen left the database doing work proportional to
   // the merchant's catalog rather than to the screen being rendered.
   const catalogLookup = catalogLookupServiceFactory();
-  const { ids: pageIds, total } = await catalogLookup.findProductPage({
+  const after = query.after ? decodeCatalogCursor(query.after) : undefined;
+  if (query.after && !after) {
+    throw new InvalidCatalogCursorError();
+  }
+  const {
+    ids: pageIds,
+    total,
+    nextCursor
+  } = await catalogLookup.findProductPage({
     ...(ids ? { ids } : {}),
     ...(title != null ? { title } : {}),
     limit,
-    offset
+    offset,
+    ...(after ? { after } : {})
   });
   // listProducts does not promise an order, so restore the one the page was
   // taken in — otherwise page 2 could repeat or skip what page 1 showed.
@@ -192,8 +246,16 @@ export async function loadCatalogPage(query: {
     })),
     total,
     limit,
-    offset
+    offset,
+    ...(nextCursor ? { nextCursor } : {})
   };
+}
+
+export class InvalidCatalogCursorError extends Error {
+  constructor() {
+    super('Invalid catalog cursor');
+    this.name = 'InvalidCatalogCursorError';
+  }
 }
 
 /**
@@ -231,17 +293,31 @@ export const listCatalog = handlers.get(
     access: 'internal',
     summary:
       'Products with their variants and stock in one paginated call — the storefront listing read',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
-    query: {
-      ids: optional(array(string)),
-      title: optional(string),
-      limit: optional(number),
-      offset: optional(number)
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
     },
-    responses: { 200: CatalogPageSchema }
+    query: {
+      ids: optional(array(string.max(64)).max(MAX_IDS_PER_REQUEST)),
+      title: optional(string.max(200)),
+      limit: optional(number),
+      offset: optional(number),
+      after: optional(string.max(200))
+    },
+    responses: { 200: CatalogPageSchema, 400: string }
   },
   async (req, res) => {
-    res.status(200).json(await loadCatalogPage(req.query));
+    try {
+      res.status(200).json(await loadCatalogPage(req.query));
+    } catch (error) {
+      if (error instanceof InvalidCatalogCursorError) {
+        res.status(400).send(error.message);
+        return;
+      }
+      throw error;
+    }
   }
 );
 
@@ -253,7 +329,12 @@ export const listProducts = handlers.get(
     access: 'internal',
     summary:
       'List/search products, optionally filtered by title, price, stock, or a variant option value',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
     query: ProductSearchQuerySchema,
     responses: { 200: array(ProductMapper.schema) }
   },
@@ -277,52 +358,17 @@ export const listProducts = handlers.get(
     let productIds = ids;
 
     if (hasVariantLevelFilter) {
-      let candidateVariants = await variantServiceFactory().listVariants();
-
-      if (minPriceCents != null) {
-        candidateVariants = candidateVariants.filter(
-          (v) => v.priceCents >= minPriceCents
-        );
-      }
-      if (maxPriceCents != null) {
-        candidateVariants = candidateVariants.filter(
-          (v) => v.priceCents <= maxPriceCents
-        );
-      }
-      if (optionName != null && optionValue != null) {
-        candidateVariants = candidateVariants.filter(
-          (v) => v.optionValues?.[optionName] === optionValue
-        );
-      }
-      // `!= null`, not truthiness: `inStock=false` is a real filter for
-      // out-of-stock variants. Testing `if (inStock)` skipped the check
-      // entirely on `false`, so the endpoint returned variants regardless of
-      // stock while implying it had filtered them.
-      if (inStock != null) {
-        const stockChecks = await Promise.all(
-          candidateVariants.map(async (v) => {
-            try {
-              const inventory = await inventoryServiceFactory().getInventory({
-                variantId: v.id
-              });
-              return inventory.stock > 0;
-            } catch {
-              // No inventory record yet — treat as out of stock, not an error.
-              return false;
-            }
-          })
-        );
-        candidateVariants = candidateVariants.filter(
-          (_, i) => stockChecks[i] === inStock
-        );
-      }
-
-      const candidateProductIds = [
-        ...new Set(candidateVariants.map((v) => v.productId))
-      ];
-      productIds = ids?.length
-        ? ids.filter((id) => candidateProductIds.includes(id))
-        : candidateProductIds;
+      productIds =
+        await catalogLookupServiceFactory().findProductIdsByVariantFilters({
+          productIds: ids,
+          minPriceCents,
+          maxPriceCents,
+          optionName,
+          optionValue,
+          inStock
+        });
+    } else if (!ids?.length) {
+      productIds = await catalogLookupServiceFactory().listProductIds(title);
     }
 
     // An empty productIds means the variant-level filters matched nothing —

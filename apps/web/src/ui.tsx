@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { messageOf } from './api';
+import { noteFailure } from './failures';
 
 /* Small shared pieces: status pill, loading / empty / error blocks, formatters. */
 
@@ -88,7 +89,8 @@ const zone = (timeZone?: string) => {
   try {
     new Intl.DateTimeFormat('en-US', { timeZone });
     return { timeZone };
-  } catch {
+  } catch (error) {
+    noteFailure(`time zone ${timeZone}; using this browser's`, error);
     return {};
   }
 };

@@ -1,0 +1,19 @@
+# Every path needs a review from its owner before it merges to main
+# (enforced by .github/rulesets/main-branch-protection.json).
+* @RohinBhargava
+
+# Services
+/src/modules/iam/        @RohinBhargava
+/src/modules/visits/     @RohinBhargava
+/src/modules/cac/        @RohinBhargava
+/src/modules/pricing/    @RohinBhargava
+/src/modules/reminders/  @RohinBhargava
+/src/modules/assistant/  @RohinBhargava
+/src/modules/ecommerce/  @RohinBhargava
+/apps/web/               @RohinBhargava
+
+# Security-sensitive: auth, encryption, CI and release configuration
+/src/modules/core/       @RohinBhargava
+/.github/                @RohinBhargava
+/.forklaunch/            @RohinBhargava
+/scripts/                @RohinBhargava

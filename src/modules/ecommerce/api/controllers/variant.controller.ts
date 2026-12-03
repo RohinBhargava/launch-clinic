@@ -9,9 +9,13 @@ import {
   handlers,
   IdSchema,
   IdsSchema,
+  MAX_IDS_PER_REQUEST,
+  number,
+  optional,
   schemaValidator,
   string
 } from '../../schema';
+import { Variant } from '../../persistence/entities/variant.entity';
 import { ci, tokens } from '../../bootstrapper';
 import {
   CreateVariantMapper,
@@ -20,7 +24,16 @@ import {
 } from '../../domain/mappers/variant.mappers';
 
 const serviceFactory = ci.scopedResolver(tokens.VariantService);
+const entityManagerFactory = ci.scopedResolver(tokens.EntityManager);
+
+/** Variants per page of one product's list, and the most a caller may ask for. */
+const DEFAULT_VARIANT_PAGE = 100;
+const MAX_VARIANT_PAGE = 250;
+const catalogLookupServiceFactory = ci.scopedResolver(
+  tokens.CatalogLookupService
+);
 const HMAC_SECRET_KEY = ci.resolve(tokens.HMAC_SECRET_KEY);
+const HMAC_NONCE_STORE = ci.resolve(tokens.HmacNonceStore);
 
 export const createVariant = handlers.post(
   schemaValidator,
@@ -29,7 +42,12 @@ export const createVariant = handlers.post(
     name: 'Create Variant',
     access: 'internal',
     summary: 'Create a variant',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
     body: CreateVariantMapper.schema,
     responses: { 200: VariantMapper.schema }
   },
@@ -45,7 +63,12 @@ export const getVariant = handlers.get(
     name: 'Get Variant',
     access: 'internal',
     summary: 'Get a variant',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
     params: IdSchema,
     responses: { 200: VariantMapper.schema }
   },
@@ -61,14 +84,38 @@ export const listVariantsByProduct = handlers.get(
     name: 'List Variants By Product',
     access: 'internal',
     summary: 'List variants for a product',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
-    params: { productId: string },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
+    params: { productId: string.max(64) },
+    query: {
+      // Page size (at most 250) and the id of the last variant of the
+      // previous page; variants come in id order.
+      limit: optional(number),
+      after: optional(string.max(64))
+    },
     responses: { 200: array(VariantMapper.schema) }
   },
   async (req, res) => {
+    const limit = Math.min(
+      Math.max(1, Math.floor(req.query?.limit ?? DEFAULT_VARIANT_PAGE)),
+      MAX_VARIANT_PAGE
+    );
+    const after = req.query?.after;
+    const variants = await entityManagerFactory().find(
+      Variant,
+      {
+        productId: req.params.productId,
+        ...(after ? { id: { $gt: after } } : {})
+      },
+      { orderBy: { id: 'asc' }, limit }
+    );
     res
       .status(200)
-      .json(await serviceFactory().listVariantsByProduct(req.params));
+      .json(await Promise.all(variants.map((variant) => VariantMapper.toDto(variant))));
   }
 );
 
@@ -79,7 +126,12 @@ export const updateVariant = handlers.put(
     name: 'Update Variant',
     access: 'internal',
     summary: 'Update a variant',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
     body: UpdateVariantMapper.schema,
     responses: { 200: VariantMapper.schema }
   },
@@ -95,7 +147,12 @@ export const deleteVariant = handlers.delete(
     name: 'Delete Variant',
     access: 'internal',
     summary: 'Delete a variant',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
     params: IdSchema,
     responses: { 200: string }
   },
@@ -112,17 +169,21 @@ export const listVariants = handlers.get(
     name: 'List Variants',
     access: 'internal',
     summary: 'List variants',
-    auth: { hmac: { secretKeys: { default: HMAC_SECRET_KEY } } },
+    auth: {
+      hmac: {
+        secretKeys: { default: HMAC_SECRET_KEY },
+        nonceStore: HMAC_NONCE_STORE
+      }
+    },
     query: IdsSchema,
     responses: { 200: array(VariantMapper.schema) }
   },
   async (req, res) => {
+    const ids = req.query.ids?.length
+      ? req.query.ids
+      : await catalogLookupServiceFactory().listVariantIds(MAX_IDS_PER_REQUEST);
     res
       .status(200)
-      .json(
-        await serviceFactory().listVariants(
-          req.query.ids ? { ids: req.query.ids } : undefined
-        )
-      );
+      .json(ids.length ? await serviceFactory().listVariants({ ids }) : []);
   }
 );

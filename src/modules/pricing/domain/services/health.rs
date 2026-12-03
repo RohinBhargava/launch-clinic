@@ -4,22 +4,59 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-use crate::{domain::schemas::HealthResponse, error::Result, persistence::PostgresRepository};
+use crate::{
+    domain::schemas::{HealthResponse, LivenessResponse},
+    error::{AppError, Result},
+    persistence::PostgresRepository,
+};
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
+use std::time::Duration;
+
+/// How long readiness waits for the database before reporting not ready.
+const READINESS_TIMEOUT: Duration = Duration::from_secs(2);
 #[derive(Clone)]
 pub struct HealthService {
     name: String,
     repository: PostgresRepository,
+    stopping: Arc<AtomicBool>,
 }
 impl HealthService {
     pub fn new(name: String, repository: PostgresRepository) -> Self {
-        Self { name, repository }
+        Self { name, repository, stopping: Arc::new(AtomicBool::new(false)) }
     }
+
+    /// From a shutdown signal on, readiness fails so traffic drains away
+    /// while in-flight requests finish.
+    pub fn mark_stopping(&self) {
+        self.stopping.store(true, Ordering::SeqCst);
+    }
+    /// Readiness: the database answers within READINESS_TIMEOUT.
     pub async fn report(&self) -> Result<HealthResponse> {
+        if self.stopping.load(Ordering::SeqCst) {
+            return Err(AppError::Storage("Shutting down".into()));
+        }
+        let fee_count =
+            tokio::time::timeout(READINESS_TIMEOUT, self.repository.count()).await.map_err(
+                |_| AppError::Storage("Fee schedule storage did not answer in time".into()),
+            )??;
         Ok(HealthResponse {
             service: self.name.clone(),
             status: "ok".into(),
-            fee_count: self.repository.count().await?,
+            fee_count,
             routes: vec!["health".into(), "estimates".into()],
         })
+    }
+
+    /// Liveness: the process is serving requests. Touches no dependency, so a
+    /// slow database does not get a healthy instance restarted.
+    pub fn liveness(&self) -> LivenessResponse {
+        LivenessResponse {
+            service: self.name.clone(),
+            status: "ok".into(),
+            version: env!("CARGO_PKG_VERSION").into(),
+        }
     }
 }

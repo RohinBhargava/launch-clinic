@@ -10,6 +10,8 @@ import { defineComplianceEntity, fp } from '@forklaunch/core/persistence';
 
 export const Product = defineComplianceEntity({
   name: 'Product',
+  // The catalog pages products by (createdAt, id).
+  indexes: [{ properties: ['createdAt', 'id'] }],
   properties: {
     ...sqlBaseProperties,
     externalId: fp.string().unique().compliance('none'),

@@ -3,6 +3,8 @@
  * File: denial.controller.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
+import { readSealed } from '@launch-clinic/core';
+import { recordRef } from '@launch-clinic/monitoring';
 
 import {
   handlers,
@@ -41,6 +43,42 @@ const denialResponseSchema = {
   resolvedAt: optional(string)
 };
 
+// The worklist and the resolve answer carry what a biller sorts and tracks
+// by. The finding's text and the code it names (diagnosis or procedure
+// codes are health information) come only from GET /denial/:id, one audited
+// record at a time.
+const denialSummarySchema = {
+  id: string,
+  claimId: string,
+  carcCode: string,
+  category: string,
+  chargeLine: optional(number),
+  worklistStatus: string,
+  resolvedAt: optional(string)
+};
+
+type DenialRow = {
+  id: string;
+  claim: { id: string };
+  carcCode: string;
+  category: string;
+  chargeLine?: number | null;
+  worklistStatus: string;
+  resolvedAt?: Date | null;
+};
+
+function toDenialSummary(denial: DenialRow) {
+  return {
+    id: denial.id,
+    claimId: denial.claim.id,
+    carcCode: denial.carcCode,
+    category: denial.category,
+    chargeLine: denial.chargeLine ?? undefined,
+    worklistStatus: denial.worklistStatus,
+    resolvedAt: denial.resolvedAt?.toISOString()
+  };
+}
+
 // Denial worklist API — the one piece of the old "eligibility & remittance"
 // phase that never depended on Stedi (plan §12 item 12, §14). Every row
 // here comes from ScrubbingService (§6); this is a query/status layer over
@@ -59,42 +97,41 @@ export const listDenials = handlers.get(
         jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL
       },
       sessionSchema: {
+        sub: string,
         organizationId: string
       },
       allowedPermissions: VIEW_DENIALS_PERMISSIONS
     },
     query: {
       claimId: optional(uuid),
-      worklistStatus: optional(string)
+      worklistStatus: optional(string.max(32)),
+      limit: optional(number),
+      offset: optional(number),
+      after: optional(uuid)
     },
     responses: {
-      200: schemaValidator.array(denialResponseSchema)
+      200: schemaValidator.array(denialSummarySchema)
     }
   },
   async (req, res) => {
-    const { claimId, worklistStatus } = req.query;
+    const { claimId, worklistStatus, limit, offset, after } = req.query;
     const organizationId = req.session?.organizationId;
     openTelemetryCollector.debug('Listing denials', {
-      claimId,
+      claimRef: recordRef(claimId),
       worklistStatus
     });
-    const denials = await serviceFactory({ context: { tenantId: organizationId } }).listDenials(organizationId, {
-      claimId,
-      worklistStatus: worklistStatus as WorklistStatus | undefined
-    });
-    res.status(200).json(
-      denials.map((denial) => ({
-        id: denial.id,
-        claimId: denial.claim.id,
-        carcCode: denial.carcCode,
-        category: denial.category,
-        message: denial.message,
-        chargeLine: denial.chargeLine ?? undefined,
-        code: denial.code ?? undefined,
-        worklistStatus: denial.worklistStatus,
-        resolvedAt: denial.resolvedAt?.toISOString()
-      }))
+    const denials = await serviceFactory({ context: { tenantId: organizationId } }).listDenials(
+      organizationId,
+      {
+        claimId,
+        worklistStatus: worklistStatus as WorklistStatus | undefined,
+        limit,
+        offset,
+        after
+      },
+      req.session.sub
     );
+    res.status(200).json(denials.map(toDenialSummary));
   }
 );
 
@@ -110,6 +147,7 @@ export const getDenial = handlers.get(
         jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL
       },
       sessionSchema: {
+        sub: string,
         organizationId: string
       },
       allowedPermissions: VIEW_DENIALS_PERMISSIONS
@@ -125,10 +163,10 @@ export const getDenial = handlers.get(
   async (req, res) => {
     const { id } = req.params;
     const organizationId = req.session?.organizationId;
-    const denial = await serviceFactory({ context: { tenantId: organizationId } }).getDenial(organizationId, id);
+    const denial = await serviceFactory({ context: { tenantId: organizationId } }).getDenial(organizationId, id, req.session.sub);
 
     if (!denial) {
-      res.status(404).send(`Denial '${id}' not found`);
+      res.status(404).send('Denial not found');
       return;
     }
 
@@ -137,9 +175,9 @@ export const getDenial = handlers.get(
       claimId: denial.claim.id,
       carcCode: denial.carcCode,
       category: denial.category,
-      message: denial.message,
+      message: readSealed(denial.message, denial.legacyMessage) ?? '',
       chargeLine: denial.chargeLine ?? undefined,
-      code: denial.code ?? undefined,
+      code: readSealed(denial.code, denial.legacyCode) ?? undefined,
       worklistStatus: denial.worklistStatus,
       resolvedAt: denial.resolvedAt?.toISOString()
     });
@@ -158,6 +196,7 @@ export const resolveDenial = handlers.post(
         jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL
       },
       sessionSchema: {
+        sub: string,
         organizationId: string
       },
       allowedPermissions: MANAGE_DENIALS_PERMISSIONS
@@ -166,31 +205,21 @@ export const resolveDenial = handlers.post(
       id: uuid
     },
     responses: {
-      200: denialResponseSchema,
+      200: denialSummarySchema,
       404: string
     }
   },
   async (req, res) => {
     const { id } = req.params;
     const organizationId = req.session?.organizationId;
-    const denial = await serviceFactory({ context: { tenantId: organizationId } }).resolveDenial(organizationId, id);
+    const denial = await serviceFactory({ context: { tenantId: organizationId } }).resolveDenial(organizationId, id, req.session.sub);
 
     if (!denial) {
-      res.status(404).send(`Denial '${id}' not found`);
+      res.status(404).send('Denial not found');
       return;
     }
 
-    openTelemetryCollector.info('Resolved denial via API', { id });
-    res.status(200).json({
-      id: denial.id,
-      claimId: denial.claim.id,
-      carcCode: denial.carcCode,
-      category: denial.category,
-      message: denial.message,
-      chargeLine: denial.chargeLine ?? undefined,
-      code: denial.code ?? undefined,
-      worklistStatus: denial.worklistStatus,
-      resolvedAt: denial.resolvedAt?.toISOString()
-    });
+    openTelemetryCollector.info('Resolved denial via API', { recordRef: recordRef(id) });
+    res.status(200).json(toDenialSummary(denial));
   }
 );

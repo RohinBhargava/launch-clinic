@@ -5,6 +5,8 @@
  */
 
 import { handlers, bindRuntimeAuth, schemaValidator } from '@launch-clinic/core';
+import { errorTypeName, releaseLabel } from '../../domain/utils/clientErrorLabels.util';
+import { redactSensitiveText } from '@launch-clinic/monitoring';
 import { assistantContract } from '../contracts/assistant.contract';
 import { ci, tokens } from '../../bootstrapper';
 
@@ -13,6 +15,8 @@ import { ci, tokens } from '../../bootstrapper';
 const scopeFactory = () => ci.createScope();
 // serviceFactory returns a new service instance on demand
 const serviceFactory = ci.scopedResolver(tokens.AssistantService);
+
+const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
 
 //! resolve the JWKS public key URL
 const JWKS_PUBLIC_KEY_URL = ci.resolve(tokens.JWKS_PUBLIC_KEY_URL);
@@ -35,13 +39,62 @@ export const assistantPost = handlers.post(
   assistantContract.post.path,
   bindRuntimeAuth(assistantContract.post.details, { jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL }),
   async (req, res) => {
-    res
-      .status(200)
-      .json(
-        // constructs a new service instance using the scopeFactory and calls the assistantPost method
-        await serviceFactory(
-          { scope: scopeFactory() }
-        ).assistantPost(req.body)
-      );
+    const activeOrganization: unknown = req.session?.activeOrganizationId;
+    const organizationId =
+      typeof activeOrganization === 'string' ? activeOrganization : undefined;
+    const subject: unknown = req.session?.sub;
+    const userId = typeof subject === 'string' ? subject : undefined;
+    if (!organizationId || !userId) {
+      res.status(403).send('Choose a clinic first');
+      return;
+    }
+    res.status(200).json(
+      await serviceFactory({
+        scope: scopeFactory(),
+        context: { tenantId: organizationId }
+      }).assistantPost(req.body, { organizationId, userId })
+    );
+  }
+);
+
+/** Only the code locations of a stack ("at f (file:line:col)"), never its message text. */
+export function stackFrames(stack: string | undefined): string | undefined {
+  if (!stack) return undefined;
+  const frames = stack
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(
+      (line) => /^at\s/.test(line) || /^[\w$.<>]*@\S+:\d+:\d+$/.test(line)
+    )
+    .map((line) => redactSensitiveText(line))
+    .slice(0, 30);
+  return frames.length ? frames.join('\n') : undefined;
+}
+
+/**
+ * Browser errors from the web app go to the service logs (and from there to
+ * the error-rate alerts). Error messages can quote what was on screen, so
+ * they are not logged: only a fingerprint to group repeats, the error type
+ * and the code locations.
+ */
+export const reportClientError = handlers.post(
+  schemaValidator,
+  assistantContract.clientError.path,
+  bindRuntimeAuth(assistantContract.clientError.details, {
+    jwksPublicKeyUrl: JWKS_PUBLIC_KEY_URL
+  }),
+  async (req, res) => {
+    const report = req.body;
+    openTelemetryCollector.error('Web app error', {
+      'event.name': 'client_error',
+      'client.error.kind': report.kind,
+      'error.type': errorTypeName(report.name),
+      'error.fingerprint': report.fingerprint,
+      'error.stack': stackFrames(report.stack),
+      'client.component_stack': stackFrames(report.componentStack),
+      'client.route': redactSensitiveText(report.route),
+      'service.version': releaseLabel(report.release)
+    });
+    res.status(202).send('recorded');
   }
 );

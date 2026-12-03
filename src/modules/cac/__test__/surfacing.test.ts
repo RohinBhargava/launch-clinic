@@ -18,9 +18,8 @@ vi.mock('@forklaunch/universal-sdk', () => ({
   }))
 }));
 
-function fakeAuthCacheService(
-  overrides: Partial<AuthCacheService> = {}
-): AuthCacheService {
+// Every method is a plain vi.fn, so tests can assert on it directly.
+function fakeAuthCacheService(overrides: Partial<AuthCacheService> = {}) {
   return {
     getCachedRoles: vi.fn(async () => null),
     setCachedRoles: vi.fn(async () => {}),
@@ -37,7 +36,18 @@ function fakeAuthCacheService(
   };
 }
 
-const params = { iamUrl: 'http://iam.local', hmacSecretKey: 'secret' };
+const silentCollector = {
+  error: () => undefined,
+  warn: () => undefined,
+  info: () => undefined,
+  debug: () => undefined,
+  getMetric: () => ({ add: () => undefined, record: () => undefined })
+} as unknown as Parameters<typeof createSurfacePermissions>[0]['otel'];
+const params = {
+  iamUrl: 'http://iam.local',
+  hmacSecretKey: 'secret',
+  otel: silentCollector
+};
 
 describe('createSurfacePermissions', () => {
   beforeEach(() => {
@@ -55,20 +65,7 @@ describe('createSurfacePermissions', () => {
     expect(authCacheService.getCachedPermissions).not.toHaveBeenCalled();
   });
 
-  it('returns cached permissions without calling IAM on a cache hit', async () => {
-    const cached = new Set(['biller:view_denials']);
-    const authCacheService = fakeAuthCacheService({
-      getCachedPermissions: vi.fn(async () => cached)
-    });
-    const surface = createSurfacePermissions({ authCacheService, ...params });
-
-    const result = await surface({ sub: 'user-1' });
-
-    expect(result).toBe(cached);
-    expect(surfacePermissions).not.toHaveBeenCalled();
-  });
-
-  it('calls IAM and populates the cache on a cache miss', async () => {
+  it('asks IAM on every request and keeps no copy of the answer', async () => {
     surfacePermissions.mockResolvedValue({
       code: 200,
       response: [{ slug: 'biller:view_denials' }]
@@ -76,25 +73,33 @@ describe('createSurfacePermissions', () => {
     const authCacheService = fakeAuthCacheService();
     const surface = createSurfacePermissions({ authCacheService, ...params });
 
-    const result = await surface({ sub: 'user-1' });
+    expect(await surface({ sub: 'user-1' })).toEqual(new Set(['biller:view_denials']));
+    expect(await surface({ sub: 'user-1' })).toEqual(new Set(['biller:view_denials']));
 
-    expect(result).toEqual(new Set(['biller:view_denials']));
-    expect(surfacePermissions).toHaveBeenCalledTimes(1);
-    expect(authCacheService.setCachedPermissions).toHaveBeenCalledWith(
-      'user-1',
-      new Set(['biller:view_denials'])
-    );
+    expect(surfacePermissions).toHaveBeenCalledTimes(2);
+    expect(authCacheService.getCachedPermissions).not.toHaveBeenCalled();
+    expect(authCacheService.setCachedPermissions).not.toHaveBeenCalled();
   });
 
-  it('does not write to the cache when the IAM call fails', async () => {
+  it('denies when the IAM call fails', async () => {
     surfacePermissions.mockRejectedValue(new Error('iam unavailable'));
     const authCacheService = fakeAuthCacheService();
     const surface = createSurfacePermissions({ authCacheService, ...params });
 
-    const result = await surface({ sub: 'user-1' });
+    expect(await surface({ sub: 'user-1' })).toEqual(new Set());
+  });
 
-    expect(result).toEqual(new Set());
-    expect(authCacheService.setCachedPermissions).not.toHaveBeenCalled();
+  it('an erased or removed user loses access at once: nothing cached outlives IAM', async () => {
+    surfacePermissions
+      .mockResolvedValueOnce({ code: 200, response: [{ slug: 'biller:view_denials' }] })
+      .mockResolvedValueOnce({ code: 404, response: undefined });
+    const surface = createSurfacePermissions({
+      authCacheService: fakeAuthCacheService(),
+      ...params
+    });
+
+    expect(await surface({ sub: 'user-1' })).toEqual(new Set(['biller:view_denials']));
+    expect(await surface({ sub: 'user-1' })).toEqual(new Set());
   });
 });
 
@@ -104,20 +109,7 @@ describe('createSurfaceRoles', () => {
     surfaceRoles.mockReset();
   });
 
-  it('returns cached roles without calling IAM on a cache hit', async () => {
-    const cached = new Set(['coder']);
-    const authCacheService = fakeAuthCacheService({
-      getCachedRoles: vi.fn(async () => cached)
-    });
-    const surface = createSurfaceRoles({ authCacheService, ...params });
-
-    const result = await surface({ sub: 'user-1' });
-
-    expect(result).toBe(cached);
-    expect(surfaceRoles).not.toHaveBeenCalled();
-  });
-
-  it('calls IAM and populates the cache on a cache miss', async () => {
+  it('asks IAM on every request and keeps no copy of the answer', async () => {
     surfaceRoles.mockResolvedValue({
       code: 200,
       response: [{ name: 'coder' }]
@@ -125,12 +117,33 @@ describe('createSurfaceRoles', () => {
     const authCacheService = fakeAuthCacheService();
     const surface = createSurfaceRoles({ authCacheService, ...params });
 
-    const result = await surface({ sub: 'user-1' });
+    expect(await surface({ sub: 'user-1' })).toEqual(new Set(['coder']));
+    expect(await surface({ sub: 'user-1' })).toEqual(new Set(['coder']));
 
-    expect(result).toEqual(new Set(['coder']));
-    expect(authCacheService.setCachedRoles).toHaveBeenCalledWith(
-      'user-1',
-      new Set(['coder'])
-    );
+    expect(surfaceRoles).toHaveBeenCalledTimes(2);
+    expect(authCacheService.getCachedRoles).not.toHaveBeenCalled();
+    expect(authCacheService.setCachedRoles).not.toHaveBeenCalled();
+  });
+});
+describe('a failing IAM is cut off and callers are denied, not left waiting', () => {
+  it('opens the IAM circuit after repeated failures', async () => {
+    const { iamBreaker } = await import('../surfacing');
+    const iamUrl = 'http://iam-down.local';
+    surfacePermissions.mockRejectedValue(new Error('IAM down'));
+    const authCacheService = {
+      getCachedPermissions: async () => null,
+      setCachedPermissions: async () => undefined
+    } as unknown as Parameters<typeof createSurfacePermissions>[0]['authCacheService'];
+    const surface = createSurfacePermissions({
+      authCacheService,
+      iamUrl,
+      hmacSecretKey: 'test-secret',
+      otel: silentCollector
+    });
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      expect(await surface({ sub: 'user-1' })).toEqual(new Set());
+    }
+    expect(iamBreaker(iamUrl).currentState).toBe('open');
+    expect(surfacePermissions).toHaveBeenCalledTimes(5);
   });
 });

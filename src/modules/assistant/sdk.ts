@@ -6,13 +6,14 @@
 
 import { SchemaValidator } from "@launch-clinic/core";
 import { MapToSdk } from '@forklaunch/core/http';
-import { assistantGet, assistantPost, eraseUserData, exportUserData } from "./api/controllers";
+import { assistantGet, assistantPost, eraseUserData, exportUserData, reportClientError } from "./api/controllers";
 
 //! defines the sdk type for deep linking with types
 export type AssistantSdk = {
   assistant: {
     assistantGet: typeof assistantGet;
     assistantPost: typeof assistantPost;
+    reportClientError: typeof reportClientError;
   };
   compliance: {
     eraseUserData: typeof eraseUserData;
@@ -24,7 +25,8 @@ export type AssistantSdk = {
 export const assistantSdkClient = {
   assistant: {
     assistantGet: assistantGet,
-    assistantPost: assistantPost
+    assistantPost: assistantPost,
+    reportClientError
   },
   compliance: {
     eraseUserData,

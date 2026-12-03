@@ -8,8 +8,11 @@ import { Schema } from '@forklaunch/validator';
 import { SchemaValidator } from '@launch-clinic/core';
 import {
   CreatePatientRequestSchema,
+  ListPatientsQuerySchema,
   PatientResponseSchema,
-  PatientSummarySchema
+  PatientSummarySchema,
+  SetReminderPreferencesRequestSchema,
+  ReminderPreferencesResponseSchema
 } from '../schemas/patients.schema';
 
 export type CreatePatientRequestDto = Schema<
@@ -22,5 +25,18 @@ export type PatientSummaryDto = Schema<
 >;
 export type PatientResponseDto = Schema<
   typeof PatientResponseSchema,
+  SchemaValidator
+>;
+export type ListPatientsQueryDto = Schema<
+  typeof ListPatientsQuerySchema,
+  SchemaValidator
+>;
+export type SetReminderPreferencesRequestDto = Schema<
+  typeof SetReminderPreferencesRequestSchema,
+  SchemaValidator
+>;
+
+export type ReminderPreferencesResponseDto = Schema<
+  typeof ReminderPreferencesResponseSchema,
   SchemaValidator
 >;

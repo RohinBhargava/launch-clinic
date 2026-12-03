@@ -48,12 +48,16 @@ impl DatabaseConfig {
 pub async fn migrate() -> Result<()> {
     let url: String = config::required("MIGRATION_DATABASE_URL")?;
     let tenant: Uuid = config::required("TENANT_ID")?;
-    let pool = connect_migration_postgres(&url, policy()?)
-        .await
-        .map_err(|_| AppError::Storage("Migration connection rejected".into()))?;
+    let pool = connect_migration_postgres(&url, policy()?).await.map_err(|error| {
+        tracing::error!(error = %error, "migration connection rejected");
+        AppError::Storage("Migration connection rejected".into())
+    })?;
     let result = match sqlx::migrate!("./migrations").run(&pool).await {
         Ok(()) => seed(&pool, tenant).await,
-        Err(_) => Err(AppError::Storage("Service migration failed".into())),
+        Err(error) => {
+            tracing::error!(error = %error, "service migration failed");
+            Err(AppError::Storage("Service migration failed".into()))
+        }
     };
     pool.close().await;
     result
@@ -62,9 +66,13 @@ pub async fn migrate() -> Result<()> {
 /// The sample fee schedule. Every number is fictional. Running it again
 /// changes nothing: a visit type that already has a row keeps it.
 async fn seed(pool: &sqlx::PgPool, tenant: Uuid) -> Result<()> {
-    let failed = || AppError::Storage("Fee schedule seed failed".into());
-    let context = TenantContext::new(tenant.to_string()).map_err(|_| failed())?;
-    let mut transaction = begin_tenant_transaction(pool, &context).await.map_err(|_| failed())?;
+    let failed = |error: &dyn std::fmt::Display| {
+        tracing::error!(error = %error, "fee schedule seed failed");
+        AppError::Storage("Fee schedule seed failed".into())
+    };
+    let context = TenantContext::new(tenant.to_string()).map_err(|error| failed(&error))?;
+    let mut transaction =
+        begin_tenant_transaction(pool, &context).await.map_err(|error| failed(&error))?;
     sqlx::query(
         "INSERT INTO fee_schedule \
          (tenant_id,id,visit_type,base_cents,per_quarter_hour_cents,insured_discount_percent) \
@@ -77,6 +85,6 @@ async fn seed(pool: &sqlx::PgPool, tenant: Uuid) -> Result<()> {
     .bind(context.id())
     .execute(&mut *transaction)
     .await
-    .map_err(|_| failed())?;
-    transaction.commit().await.map_err(|_| failed())
+    .map_err(|error| failed(&error))?;
+    transaction.commit().await.map_err(|error| failed(&error))
 }

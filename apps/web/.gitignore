@@ -4,5 +4,3 @@ dist/
 .env
 .env.*
 !.env.example
-# Public build settings of the published demo (no secrets).
-!.env.production

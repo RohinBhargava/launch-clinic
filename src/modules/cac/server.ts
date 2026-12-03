@@ -3,17 +3,22 @@
  * File: server.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
+import { reportError } from '@launch-clinic/monitoring';
+import { apiDocsEnabled } from '@launch-clinic/core';
+import { installGracefulShutdown, readinessHandler } from '@launch-clinic/core';
 
 import {
   createAuthCacheService,
   forklaunchExpress,
-  schemaValidator
+  schemaValidator,
+  securityHeaders
 } from '@launch-clinic/core';
 import {
   createSurfacePermissions,
   createSurfaceRoles
 } from '@launch-clinic/iam';
 import { setupRls, setupTenantFilter } from '@forklaunch/core/persistence';
+import { safeErrorFields } from '@launch-clinic/monitoring';
 import { analyticsRouter } from './api/routes/analytics.routes';
 import { claimRouter } from './api/routes/claim.routes';
 import { codeSetRouter } from './api/routes/codeSet.routes';
@@ -22,6 +27,7 @@ import { complianceRouter } from './api/routes/compliance.routes';
 import { demoRouter } from './api/routes/demo.routes';
 import { denialRouter } from './api/routes/denial.routes';
 import { encounterRouter } from './api/routes/encounter.routes';
+import { demoRoutesEnabled } from '@launch-clinic/core';
 import { ci, tokens } from './bootstrapper';
 import { cacSdkClient } from './sdk';
 
@@ -34,7 +40,7 @@ setupRls(orm, { logger: openTelemetryCollector });
 //! resolves the IAM cross-service call config (§3 "Cross-service calls to IAM")
 const iamUrl = ci.resolve(tokens.IAM_URL);
 const hmacSecretKey = ci.resolve(tokens.HMAC_SECRET_KEY);
-const authCacheService = createAuthCacheService(ci.resolve(tokens.TtlCache));
+const authCacheService = createAuthCacheService(ci.resolve(tokens.TtlCache), ci.resolve(tokens.OtelCollector));
 
 // Launch Clinic signs in with Better Auth (iam-better-auth). The generated
 // ./surfacing.ts asks IAM for a user's permissions by user id alone, a lookup
@@ -55,11 +61,17 @@ function fromIam(
     authCacheService: typeof authCacheService;
     iamUrl: string;
     hmacSecretKey: string;
+    otel: typeof openTelemetryCollector;
   }) => Promise<Lookup>
 ): Lookup {
   let lookup: Promise<Lookup> | undefined;
   return async (payload) => {
-    lookup ??= create({ authCacheService, iamUrl, hmacSecretKey }).catch(
+    lookup ??= create({
+      authCacheService,
+      iamUrl,
+      hmacSecretKey,
+      otel: openTelemetryCollector
+    }).catch(
       (error: unknown) => {
         lookup = undefined;
         throw error;
@@ -67,8 +79,11 @@ function fromIam(
     );
     try {
       return await (await lookup)(payload);
-    } catch {
+    } catch (error) {
       // IAM cannot be reached: nobody is granted anything.
+      openTelemetryCollector.warn('IAM unreachable while surfacing access', {
+        ...safeErrorFields(error)
+      });
       return new Set<string>();
     }
   };
@@ -77,6 +92,8 @@ function fromIam(
 //! creates an instance of forklaunchExpress
 const app = forklaunchExpress(schemaValidator, openTelemetryCollector, {
   cors: 'environment',
+  // The API reference is served outside production only.
+  ...(apiDocsEnabled() ? {} : { openapi: false as const }),
   auth: {
     surfacePermissions: fromIam(createSurfacePermissions),
     surfaceRoles: fromIam(createSurfaceRoles)
@@ -89,23 +106,68 @@ const port = ci.resolve(tokens.PORT);
 const version = ci.resolve(tokens.VERSION);
 const docsPath = ci.resolve(tokens.DOCS_PATH);
 
+//! security headers on every response (the API reference keeps its own policy)
+app.internal.use(securityHeaders({ htmlPaths: [`/api/${version}${docsPath}`] }));
+
 //! mounts the routes to the app
 app.use(analyticsRouter);
 app.use(claimRouter);
 app.use(codeSetRouter);
 app.use(codeValidationRouter);
 app.use(complianceRouter);
-app.use(demoRouter);
+// The demo seed route exists for development and the public demo only.
+if (demoRoutesEnabled()) {
+  app.use(demoRouter);
+}
 app.use(denialRouter);
 app.use(encounterRouter);
 
 //! registers the sdk client
 app.registerSdks(cacSdkClient);
 
+const serviceMetadata = ci.resolve(tokens.SERVICE_METADATA);
+
 //! starts the server
 // hyper-express returns a Promise from listen; nothing awaits startup here.
-void app.listen(port, host, () => {
+//! readiness (database within 2 s); liveness is the framework's /health
+app.internal.get(
+  '/health/ready',
+  readinessHandler({
+    service: 'cac',
+    orm,
+    checks: {
+      // A round trip through Redis: write a short-lived probe and read it back.
+      cache: async () => {
+        const cache = ci.resolve(tokens.TtlCache);
+        const key = `readiness:probe:${process.pid}`;
+        await cache.putRecord({ key, value: 'ok', ttlMilliseconds: 10_000 });
+        await cache.readRecord(key);
+      }
+    }
+  })
+);
+
+const listening = app.listen(port, host, () => {
   openTelemetryCollector.info(
-    `🎉 CAC Server is running at http://${host}:${port} 🎉.\nAn API reference can be accessed at http://${host}:${port}/api/${version}${docsPath}`
+    `🎉 CAC Server is running at http://${host}:${port} 🎉.` +
+      (apiDocsEnabled()
+        ? `\nAn API reference can be accessed at http://${host}:${port}/api/${version}${docsPath}`
+        : ''),
+    {
+      service: serviceMetadata.name,
+      version: serviceMetadata.version,
+      commit:
+        process.env.GIT_SHA ?? process.env.COMMIT_SHA ?? process.env.SOURCE_COMMIT ?? 'unknown'
+    }
   );
+});
+
+//! graceful shutdown: drain requests, close the pool, log it
+installGracefulShutdown({
+  service: 'cac',
+  logger: openTelemetryCollector,
+  orm,
+  server: listening,
+  report: (message, error, context) =>
+    reportError(openTelemetryCollector, message, error, context)
 });

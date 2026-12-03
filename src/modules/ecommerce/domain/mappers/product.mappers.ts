@@ -52,7 +52,12 @@ export const ProductMapper = responseMapper({
   entity: Product,
   mapperDefinition: {
     toDto: async (entity) => ({
-      ...entity,
+      id: entity.id,
+      externalId: entity.externalId,
+      handle: entity.handle,
+      title: entity.title,
+      createdAt: entity.createdAt,
+      updatedAt: entity.updatedAt,
       sourceUrl: entity.sourceUrl ?? undefined,
       descriptionHtml: entity.descriptionHtml ?? undefined,
       vendor: entity.vendor ?? undefined,

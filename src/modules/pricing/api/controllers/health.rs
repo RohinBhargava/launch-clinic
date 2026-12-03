@@ -4,12 +4,29 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-use crate::{domain::schemas::HealthResponse, registrations::AppState};
+use crate::{
+    domain::schemas::{HealthResponse, LivenessResponse},
+    registrations::AppState,
+};
 use forklaunch_axum::native::EndpointError;
 use forklaunch_axum::native::State;
 
 pub async fn health(State(state): State<AppState>) -> Result<HealthResponse, EndpointError> {
-    state.health.report().await.map_err(|_| EndpointError::Unavailable)
+    state.health.report().await.map_err(|error| {
+        tracing::warn!(error = %error, "request failed: storage unavailable");
+        EndpointError::Unavailable
+    })
+}
+
+pub async fn liveness(State(state): State<AppState>) -> Result<LivenessResponse, EndpointError> {
+    Ok(state.health.liveness())
+}
+
+pub async fn readiness(State(state): State<AppState>) -> Result<HealthResponse, EndpointError> {
+    state.health.report().await.map_err(|error| {
+        tracing::warn!(error = %error, "request failed: storage unavailable");
+        EndpointError::Unavailable
+    })
 }
 #[forklaunch_core::contract::api]
 pub mod contract {
@@ -21,5 +38,27 @@ pub mod contract {
     pub fn health() -> Endpoint<NoBody, JsonBody<crate::domain::schemas::HealthResponse>> {
         Endpoint::new("Get Health", "Reports service health", HttpMethod::Get, "/health", 200)
             .expect("valid health endpoint")
+    }
+
+    pub fn liveness() -> Endpoint<NoBody, JsonBody<crate::domain::schemas::LivenessResponse>> {
+        Endpoint::new(
+            "Get Liveness",
+            "Reports that the process is serving requests; checks no dependency",
+            HttpMethod::Get,
+            "/health/live",
+            200,
+        )
+        .expect("valid liveness endpoint")
+    }
+
+    pub fn readiness() -> Endpoint<NoBody, JsonBody<crate::domain::schemas::HealthResponse>> {
+        Endpoint::new(
+            "Get Readiness",
+            "Reports whether the service can serve traffic: the database answers within 2 s",
+            HttpMethod::Get,
+            "/health/ready",
+            200,
+        )
+        .expect("valid readiness endpoint")
     }
 }

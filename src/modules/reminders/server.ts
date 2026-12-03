@@ -3,13 +3,20 @@
  * File: server.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
+import { safeErrorFields } from '@launch-clinic/monitoring';
+import { installGracefulShutdown } from '@launch-clinic/core';
 
-import { forklaunchExpress, SchemaValidator } from '@launch-clinic/core';
+import {
+  forklaunchExpress,
+  SchemaValidator,
+  securityHeaders
+} from '@launch-clinic/core';
 import { createSurfacePermissions, createSurfaceRoles } from '@launch-clinic/iam';
 import { remindersRouter } from './api/routes/reminders.routes';
 import { complianceRouter } from './api/routes/compliance.routes';
 import { setupRls, setupTenantFilter } from '@forklaunch/core/persistence';
 import { ci, tokens } from './bootstrapper';
+import { healthRouter } from './api/routes/health.routes';
 import { remindersSdkClient } from './sdk';
 import { platformEventsRouter } from './api/routes/platformEvents.routes';
 
@@ -34,8 +41,18 @@ async function createAuthOptions() {
 
   // Only IAM is configured
   const [surfaceRoles, surfacePermissions] = await Promise.all([
-    createSurfaceRoles({ authCacheService, iamUrl, hmacSecretKey }),
-    createSurfacePermissions({ authCacheService, iamUrl, hmacSecretKey })
+    createSurfaceRoles({
+      authCacheService,
+      iamUrl,
+      hmacSecretKey,
+      logger: openTelemetryCollector
+    }),
+    createSurfacePermissions({
+      authCacheService,
+      iamUrl,
+      hmacSecretKey,
+      logger: openTelemetryCollector
+    })
   ]);
 
   return {
@@ -68,7 +85,11 @@ async function startServer() {
   const version = ci.resolve(tokens.VERSION);
   const docsPath = ci.resolve(tokens.DOCS_PATH);
 
+  //! security headers on every response (the API reference keeps its own policy)
+  app.internal.use(securityHeaders({ htmlPaths: [`/api/${version}${docsPath}`] }));
+
   //! mounts the routes to the app
+  app.use(healthRouter);
   app.use(remindersRouter);
   app.use(platformEventsRouter);
   app.use(complianceRouter);
@@ -78,15 +99,27 @@ async function startServer() {
 
   //! starts the server
   // hyper-express returns a Promise from listen; nothing awaits startup here.
-  void app.listen(port, host, () => {
+
+  const listening = app.listen(port, host, () => {
     openTelemetryCollector.info(
       `🎉 Reminders Server is running at ${protocol}://${host}:${port} 🎉.
       // An API reference can be accessed at ${protocol}://${host}:${port}/api/${version}${docsPath}`
     );
   });
+
+  //! graceful shutdown: drain requests, close the pool, log it
+  installGracefulShutdown({
+    service: 'reminders',
+    logger: openTelemetryCollector,
+    orm,
+    server: listening
+  });
 }
 
 startServer().catch((error) => {
-  console.error('Failed to start server:', error);
+  openTelemetryCollector.error('Failed to start server', {
+    service: 'reminders',
+    ...safeErrorFields(error)
+  });
   process.exit(1);
 });

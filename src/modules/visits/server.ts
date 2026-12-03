@@ -3,7 +3,12 @@
  * File: server.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
-import { forklaunchExpress, SchemaValidator } from '@launch-clinic/core';
+import { installGracefulShutdown } from '@launch-clinic/core';
+import {
+  forklaunchExpress,
+  SchemaValidator,
+  securityHeaders
+} from '@launch-clinic/core';
 import { clinicProfileRouter } from './api/routes/clinicProfile.routes';
 import { internalRouter } from './api/routes/internal.routes';
 import { patientsRouter } from './api/routes/patients.routes';
@@ -15,8 +20,14 @@ import { visitsRouter } from './api/routes/visits.routes';
 import { complianceRouter } from './api/routes/compliance.routes';
 import { setupRls, setupTenantFilter } from '@forklaunch/core/persistence';
 import { ci, tokens } from './bootstrapper';
+import { healthRouter } from './api/routes/health.routes';
+import { rememberCallerRoles } from './domain/utils/callerRoles.util';
 import { visitsSdkClient } from './sdk';
 import { platformEventsRouter } from './api/routes/platformEvents.routes';
+import { getEnvVar } from '@forklaunch/common';
+import { safeErrorFields } from '@launch-clinic/monitoring';
+import { startSummaryWorker } from './domain/services/summaryWorker';
+import { summaryWorkerOptions } from './domain/utils/summaryWorkerOptions.util';
 /**
  * Creates an instance of OpenTelemetryCollector
  */
@@ -36,12 +47,14 @@ async function createAuthOptions() {
     createSurfaceRoles({
       authCacheService,
       iamUrl,
-      hmacSecretKey
+      hmacSecretKey,
+      logger: openTelemetryCollector
     }),
     createSurfacePermissions({
       authCacheService,
       iamUrl,
-      hmacSecretKey
+      hmacSecretKey,
+      logger: openTelemetryCollector
     })
   ]);
   return {
@@ -69,7 +82,7 @@ async function startServer() {
    */
   const app = forklaunchExpress(SchemaValidator(), openTelemetryCollector, {
     cors: 'environment',
-    auth: authOptions
+    auth: rememberCallerRoles(authOptions)
   });
   //! resolves the protocol, host, port, and version from the configuration
   const protocol = ci.resolve(tokens.PROTOCOL);
@@ -77,7 +90,11 @@ async function startServer() {
   const port = ci.resolve(tokens.PORT);
   const version = ci.resolve(tokens.VERSION);
   const docsPath = ci.resolve(tokens.DOCS_PATH);
+
+  //! security headers on every response (the API reference keeps its own policy)
+  app.internal.use(securityHeaders({ htmlPaths: [`/api/${version}${docsPath}`] }));
   //! mounts the routes to the app
+  app.use(healthRouter);
   app.use(visitsRouter);
   app.use(platformEventsRouter);
   app.use(complianceRouter);
@@ -88,12 +105,33 @@ async function startServer() {
   app.registerSdks(visitsSdkClient);
   //! starts the server
   // hyper-express returns a Promise from listen; nothing awaits startup here.
-  void app.listen(port, host, () => {
+
+  const listening = app.listen(port, host, () => {
     openTelemetryCollector.info(`🎉 Visits Server is running at ${protocol}://${host}:${port} 🎉.
       // An API reference can be accessed at ${protocol}://${host}:${port}/api/${version}${docsPath}`);
   });
+
+  //! writes queued visit summaries in the background. With
+  //! SUMMARY_WORKER=separate the worker runs as its own process (worker.ts)
+  //! and scales apart from the web tier; otherwise it runs here.
+  const stopSummaryWorker =
+    getEnvVar('SUMMARY_WORKER') === 'separate'
+      ? undefined
+      : startSummaryWorker(summaryWorkerOptions());
+  process.once('SIGTERM', () => stopSummaryWorker?.());
+
+  //! graceful shutdown: drain requests, close the pool, log it
+  installGracefulShutdown({
+    service: 'visits',
+    logger: openTelemetryCollector,
+    orm,
+    server: listening
+  });
 }
 startServer().catch((error) => {
-  console.error('Failed to start server:', error);
+  openTelemetryCollector.error('Failed to start server', {
+    service: 'visits',
+    ...safeErrorFields(error)
+  });
   process.exit(1);
 });

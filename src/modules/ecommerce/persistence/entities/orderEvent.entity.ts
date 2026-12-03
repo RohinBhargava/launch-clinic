@@ -11,6 +11,7 @@ import {
 } from '@forklaunch/interfaces-ecommerce/types';
 import { defineComplianceEntity, fp } from '@forklaunch/core/persistence';
 import type { InferEntity } from '@mikro-orm/core';
+import type { JobTraceContext } from '@launch-clinic/monitoring';
 
 /**
  * The event-emission boundary: one row per order transition, consumed by
@@ -27,10 +28,13 @@ export const OrderEventRecord = defineComplianceEntity({
     items: fp.json<OrderItemDto[]>().compliance('none'),
     processed: fp.boolean().compliance('none'),
     retryCount: fp.integer().compliance('none')
-  }
+  },
+  indexes: [{ properties: ['orderId'] }]
 });
 
 export type OrderEventRecord = InferEntity<typeof OrderEventRecord> & {
   fromStatus: OrderStatusType;
   toStatus: OrderStatusType;
+  /** The trace and request id of the request that queued the event. */
+  traceContext?: JobTraceContext;
 };

@@ -34,11 +34,28 @@ async fn start() -> ApplicationResult {
     config.set_bound_port(listener.local_addr()?.port());
     let state = registrations::register(config).await?;
     let stopping = Shutdown::new();
-    println!("pricing listening on http://{}", listener.local_addr()?);
+    tracing::info!(
+        service = "pricing",
+        version = env!("CARGO_PKG_VERSION"),
+        commit = env::var("GIT_SHA").unwrap_or_else(|_| "unknown".into()),
+        address = %listener.local_addr()?,
+        "pricing listening"
+    );
     let repository = state.repository.clone();
+    let health = state.health.clone();
+    let watcher = stopping.clone();
+    tokio::spawn(async move {
+        watcher.cancelled().await;
+        health.mark_stopping();
+        tracing::info!(service = "pricing", "shutdown signal received; readiness now fails");
+    });
     forklaunch_axum::native::with_cleanup(
         server::serve(state, listener, stopping.signal()),
-        repository.close(),
+        async move {
+            tracing::info!(service = "pricing", "stopped serving; closing the database pool");
+            repository.close().await;
+            tracing::info!(service = "pricing", "shutdown complete");
+        },
     )
     .await
 }

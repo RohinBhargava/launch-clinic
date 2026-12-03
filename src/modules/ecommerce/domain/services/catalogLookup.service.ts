@@ -9,6 +9,14 @@ import { Inventory } from '../../persistence/entities/inventory.entity';
 import { Variant } from '../../persistence/entities/variant.entity';
 import { Product } from '../../persistence/entities/product.entity';
 
+/** Variants one product may have (the catalog import accepts at most this many). */
+export const MAX_VARIANTS_PER_PRODUCT = 250;
+/** Products one search returns. */
+export const MAX_PRODUCT_RESULTS = 200;
+/** Variants one filtered search reads. */
+export const MAX_VARIANT_SCAN = 5_000;
+const STOCK_BATCH = 1_000;
+
 /**
  * The two bulk reads a catalog listing needs.
  *
@@ -25,6 +33,53 @@ import { Product } from '../../persistence/entities/product.entity';
  * would couple this to a publish. Querying the concrete entities here keeps
  * it local.
  */
+/** Where a keyset page starts: the last row of the previous page. */
+export type CatalogCursor = { createdAt: Date; id: string };
+
+export function encodeCatalogCursor(cursor: CatalogCursor): string {
+  return Buffer.from(
+    JSON.stringify([cursor.createdAt.toISOString(), cursor.id])
+  ).toString('base64url');
+}
+
+export function decodeCatalogCursor(value: string): CatalogCursor | undefined {
+  try {
+    const parsed: unknown = JSON.parse(
+      Buffer.from(value, 'base64url').toString('utf8')
+    );
+    if (
+      Array.isArray(parsed) &&
+      parsed.length === 2 &&
+      typeof parsed[0] === 'string' &&
+      typeof parsed[1] === 'string'
+    ) {
+      const createdAt = new Date(parsed[0]);
+      if (!Number.isNaN(createdAt.getTime())) {
+        return { createdAt, id: parsed[1] };
+      }
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
+function pageResult(
+  products: { id: string; createdAt: Date }[],
+  total: number,
+  limit: number
+) {
+  const last = products.at(-1);
+  return {
+    ids: products.map((product) => product.id),
+    total,
+    nextCursor:
+      last && products.length === limit
+        ? encodeCatalogCursor({ createdAt: last.createdAt, id: last.id })
+        : undefined
+  };
+}
+
 export class CatalogLookupService {
   constructor(private readonly em: EntityManager) {}
 
@@ -52,6 +107,7 @@ export class CatalogLookupService {
     title?: string;
     limit: number;
     offset: number;
+    after?: CatalogCursor;
   }) {
     const where: FilterQuery<InferEntity<typeof Product>> = {};
     if (options.ids?.length) {
@@ -62,18 +118,42 @@ export class CatalogLookupService {
       // memory today so the two behave the same.
       where.title = { $ilike: `%${options.title}%` };
     }
+    const orderBy = { createdAt: 'asc', id: 'asc' } as const;
+    // Ids only: ProductService owns the entity-to-DTO mapping every other
+    // product endpoint goes through.
+    const fields = ['id', 'createdAt'] as const;
+    if (options.after) {
+      // Keyset page: rows strictly after the last one the caller saw, on the
+      // (createdAt, id) order the index serves. The cost of a page does not
+      // grow with how deep into the catalog it is, unlike OFFSET.
+      const { createdAt, id } = options.after;
+      const [products, total] = await Promise.all([
+        this.em.find(
+          Product,
+          {
+            $and: [
+              where,
+              {
+                $or: [
+                  { createdAt: { $gt: createdAt } },
+                  { createdAt, id: { $gt: id } }
+                ]
+              }
+            ]
+          },
+          { limit: options.limit, orderBy, fields: [...fields] }
+        ),
+        this.em.count(Product, where)
+      ]);
+      return pageResult(products, total, options.limit);
+    }
     const [products, total] = await this.em.findAndCount(Product, where, {
       limit: options.limit,
       offset: options.offset,
-      orderBy: { createdAt: 'asc', id: 'asc' },
-      // Ids only, for the same reason findVariantIdsByProductIds returns ids:
-      // ProductService owns the entity-to-DTO mapping every other product
-      // endpoint goes through, and the persisted row has nullable columns
-      // where the DTO has optional fields. Two shapes of a product in one API
-      // is worse than one more query.
-      fields: ['id']
+      orderBy,
+      fields: [...fields]
     });
-    return { ids: products.map((product) => product.id), total };
+    return pageResult(products, total, options.limit);
   }
 
   /**
@@ -98,7 +178,102 @@ export class CatalogLookupService {
     const rows = await this.em.find(
       Variant,
       { productId: { $in: productIds } },
-      { fields: ['id'] }
+      {
+        fields: ['id'],
+        orderBy: { productId: 'asc', id: 'asc' },
+        limit: productIds.length * MAX_VARIANTS_PER_PRODUCT
+      }
+    );
+    return rows.map((row) => row.id);
+  }
+
+  /**
+   * Products with at least one variant matching the price, option and stock
+   * filters, decided in the database: at most MAX_VARIANT_SCAN variants are
+   * read and at most `limit` product ids returned.
+   */
+  async findProductIdsByVariantFilters(
+    filter: {
+      productIds?: string[];
+      minPriceCents?: number;
+      maxPriceCents?: number;
+      optionName?: string;
+      optionValue?: string;
+      inStock?: boolean;
+    },
+    limit = MAX_PRODUCT_RESULTS
+  ): Promise<string[]> {
+    const where: FilterQuery<InferEntity<typeof Variant>> = {};
+    if (filter.productIds?.length) where.productId = { $in: filter.productIds };
+    if (filter.minPriceCents != null || filter.maxPriceCents != null) {
+      where.priceCents = {
+        ...(filter.minPriceCents != null ? { $gte: filter.minPriceCents } : {}),
+        ...(filter.maxPriceCents != null ? { $lte: filter.maxPriceCents } : {})
+      };
+    }
+    if (filter.optionName != null && filter.optionValue != null) {
+      where.optionValues = { [filter.optionName]: filter.optionValue };
+    }
+    const variants = await this.em.find(Variant, where, {
+      fields: ['id', 'productId'],
+      orderBy: { productId: 'asc', id: 'asc' },
+      limit: MAX_VARIANT_SCAN
+    });
+    let matching = variants;
+    if (filter.inStock != null) {
+      const stock = await this.findStockByVariantIds(variants.map((v) => v.id));
+      matching = variants.filter(
+        (v) => ((stock[v.id] ?? 0) > 0) === filter.inStock
+      );
+    }
+    return [...new Set(matching.map((v) => v.productId))].slice(0, limit);
+  }
+
+  /** Product id by externalId, for the given externalIds, in one query. */
+  async findProductIdsByExternalIds(
+    externalIds: string[]
+  ): Promise<Map<string, string>> {
+    if (!externalIds.length) return new Map();
+    const rows = await this.em.find(
+      Product,
+      { externalId: { $in: externalIds } },
+      { fields: ['id', 'externalId'] }
+    );
+    return new Map(rows.map((row) => [row.externalId, row.id]));
+  }
+
+  /** Variant id by externalId, for the given externalIds, in one query. */
+  async findVariantIdsByExternalIds(
+    externalIds: string[]
+  ): Promise<Map<string, string>> {
+    if (!externalIds.length) return new Map();
+    const rows = await this.em.find(
+      Variant,
+      { externalId: { $in: externalIds } },
+      { fields: ['id', 'externalId'] }
+    );
+    return new Map(rows.map((row) => [row.externalId, row.id]));
+  }
+
+  /** The first `limit` variant ids, oldest first. */
+  async listVariantIds(limit: number): Promise<string[]> {
+    const rows = await this.em.find(
+      Variant,
+      {},
+      { fields: ['id'], orderBy: { createdAt: 'asc', id: 'asc' }, limit }
+    );
+    return rows.map((row) => row.id);
+  }
+
+  /** The first `limit` product ids (matching `title` when given), oldest first. */
+  async listProductIds(
+    title?: string,
+    limit = MAX_PRODUCT_RESULTS
+  ): Promise<string[]> {
+    const rows = await this.em.find(
+      Product,
+      title ? { title: { $ilike: `%${title}%` } } : {},
+      { fields: ['id'], orderBy: { createdAt: 'asc', id: 'asc' }, limit }
     );
     return rows.map((row) => row.id);
   }
@@ -118,9 +293,15 @@ export class CatalogLookupService {
     if (!variantIds.length) {
       return {};
     }
-    const rows = await this.em.find(Inventory, {
-      variantId: { $in: variantIds }
-    });
-    return Object.fromEntries(rows.map((row) => [row.variantId, row.stock]));
+    const stock: Record<string, number> = {};
+    for (let start = 0; start < variantIds.length; start += STOCK_BATCH) {
+      const rows = await this.em.find(
+        Inventory,
+        { variantId: { $in: variantIds.slice(start, start + STOCK_BATCH) } },
+        { fields: ['variantId', 'stock'] }
+      );
+      for (const row of rows) stock[row.variantId] = row.stock;
+    }
+    return stock;
   }
 }

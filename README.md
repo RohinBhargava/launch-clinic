@@ -124,6 +124,36 @@ It never receives a name, a date of birth or the note.
 | `DEMO_SEED_SECRET` | Signs the demo seed and reset when a person starts them |
 | `PRICING_TENANT_ID` | The tenant the fee schedule is loaded for. It is one schedule for the whole deployment, so every clinic is priced from it |
 
+## Test it
+
+Install the dependencies once (the root, the services workspace and the
+website each have their own lockfile):
+
+```bash
+pnpm install
+pnpm --dir src/modules install
+pnpm --dir apps/web install
+```
+
+Then:
+
+```bash
+pnpm test                          # every service's tests (vitest, with coverage floors) and the Rust tests
+pnpm --dir src/modules vitest run visits   # one service's tests
+cargo test -p pricing              # the pricing service on its own
+pnpm run build                     # Rust, every module, and the website
+pnpm run lint                      # oxlint and clippy
+pnpm --dir apps/web build          # the website's type check and build
+pnpm check:tls                     # nothing turns TLS certificate verification off
+```
+
+The service tests start their own PostgreSQL and Redis in Docker
+(testcontainers), so Docker must be running; they read each module's
+`.env.test`. The pricing database tests run when `DATABASE_URL` and
+`TENANT_ID` point at a migrated database. CI (`.github/workflows/ci.yml`)
+runs the same build, lint and tests on every pull request, and
+`.github/workflows/dependencies.yml` audits dependencies.
+
 ## The demo data, and the public demo
 
 The demo data is loaded by the services themselves, the same way on your
@@ -240,7 +270,23 @@ What to know:
 - Nothing above uses a database connection. Changing a demo password later is
   `config set`, a deploy, and the seed again.
 
+## Releasing and rolling back
+
+Releases are semantic versions cut from `main` and deployed to `staging`
+before production (`docs/runbooks/release.md`). To undo a deploy:
+
+```bash
+scripts/rollback.sh -e <environment> -r <region>            # back to the previous release
+scripts/rollback.sh -e <environment> -r <region> --to 0.1.0 # or to a named one
+```
+
+It calls `forklaunch deploy rollback` for the environment's deployment after
+showing the plan. Every migration has a `down()` for the cases where the
+schema must go back too (`docs/runbooks/rollback.md`).
+
 ## More
 
 - `src/modules/README.md`: the package workspace (`pnpm` commands run there; `forklaunch` commands run here).
 - `apps/web/README.md`: the website.
+- `docs/runbooks/`: release, rollback, migrations, alerts and incident response; `docs/adr/`: design decisions; `docs/slos.md` and `src/modules/monitoring/slos.json`: service level objectives.
+- `USER-ACTIONS.md`: what the owner still has to do outside the code.

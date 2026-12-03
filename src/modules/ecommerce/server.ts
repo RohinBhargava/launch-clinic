@@ -3,14 +3,17 @@
  * File: server.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
+import { reportError } from '@launch-clinic/monitoring';
+import { apiDocsEnabled } from '@launch-clinic/core';
+import { installGracefulShutdown, readinessHandler } from '@launch-clinic/core';
 
+import { forklaunchExpress, schemaValidator } from './schema';
 import {
-  forklaunchExpress,
-  PERMISSIONS,
-  ROLES,
-  schemaValidator
-} from './schema';
+  createSurfacePermissions,
+  createSurfaceRoles
+} from '@launch-clinic/iam';
 import { setupRls, setupTenantFilter } from '@forklaunch/core/persistence';
+import { securityHeaders } from '@launch-clinic/core';
 import { cartRouter } from './api/routes/cart.routes';
 import { catalogImportRouter } from './api/routes/catalogImport.routes';
 import { checkoutRouter } from './api/routes/checkout.routes';
@@ -22,8 +25,10 @@ import { variantRouter } from './api/routes/variant.routes';
 import { webhookRouter } from './api/routes/webhook.routes';
 import { shopRouter } from './api/routes/shop.routes';
 import { demoRouter } from './api/routes/demo.routes';
+import { demoRoutesEnabled } from '@launch-clinic/core';
 import { ci, tokens } from './bootstrapper';
 import { platformEventsRouter } from './api/routes/platformEvents.routes';
+import { complianceRouter } from './api/routes/compliance.routes';
 
 //! resolves the openTelemetryCollector from the configuration
 const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
@@ -31,21 +36,25 @@ const orm = ci.resolve(tokens.Orm);
 setupTenantFilter(orm, { logger: openTelemetryCollector });
 setupRls(orm, { logger: openTelemetryCollector });
 
+//! the caller's roles and permissions in their clinic, asked of IAM on every
+//! request (never cached), as the other services do
+const iamLookup = {
+  authCacheService: ci.resolve(tokens.AuthCacheService),
+  iamUrl: ci.resolve(tokens.IAM_URL),
+  hmacSecretKey: ci.resolve(tokens.HMAC_SECRET_KEY),
+  logger: openTelemetryCollector
+};
+const [surfaceRoles, surfacePermissions] = await Promise.all([
+  createSurfaceRoles(iamLookup),
+  createSurfacePermissions(iamLookup)
+]);
+
 //! creates an instance of forklaunchExpress
 const app = forklaunchExpress(schemaValidator, openTelemetryCollector, {
   cors: 'environment',
-  auth: {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    surfacePermissions: async (_payload, _req) => {
-      //! return the permissions for the user, this is a placeholder
-      return new Set([PERMISSIONS.PLATFORM_READ]);
-    },
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    surfaceRoles: async (_payload, _req) => {
-      //! return the roles for the user, this is a placeholder
-      return new Set([ROLES.ADMIN]);
-    }
-  }
+  // The API reference is served outside production only.
+  ...(apiDocsEnabled() ? {} : { openapi: false as const }),
+  auth: { surfaceRoles, surfacePermissions }
 });
 
 //! resolves the host, port, and version from the configuration
@@ -53,6 +62,9 @@ const host = ci.resolve(tokens.HOST);
 const port = ci.resolve(tokens.PORT);
 const version = ci.resolve(tokens.VERSION);
 const docsPath = ci.resolve(tokens.DOCS_PATH);
+
+//! security headers on every response (the API reference keeps its own policy)
+app.internal.use(securityHeaders({ htmlPaths: [`/api/${version}${docsPath}`] }));
 
 app.use(productRouter);
 app.use(platformEventsRouter);
@@ -65,12 +77,55 @@ app.use(orderRouter);
 app.use(paymentRouter);
 app.use(webhookRouter);
 app.use(shopRouter);
-app.use(demoRouter);
+// The demo seed route exists for development and the public demo only.
+if (demoRoutesEnabled()) {
+  app.use(demoRouter);
+}
+app.use(complianceRouter);
+
+const serviceMetadata = ci.resolve(tokens.SERVICE_METADATA);
 
 //! starts the server
 // hyper-express returns a Promise from listen; nothing awaits startup here.
-void app.listen(port, host, () => {
+//! readiness (database within 2 s); liveness is the framework's /health
+app.internal.get(
+  '/health/ready',
+  readinessHandler({
+    service: 'ecommerce',
+    orm,
+    checks: {
+      // A round trip through Redis: write a short-lived probe and read it back.
+      cache: async () => {
+        const cache = ci.resolve(tokens.TtlCache);
+        const key = `readiness:probe:${process.pid}`;
+        await cache.putRecord({ key, value: 'ok', ttlMilliseconds: 10_000 });
+        await cache.readRecord(key);
+      }
+    }
+  })
+);
+
+const listening = app.listen(port, host, () => {
   openTelemetryCollector.info(
-    `🎉 Ecommerce Server is running at http://${host}:${port} 🎉.\nAn API reference can be accessed at http://${host}:${port}/api/${version}${docsPath}`
+    `🎉 Ecommerce Server is running at http://${host}:${port} 🎉.` +
+      (apiDocsEnabled()
+        ? `\nAn API reference can be accessed at http://${host}:${port}/api/${version}${docsPath}`
+        : ''),
+    {
+      service: serviceMetadata.name,
+      version: serviceMetadata.version,
+      commit:
+        process.env.GIT_SHA ?? process.env.COMMIT_SHA ?? process.env.SOURCE_COMMIT ?? 'unknown'
+    }
   );
+});
+
+//! graceful shutdown: drain requests, close the pool, log it
+installGracefulShutdown({
+  service: 'ecommerce',
+  logger: openTelemetryCollector,
+  orm,
+  server: listening,
+  report: (message, error, context) =>
+    reportError(openTelemetryCollector, message, error, context)
 });

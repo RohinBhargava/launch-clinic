@@ -3,6 +3,7 @@
  * File: mikro-orm.config.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
+import { databaseTls } from '@launch-clinic/core';
 
 import { createConfigInjector, getEnvVar, Lifetime } from '@forklaunch/core/services';
 import { FieldEncryptor, parseEncryptionKeyList, registerEncryptor } from '@forklaunch/core/persistence';
@@ -13,6 +14,7 @@ import { Platform, TextType, Type } from '@mikro-orm/core';
 import { defineConfig } from '@mikro-orm/postgresql';
 import dotenv from 'dotenv';
 import * as entities from './persistence/entities';
+import { PersonalDataAuditSubscriber } from './domain/utils/personalDataAudit.util';
 
 //! Load the environment variables
 dotenv.config({ path: getEnvVar('DOTENV_FILE_PATH') });
@@ -81,6 +83,7 @@ registerEncryptor(
 
 //! Define the mikro-orm options config
 const mikroOrmOptionsConfig = defineConfig({ 
+  subscribers: [new PersonalDataAuditSubscriber()],
   dbName: validConfigInjector.resolve(
     tokens.DB_NAME
   ),
@@ -97,13 +100,22 @@ const mikroOrmOptionsConfig = defineConfig({
     tokens.DB_PORT
   ),
   driverOptions: {
-    // DB_SSL=true enables TLS with FULL certificate verification — never
-    // disable rejectUnauthorized; RDS trust comes from the CA bundle baked
-    // into the image via NODE_EXTRA_CA_CERTS
-    ssl:
-      getEnvVar('DB_SSL') != null
-        ? getEnvVar('DB_SSL') === 'true'
-        : validConfigInjector.resolve(tokens.NODE_ENV) !== 'development'
+    // TLS with full certificate verification in production; see databaseTls
+    ssl: databaseTls({
+      NODE_ENV: validConfigInjector.resolve(tokens.NODE_ENV),
+      DB_SSL: getEnvVar('DB_SSL')
+    }),
+    // A request waiting for a pooled connection gives up instead of hanging.
+    connectionTimeoutMillis: 5000,
+    // Postgres cancels a statement that runs longer than this.
+    statement_timeout: 30000,
+    idle_in_transaction_session_timeout: 60000
+  },
+  // Instances x max must stay under the database's connection limit.
+  pool: {
+    min: 0,
+    max: 10,
+    idleTimeoutMillis: 30000
   },
   // per-app schema on shared-infrastructure tiers (one database, many schemas)
   schema: getEnvVar('DB_SCHEMA') || 'public',
@@ -135,6 +147,9 @@ const mikroOrmOptionsConfig = defineConfig({
   },
   migrations: {
     path: 'migrations-postgresql',
+    // Each migration commits on its own, so a migration that builds an
+    // index CONCURRENTLY (outside a transaction) sees the tables before it.
+    allOrNothing: false,
     // distinct per-service table so services can share one database on
     // shared-infrastructure tiers
     tableName: 'mikro_orm_migrations_ecommerce'

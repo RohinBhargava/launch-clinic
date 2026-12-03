@@ -21,19 +21,26 @@ import { Claim } from './claim.entity';
 // comes from ScrubbingService, not from a payer response.
 export const Denial = defineComplianceEntity({
   name: 'Denial',
+  // The worklist reads one organization's denials by status, newest first.
+  indexes: [{ properties: ['organizationId', 'worklistStatus', 'createdAt'] }],
   properties: {
     ...sqlBaseProperties,
     organizationId: fp.uuid().compliance('none'),
-    claim: () => fp.manyToOne(Claim).deleteRule('cascade').updateRule('cascade'),
+    claim: () =>
+      fp.manyToOne(Claim).deleteRule('cascade').updateRule('cascade').index(),
     carcCode: fp.string().compliance('none'),
     category: fp.enum(() => DenialReasonCategory).compliance('none'),
     // What the scrubbing engine found, in words a coder can act on, and the
     // charge line and code it is about: several denials on one claim often
     // share a CARC (CO-16 especially) and are otherwise indistinguishable.
-    // 'none' like the code columns on Charge and Diagnosis: the text is
-    // built only from line positions, unit counts and the claim's own
-    // procedure/diagnosis codes, never from a patient field.
-    message: fp.text().compliance('none'),
+    // The text names the claim's procedure and diagnosis codes, which are
+    // the patient's health information, so it is stored encrypted like them.
+    // Nullable until the contract step: rows the previous release writes during
+    // the rollout have only the legacy column until the backfill runs again.
+    message: fp.text().nullable().fieldName('message_sealed').compliance('phi'),
+    // The plaintext column the previous release reads, kept up to date until
+    // the contract step drops it (expand/contract; LegacyPlaintextSubscriber).
+    legacyMessage: fp.text().nullable().fieldName('message').compliance('none'),
     // 1-based position among the encounter's charges in entry order
     // (Charge.lineNumber, falling back to createdAt); null
     // when the finding is not about one charge line (a diagnosis, a unit
@@ -41,7 +48,10 @@ export const Denial = defineComplianceEntity({
     chargeLine: fp.integer().nullable().compliance('none'),
     // The procedure or diagnosis code the finding is about, normalized;
     // null when there is none (a blank field, for instance).
-    code: fp.string().nullable().compliance('none'),
+    code: fp.string().nullable().fieldName('code_sealed').compliance('phi'),
+    // The plaintext column the previous release reads, kept up to date until
+    // the contract step drops it (expand/contract; LegacyPlaintextSubscriber).
+    legacyCode: fp.string().nullable().fieldName('code').compliance('none'),
     worklistStatus: fp
       .enum(() => WorklistStatus)
       .default(WorklistStatus.OPEN)

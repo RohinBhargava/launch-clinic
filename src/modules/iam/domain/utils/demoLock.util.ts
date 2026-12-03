@@ -54,6 +54,15 @@ export const DEMO_DISABLED_AUTH_PATHS = [
   '/reset-password/:token',
   '/send-verification-email',
   '/verify-email',
+  // a second factor on a shared account would lock every other visitor out
+  '/two-factor/get-totp-uri',
+  '/two-factor/verify-totp',
+  '/two-factor/send-otp',
+  '/two-factor/verify-otp',
+  '/two-factor/verify-backup-code',
+  '/two-factor/generate-backup-codes',
+  '/two-factor/enable',
+  '/two-factor/disable',
   // other visitors' sessions on the shared accounts
   '/list-sessions',
   '/revoke-session',

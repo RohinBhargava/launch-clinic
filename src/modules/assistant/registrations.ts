@@ -5,7 +5,7 @@
  */
 
 import { createAuthCacheService, type AuthCacheService, number, optional, SchemaValidator, string, type } from "@launch-clinic/core";
-import { metrics } from "@launch-clinic/monitoring";
+import { effectiveLogLevel, metrics, withRequestContext } from "@launch-clinic/monitoring";
 import { RedisTtlCache } from "@forklaunch/infrastructure-redis";
 import { type ModelGatewayClient, OpenTelemetryCollector, createModelGatewayClient } from "@forklaunch/core/http";
 import {
@@ -138,10 +138,12 @@ const runtimeDependencies = environmentConfig.chain({
     lifetime: Lifetime.Singleton,
     type: OpenTelemetryCollector,
     factory: ({ OTEL_SERVICE_NAME, OTEL_LEVEL }) =>
-      new OpenTelemetryCollector(
-        OTEL_SERVICE_NAME,
-        OTEL_LEVEL || "info",
-        metrics
+      withRequestContext(
+        new OpenTelemetryCollector(
+          OTEL_SERVICE_NAME,
+          effectiveLogLevel(OTEL_LEVEL),
+          metrics
+        )
       ),
   },
   TtlCache: {
@@ -172,7 +174,7 @@ const runtimeDependencies = environmentConfig.chain({
   AuthCacheService: {
     lifetime: Lifetime.Singleton,
     type: type<AuthCacheService>(),
-    factory: ({ TtlCache }) => createAuthCacheService(TtlCache)
+    factory: ({ TtlCache, OtelCollector }) => createAuthCacheService(TtlCache, OtelCollector)
   },
   ModelGatewayClient: {
     lifetime: Lifetime.Scoped,

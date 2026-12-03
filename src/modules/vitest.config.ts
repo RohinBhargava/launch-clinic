@@ -22,6 +22,28 @@ export default defineConfig({
     // A test's first request loads and wires the module, which can take a
     // while when every file does so at once.
     testTimeout: 60_000,
-    teardownTimeout: 60_000
+    teardownTimeout: 60_000,
+    // Coverage is measured on every run (`pnpm test`, and so in CI); the run
+    // fails if it drops below these floors.
+    coverage: {
+      enabled: true,
+      provider: 'v8',
+      reporter: ['text-summary', 'lcov'],
+      reportsDirectory: './coverage',
+      include: ['*/**/*.ts'],
+      exclude: [
+        '**/__test__/**',
+        '**/lib/**',
+        '**/dist/**',
+        '**/node_modules/**',
+        '**/migrations-postgresql/**',
+        '**/sdk/**',
+        '**/events/**',
+        '**/*.d.ts',
+        'client-sdk/**',
+        'monitoring/**'
+      ],
+      thresholds: { lines: 45, functions: 48, branches: 40, statements: 45 }
+    }
   }
 });

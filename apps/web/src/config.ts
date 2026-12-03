@@ -21,8 +21,10 @@ export const services = {
 
 export type ServiceName = keyof typeof services;
 
-// true on the public demo (set in .env.production, so every production build
-// has it): accounts and clinics cannot be created there, so the website does
-// not offer to. IAM enforces the same thing with DEMO_LOCKED; this only hides
+// true on the public demo: accounts and clinics cannot be created there, so
+// the website does not offer to. Every production build is the public demo
+// unless VITE_DEMO_LOCKED=false is set for the build; development builds are
+// not locked. IAM enforces the same thing with DEMO_LOCKED; this only hides
 // what would not work.
-export const demoLocked = import.meta.env.VITE_DEMO_LOCKED === 'true';
+export const demoLocked =
+  (import.meta.env.VITE_DEMO_LOCKED ?? (import.meta.env.PROD ? 'true' : 'false')) === 'true';

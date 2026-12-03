@@ -37,6 +37,18 @@ export function forkPostgresEm(setup: TestSetupResult): EntityManager {
 }
 
 dotenv.config({ path: path.join(__dirname, '../../.env.test') });
+// Test-only settings, so the suite runs from a fresh clone (CI) without the
+// git-ignored .env.test; a local .env.test still overrides them.
+const TEST_DEFAULTS: Record<string, string> = {
+  DATABASE_TYPE: 'postgresql',
+  MIGRATIONS_PATH: '../migrations-postgresql',
+  ENCRYPTION_KEY: 'test-encryption-key-not-a-real-secret',
+  DB_SSL: 'false'
+};
+for (const [name, value] of Object.entries(TEST_DEFAULTS)) {
+  process.env[name] ??= value;
+}
+
 
 // Compliance entities (Patient, CodeSetLicense, ...) require a registered
 // field encryptor before any entity module is imported.
@@ -359,7 +371,7 @@ export async function startTestServer(): Promise<string> {
 
   const iamUrl = ci.resolve(tokens.IAM_URL);
   const hmacSecretKey = ci.resolve(tokens.HMAC_SECRET_KEY);
-  const authCacheService = createAuthCacheService(ci.resolve(tokens.TtlCache));
+  const authCacheService = createAuthCacheService(ci.resolve(tokens.TtlCache), ci.resolve(tokens.OtelCollector));
 
   const app = forklaunchExpress(schemaValidator, openTelemetryCollector, {
     cors: 'environment',
@@ -367,9 +379,15 @@ export async function startTestServer(): Promise<string> {
       surfacePermissions: createSurfacePermissions({
         authCacheService,
         iamUrl,
-        hmacSecretKey
+        hmacSecretKey,
+        otel: ci.resolve(tokens.OtelCollector)
       }),
-      surfaceRoles: createSurfaceRoles({ authCacheService, iamUrl, hmacSecretKey })
+      surfaceRoles: createSurfaceRoles({
+        authCacheService,
+        iamUrl,
+        hmacSecretKey,
+        otel: ci.resolve(tokens.OtelCollector)
+      })
     }
   });
 
