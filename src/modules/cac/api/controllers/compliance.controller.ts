@@ -59,6 +59,8 @@ function reportIncomplete(
   const referenceId = randomUUID();
   openTelemetryCollector.error(`Compliance ${operation} incomplete`, {
     referenceId,
+    service: 'cac',
+    failedEntities: failures.length,
     operation,
     failures: failures.map((failure) => ({
       entityName: failure.entityName,

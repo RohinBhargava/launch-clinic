@@ -169,12 +169,26 @@ describe('Patients Routes E2E Tests', () => {
         [CLINIC_A]
       )) as Array<{ n: number }>;
       expect(before[0].n).toBeGreaterThan(0);
+      // A version of the record, as a change would have kept it.
+      const [historyRow] = (await connection.execute(
+        `insert into phi_record_history (id, created_at, updated_at, organization_id, audit_event_id, entity_type, record_id, previous_values)
+         values (gen_random_uuid(), now(), now(), ?, gen_random_uuid()::text, 'Patient', ?, 'v4:x') returning id::text`,
+        [CLINIC_A, id]
+      )) as Array<{ id: string }>;
 
       const systemA = await signIn(setup, CLINIC_A, 'system');
       const erased = await call('DELETE', `/compliance/erase/${id}`, {
         authorization: systemA
       });
       expect(erased.status).toBe(200);
+      // Each derived copy erased is recorded as a delete of that row.
+      const deletes = (await connection.execute(
+        "select actor_id, entity_type from phi_audit_event where action = 'delete' and record_id = ?",
+        [historyRow.id]
+      )) as Array<{ actor_id: string; entity_type: string }>;
+      expect(deletes).toEqual([
+        expect.objectContaining({ entity_type: 'PhiRecordHistory' })
+      ]);
 
       // The trail is unchanged and gains the erasure itself; what named the
       // patient (their record, its history) is gone.
@@ -206,7 +220,7 @@ describe('Patients Routes E2E Tests', () => {
       expect(history[0].n).toBe(0);
       const identity = (await connection.execute(
         `select count(*)::int as n from phi_audit_event
-          where record_id = ? and (previous_values is not null or recipient ilike '%@%')`,
+          where record_id = ? and recipient ilike '%@%'`,
         [id]
       )) as Array<{ n: number }>;
       expect(identity[0].n).toBe(0);
@@ -464,14 +478,8 @@ describe('Patients Routes E2E Tests', () => {
       ).rejects.toThrow(/cannot be changed/);
       await expect(
         setup.orm!.em.getConnection().execute('delete from phi_audit_event')
-      ).rejects.toThrow(/cannot be deleted/);
-      // Retention may mark a row anonymized, once, changing nothing it records.
-      await setup.orm!.em
-        .getConnection()
-        .execute(
-          'update phi_audit_event set retention_anonymized_at = now() where record_id = ?',
-          [created.body.id]
-        );
+      ).rejects.toThrow(/cannot be changed or deleted/);
+      // Not even retention may mark a row: every update is refused.
       await expect(
         setup.orm!.em
           .getConnection()
@@ -479,7 +487,7 @@ describe('Patients Routes E2E Tests', () => {
             'update phi_audit_event set retention_anonymized_at = now() where record_id = ?',
             [created.body.id]
           )
-      ).rejects.toThrow(/cannot be changed/);
+      ).rejects.toThrow(/cannot be changed or deleted/);
     });
   });
 });

@@ -83,7 +83,9 @@ export class BaseInternalService implements InternalService {
         patient: { $or: [{ emailReminders: true }, { smsReminders: true }] },
         scheduledAt: { $gte: now, $lte: new Date(now.getTime() + DAY_MS) }
       };
-      let due = 0;
+      // How many are due, counted in the database; the pages below only
+      // enqueue them.
+      const due = await em.count(Visit, window);
       let queued = 0;
       let after: { scheduledAt: Date; id: string } | undefined;
       for (;;) {
@@ -117,7 +119,6 @@ export class BaseInternalService implements InternalService {
           )
             queued++;
         }
-        due += page.length;
         em.clear();
         if (page.length < SWEEP_BATCH_SIZE) break;
         const last = page[page.length - 1];

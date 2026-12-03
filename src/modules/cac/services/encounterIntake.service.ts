@@ -90,8 +90,8 @@ export class EncounterIntakeService {
     );
     if (existing) {
       if (existing.patient.id !== patient.id) return null;
-      // What this change replaces, encrypted in the audit row, so an
-      // alteration of the record can be seen and undone.
+      // What this change replaces, kept in the record history (encrypted),
+      // so an alteration of the record can be seen and undone.
       recordPhiAudit(this.em, {
         organizationId,
         actorId: recordedBy,
@@ -99,6 +99,7 @@ export class EncounterIntakeService {
         entityType: 'Encounter',
         recordId: id,
         changedFields: ['visitDate', 'diagnoses', 'charges'],
+        patientId: patient.id,
         previousValues: {
           visitDate: existing.visitDate.deanon.toISOString(),
           diagnoses: existing.diagnoses
@@ -119,6 +120,7 @@ export class EncounterIntakeService {
           action: 'delete',
           entityType: 'Diagnosis',
           recordId: diagnosis.id,
+          patientId: patient.id,
           previousValues: {
             icd10Code: diagnosis.icd10Code.deanon
           }
@@ -131,6 +133,7 @@ export class EncounterIntakeService {
           action: 'delete',
           entityType: 'Charge',
           recordId: charge.id,
+          patientId: patient.id,
           previousValues: {
             procedureCode: charge.procedureCode.deanon,
             units: charge.units,

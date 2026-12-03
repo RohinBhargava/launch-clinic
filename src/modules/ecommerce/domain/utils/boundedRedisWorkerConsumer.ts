@@ -6,7 +6,11 @@ import type {
   WorkerProcessFunction
 } from '@forklaunch/interfaces-worker/types';
 import type { RedisWorkerOptions } from '@forklaunch/implementation-worker-redis/types';
-import { jitteredBackoffMs, safeErrorFields } from '@launch-clinic/monitoring';
+import {
+  MAX_CONSECUTIVE_POLL_FAILURES,
+  pollRetryDelayMs,
+  safeErrorFields
+} from '@launch-clinic/monitoring';
 
 type PollLogger = {
   error: (message: string, ...args: unknown[]) => void;
@@ -128,7 +132,10 @@ export class BoundedRedisWorkerConsumer<
     private readonly options: Options,
     private readonly processEvents: WorkerProcessFunction<EventEntity>,
     private readonly failureHandler: WorkerFailureHandler<EventEntity>,
-    private readonly logger: PollLogger
+    private readonly logger: PollLogger,
+    // What happens when polling has failed too many times in a row: by
+    // default the process exits, and its orchestrator starts a fresh one.
+    private readonly onGiveUp: () => void = () => process.exit(1)
   ) {}
 
   async peekEvents(): Promise<EventEntity[]> {
@@ -185,12 +192,24 @@ export class BoundedRedisWorkerConsumer<
             consecutiveFailures: this.consecutiveFailures,
             ...safeErrorFields(error)
           });
+          if (this.consecutiveFailures >= MAX_CONSECUTIVE_POLL_FAILURES) {
+            this.logger.error(
+              'Order event worker giving up after repeated poll failures',
+              {
+                queue: this.queueName,
+                consecutiveFailures: this.consecutiveFailures
+              }
+            );
+            this.stopped = true;
+            this.onGiveUp();
+            return;
+          }
         }
         const wait =
-          this.options.interval +
-          (this.consecutiveFailures > 0
-            ? jitteredBackoffMs(this.consecutiveFailures, 1_000, 60_000)
-            : Math.floor(Math.random() * (this.options.interval / 5)));
+          this.consecutiveFailures > 0
+            ? pollRetryDelayMs(this.consecutiveFailures, this.options.interval)
+            : this.options.interval +
+              Math.floor(Math.random() * (this.options.interval / 5));
         await new Promise((resolve) => setTimeout(resolve, wait));
       }
     };

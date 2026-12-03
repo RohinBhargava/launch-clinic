@@ -163,10 +163,10 @@ export class ReminderDeliveryService {
     if (sent.length === 0 && !alreadySent && !claimedElsewhere) {
       if (!failures.some(isRetryable))
         throw new PermanentJobError(
-          `Reminder for visit ${job.visitId} was refused by every channel`
+          `Reminder ${recordRef(job.visitId)} was refused by every channel`
         );
       throw new ReminderChannelsFailedError(
-        `Reminder for visit ${job.visitId} could not be sent: ${failures
+        `Reminder ${recordRef(job.visitId)} could not be sent: ${failures
           .map((failure) =>
             failure instanceof Error ? failure.message : 'failed'
           )

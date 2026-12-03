@@ -15,7 +15,11 @@ export const Patient = defineComplianceEntity({
     action: 'delete'
   },
   // The patient list pages through a clinic's patients in creation order.
-  indexes: [{ properties: ['organizationId', 'createdAt'] }],
+  indexes: [
+    { properties: ['organizationId', 'createdAt'] },
+    // The patient list's (createdAt, id) order and keyset paging.
+    { properties: ['organizationId', 'createdAt', 'id'] }
+  ],
   // A retried registration with the same Idempotency-Key returns the first patient.
   uniques: [{ properties: ['organizationId', 'idempotencyKey'] }],
   properties: {

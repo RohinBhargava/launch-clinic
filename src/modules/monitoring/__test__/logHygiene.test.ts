@@ -67,3 +67,40 @@ describe('unhandled errors are reported to the error pipeline', () => {
     expect(metric.add).toHaveBeenCalledWith(1, { 'error.type': 'TypeError' });
   });
 });
+
+describe('exceptions recorded on spans', () => {
+  it('keep the type and drop personal data from the message and stack', async () => {
+    const { redactedException } = await import('../telemetry');
+    const error = new Error('lookup failed for jane.doe@example.com at +1 312 555 0101');
+    const recorded = redactedException(error);
+    expect(recorded.name).toBe('Error');
+    expect(recorded.message).not.toContain('jane.doe@example.com');
+    expect(recorded.stack ?? '').not.toContain('jane.doe@example.com');
+  });
+});
+
+describe('calls to a dependency', () => {
+  it('fail with a timeout instead of waiting for an answer that does not come', async () => {
+    const { measureDependencyCall, DependencyTimeoutError } = await import('../telemetry');
+    const { otel } = collector();
+    await expect(
+      measureDependencyCall(otel, 'payments-gateway', 'status', () => new Promise(() => {}), 20)
+    ).rejects.toBeInstanceOf(DependencyTimeoutError);
+    await expect(
+      measureDependencyCall(otel, 'payments-gateway', 'status', async () => 'ok', 20)
+    ).resolves.toBe('ok');
+  });
+});
+
+describe('a worker poll that keeps failing', () => {
+  it('waits longer each time, within a cap, and is given up after a bounded number of failures', async () => {
+    const { pollRetryDelayMs, MAX_CONSECUTIVE_POLL_FAILURES } = await import('../telemetry');
+    for (let failures = 1; failures <= 12; failures++) {
+      const delay = pollRetryDelayMs(failures, 1_000);
+      expect(delay).toBeGreaterThanOrEqual(1_000);
+      expect(delay).toBeLessThanOrEqual(1_000 + Math.min(60_000, 1_000 * 2 ** failures));
+    }
+    expect(MAX_CONSECUTIVE_POLL_FAILURES).toBeGreaterThan(0);
+    expect(Number.isFinite(MAX_CONSECUTIVE_POLL_FAILURES)).toBe(true);
+  });
+});

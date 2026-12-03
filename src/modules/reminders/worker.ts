@@ -3,7 +3,7 @@
  * File: worker.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
-import { recordRef } from '@launch-clinic/monitoring';
+import { recordRef, safeErrorFields } from '@launch-clinic/monitoring';
 
 import {
   WorkerFailureHandler,
@@ -103,7 +103,8 @@ const processErrors: WorkerFailureHandler<RemindersEventRecord> = async (
       attempt: value.retryCount + 1,
       retryable: isRetryable(error),
       error: describeJobError(error),
-      stack: error?.stack
+      // Redacted: a provider's message can quote what it was sent.
+      ...safeErrorFields(error)
     });
   }
 };

@@ -43,11 +43,7 @@ import { ClinicError, parseDateTime } from '../utils/clinicError.util';
 import { codesWrittenIn, type CodingClient } from '../utils/codingClient.util';
 import type { PricingClient } from '../utils/pricingClient.util';
 import type { ReminderQueueClient } from '../utils/reminderQueueClient.util';
-import {
-  Patient,
-  Visit,
-  VisitSummaryJob
-} from '../../persistence/entities';
+import { Patient, Visit, VisitSummaryJob } from '../../persistence/entities';
 import { SummaryJobStatus } from '../enum/summaryJobStatus.enum';
 import { MAX_VISIT_PAGE_SIZE } from '../schemas/visits.schema';
 import { pageOf } from '../utils/page.util';
@@ -106,6 +102,32 @@ function toSummaryDto(visit: Visit): VisitSummaryDto {
   };
 }
 
+/**
+ * What a full visit response reads: the visit's own columns and only the
+ * patient's id and name, never the rest of the patient's record.
+ */
+const VISIT_RESPONSE_FIELDS = [
+  'id',
+  'organizationId',
+  'scheduledAt',
+  'visitType',
+  'durationMinutes',
+  'status',
+  'reason',
+  'clinicianNote',
+  'summary',
+  'codes',
+  'estimateCents',
+  'reminderSentAt',
+  'summaryStatus',
+  'idempotencyKey',
+  'version',
+  'createdAt',
+  'updatedAt',
+  'patient.id',
+  'patient.name'
+] as const;
+
 /** Summary attempts before a job is given up. */
 export const MAX_SUMMARY_ATTEMPTS = MAX_JOB_ATTEMPTS;
 
@@ -116,8 +138,12 @@ export function toLimitedVisitDto(visit: Visit): VisitResponseDto {
 
 /** The minimum-necessary form of a visit response already built for a writer. */
 export function limitVisitResponse(visit: VisitResponseDto): VisitResponseDto {
-  const { reason: _reason, clinicianNote: _note, summary: _summary, ...rest } =
-    visit;
+  const {
+    reason: _reason,
+    clinicianNote: _note,
+    summary: _summary,
+    ...rest
+  } = visit;
   return { ...rest, codes: [] };
 }
 
@@ -202,12 +228,14 @@ export class BaseVisitsService implements VisitsService {
   // without, the whole visit and its patient load for a full response.
   private async requireVisit(
     id: string,
-    fields?: readonly (keyof Visit & string)[]
+    fields: readonly string[] = VISIT_RESPONSE_FIELDS
   ): Promise<Visit> {
     const visit = (await this.entityManager.findOne(
       Visit,
       { id },
-      fields ? { fields: fields as never } : { populate: ['patient'] }
+      fields.some((field) => field.startsWith('patient.'))
+        ? { populate: ['patient'], fields: fields as never }
+        : { fields: fields as never }
     )) as Visit | null;
     if (!visit) throw new ClinicError(404, 'Visit not found');
     this.audit(visit, 'read');
@@ -248,7 +276,8 @@ export class BaseVisitsService implements VisitsService {
         { id: query.after },
         { fields: ['id', 'scheduledAt'] }
       );
-      if (!anchor) throw new ClinicError(400, 'after must be a visit in the list.');
+      if (!anchor)
+        throw new ClinicError(400, 'after must be a visit in the list.');
       Object.assign(where, {
         $or: [
           { scheduledAt: { $gt: anchor.scheduledAt } },
@@ -310,7 +339,7 @@ export class BaseVisitsService implements VisitsService {
       const earlier = await this.entityManager.findOne(
         Visit,
         { idempotencyKey },
-        { populate: ['patient'] }
+        { populate: ['patient'], fields: VISIT_RESPONSE_FIELDS as never }
       );
       if (earlier) return this.returnExisting(earlier);
     }
@@ -326,9 +355,13 @@ export class BaseVisitsService implements VisitsService {
       );
     // Another clinic's patient is not found here: the lookup is scoped to the
     // signed-in user's clinic like every other query.
-    const patient = await this.entityManager.findOne(Patient, {
-      id: data.patientId
-    });
+    // Only what the booking uses: the patient's id and, for the response,
+    // their name.
+    const patient = await this.entityManager.findOne(
+      Patient,
+      { id: data.patientId },
+      { fields: ['id', 'organizationId', 'name'] }
+    );
     if (!patient) throw new ClinicError(404, 'Patient not found');
     this.auditPatientRead(patient.id, organizationId);
     const sameSlot = await this.entityManager.findOne(
@@ -339,13 +372,14 @@ export class BaseVisitsService implements VisitsService {
         status: VisitStatus.SCHEDULED,
         visitType: data.visitType
       },
-      { populate: ['patient'] }
+      { populate: ['patient'], fields: VISIT_RESPONSE_FIELDS as never }
     );
     if (sameSlot) return this.returnExisting(sameSlot);
 
     const visit = this.entityManager.create(Visit, {
       organizationId,
-      patient,
+      // The patient loaded above (id and name) is the one in the identity map.
+      patient: patient.id,
       scheduledAt,
       visitType: data.visitType,
       durationMinutes: data.durationMinutes,
@@ -367,14 +401,16 @@ export class BaseVisitsService implements VisitsService {
         const earlier = await this.entityManager.findOne(
           Visit,
           { idempotencyKey },
-          { populate: ['patient'] }
+          { populate: ['patient'], fields: VISIT_RESPONSE_FIELDS as never }
         );
         if (earlier) return this.returnExisting(earlier);
       }
       throw error;
     }
     recordBusinessEvent(this.openTelemetryCollector, 'visit_booked');
-    this.openTelemetryCollector.info('Visit scheduled', { recordRef: recordRef(visit.id) });
+    this.openTelemetryCollector.info('Visit scheduled', {
+      recordRef: recordRef(visit.id)
+    });
     return toVisitDto(visit);
   };
 
@@ -390,7 +426,9 @@ export class BaseVisitsService implements VisitsService {
     });
     await this.flushChange();
     recordBusinessEvent(this.openTelemetryCollector, 'visit_cancelled');
-    this.openTelemetryCollector.info('Visit cancelled', { recordRef: recordRef(visit.id) });
+    this.openTelemetryCollector.info('Visit cancelled', {
+      recordRef: recordRef(visit.id)
+    });
     return toVisitDto(visit);
   };
 
@@ -398,11 +436,15 @@ export class BaseVisitsService implements VisitsService {
   // which sends it on the channels the patient agreed to, retries failures
   // and records when it went out. The request does not wait for delivery.
   sendVisitReminder = async (id: string): Promise<VisitReminderResponseDto> => {
-    const visit = await this.requireVisit(id);
+    const visit = await this.requireVisit(id, [
+      ...VISIT_RESPONSE_FIELDS,
+      'patient.emailReminders',
+      'patient.smsReminders'
+    ]);
     if (visit.status !== VisitStatus.SCHEDULED)
       throw new ClinicError(
         409,
-        `A ${visit.status} visit does not get a reminder.`
+        'Only a scheduled visit gets a reminder.'
       );
     const channels = {
       email: visit.patient.emailReminders,
@@ -603,7 +645,10 @@ export class BaseVisitsService implements VisitsService {
         visitRef: recordRef(visit.id),
         ...safeErrorFields(error)
       });
-      throw new ClinicError(502, 'The pricing service did not give an estimate.');
+      throw new ClinicError(
+        502,
+        'The pricing service did not give an estimate.'
+      );
     }
     const previousEstimate = visit.estimateCents ?? null;
     this.entityManager.assign(visit, { estimateCents: estimate.totalCents });
@@ -669,18 +714,29 @@ export class BaseVisitsService implements VisitsService {
       id: jobId
     });
     if (!job) return false;
-    if (job.status !== SummaryJobStatus.RUNNING) return job.status === SummaryJobStatus.DONE;
+    if (job.status !== SummaryJobStatus.RUNNING)
+      return job.status === SummaryJobStatus.DONE;
     const lease = job.attempts;
     // A job reclaimed after its last attempt stalled is not run again.
     if (lease > MAX_SUMMARY_ATTEMPTS) {
-      await this.settleSummaryFailure(jobId, lease, new Error('attempts exhausted'), true);
+      await this.settleSummaryFailure(
+        jobId,
+        lease,
+        new Error('attempts exhausted'),
+        true
+      );
       return false;
     }
     const visit = await this.entityManager.findOne(Visit, {
       id: job.visitId
     });
     if (!visit) {
-      await this.settleSummaryFailure(jobId, lease, new Error('visit not found'), true);
+      await this.settleSummaryFailure(
+        jobId,
+        lease,
+        new Error('visit not found'),
+        true
+      );
       return false;
     }
     this.audit(visit, 'read');
@@ -701,48 +757,50 @@ export class BaseVisitsService implements VisitsService {
     // so the model is asked at most once per job.
     let summary: string | null | undefined = job.result?.deanon ?? null;
     let failure: unknown;
-    if (!summary) try {
-      // The managed model gateway: no provider key in this service, and for a
-      // health app only models covered by the platform's agreement.
-      const reply = await withDeadline(
-        this.clients.models().chat.completions.create({
-        model: this.clients.summaryModel,
-        // Two sentences. Without a limit the gateway sends the whole monthly
-        // budget as the limit and the model refuses the call.
-        max_tokens: 300,
-        messages: [
-          {
-            role: 'system',
-            content:
-              'You write visit summaries for patients. Answer with exactly two sentences in plain language a patient can follow. No medical jargon, no advice beyond what the note says.'
-          },
-          {
-            role: 'user',
-            content: `Visit type: ${visit.visitType}\nReason for visit: ${visit.reason.deanon}\nClinician's note: ${note ?? 'none yet'}`
-          }
-        ]
-        }),
-        SUMMARY_MODEL_TIMEOUT_MS,
-        'model gateway'
-      );
-      summary = reply.choices[0]?.message.content?.trim();
-      // An empty answer is the gateway failing, like a 502.
-      if (!summary) failure = Object.assign(new Error('empty summary'), { status: 502 });
-      else {
-        this.entityManager.assign(job, { result: summary });
-        recordPhiAudit(this.entityManager, {
-          organizationId: job.organizationId,
-          actorId: this.actorId,
-          action: 'update',
-          entityType: 'VisitSummaryJob',
-          recordId: job.id,
-          changedFields: ['result']
-        });
-        await this.entityManager.flush();
+    if (!summary)
+      try {
+        // The managed model gateway: no provider key in this service, and for a
+        // health app only models covered by the platform's agreement.
+        const reply = await withDeadline(
+          this.clients.models().chat.completions.create({
+            model: this.clients.summaryModel,
+            // Two sentences. Without a limit the gateway sends the whole monthly
+            // budget as the limit and the model refuses the call.
+            max_tokens: 300,
+            messages: [
+              {
+                role: 'system',
+                content:
+                  'You write visit summaries for patients. Answer with exactly two sentences in plain language a patient can follow. No medical jargon, no advice beyond what the note says.'
+              },
+              {
+                role: 'user',
+                content: `Visit type: ${visit.visitType}\nReason for visit: ${visit.reason.deanon}\nClinician's note: ${note ?? 'none yet'}`
+              }
+            ]
+          }),
+          SUMMARY_MODEL_TIMEOUT_MS,
+          'model gateway'
+        );
+        summary = reply.choices[0]?.message.content?.trim();
+        // An empty answer is the gateway failing, like a 502.
+        if (!summary)
+          failure = Object.assign(new Error('empty summary'), { status: 502 });
+        else {
+          this.entityManager.assign(job, { result: summary });
+          recordPhiAudit(this.entityManager, {
+            organizationId: job.organizationId,
+            actorId: this.actorId,
+            action: 'update',
+            entityType: 'VisitSummaryJob',
+            recordId: job.id,
+            changedFields: ['result']
+          });
+          await this.entityManager.flush();
+        }
+      } catch (error) {
+        failure = error;
       }
-    } catch (error) {
-      failure = error;
-    }
     if (!summary) {
       await this.settleSummaryFailure(jobId, lease, failure);
       return false;
@@ -755,10 +813,13 @@ export class BaseVisitsService implements VisitsService {
       { status: SummaryJobStatus.DONE, lastError: null }
     );
     if (finished !== 1) {
-      this.openTelemetryCollector.warn('Summary job taken over; result dropped', {
-        jobId: job.id,
-        visitRef: recordRef(visit.id)
-      });
+      this.openTelemetryCollector.warn(
+        'Summary job taken over; result dropped',
+        {
+          jobId: job.id,
+          visitRef: recordRef(visit.id)
+        }
+      );
       return false;
     }
     const previousSummary = visit.summary?.deanon ?? null;
@@ -766,7 +827,10 @@ export class BaseVisitsService implements VisitsService {
     this.entityManager.assign(visit, { summary, summaryStatus: 'ready' });
     this.audit(visit, 'update', {
       changedFields: ['summary', 'summaryStatus'],
-      previousValues: { summary: previousSummary, summaryStatus: previousStatus }
+      previousValues: {
+        summary: previousSummary,
+        summaryStatus: previousStatus
+      }
     });
     try {
       await this.flushChange();
@@ -827,7 +891,9 @@ export class BaseVisitsService implements VisitsService {
           }
     );
     if (settled !== 1 || decision.retry) return;
-    const job = await this.entityManager.findOne(VisitSummaryJob, { id: jobId });
+    const job = await this.entityManager.findOne(VisitSummaryJob, {
+      id: jobId
+    });
     const visit = job
       ? await this.entityManager.findOne(Visit, { id: job.visitId })
       : null;

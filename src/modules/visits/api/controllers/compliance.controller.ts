@@ -59,7 +59,7 @@ export const eraseUserData = handlers.delete(
       recordId: erasureRequestId
     });
     await em.flush();
-    await eraseDerivedCopies(em, userId, organizationId);
+    await eraseDerivedCopies(em, userId, organizationId, actorOf(req.session));
     const result = await complianceDataService.erase(userId, {
       tenantIds: [organizationId]
     });

@@ -340,6 +340,7 @@ export class ClaimService {
       entityType: 'Claim',
       recordId: claim.id,
       changedFields: ['status', 'denials'],
+      patientId: claim.patient.id,
       previousValues: {
         status: previousStatus,
         openDenials: staleOpenDenials.map((denial) => ({

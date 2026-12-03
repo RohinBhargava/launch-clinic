@@ -222,6 +222,45 @@ describe('cac-base end-to-end (real Postgres + Redis via testcontainers)', () =>
       }
     });
 
+    it('a change keeps the values it replaced in the record history, and the audit row only their digest', async () => {
+      const em = forkPostgresEm(setup);
+      const encounterId = await seedEncounter(em, {
+        mrn: 'E2E-AUDIT-HISTORY-001',
+        icd10Code: 'Z00.00',
+        procedureCode: 'PROC-001'
+      });
+      const built = await call(baseUrl, '/claim/build', {
+        method: 'POST',
+        body: { encounterId },
+        token: jwt
+      });
+      const claimId = (built.body as { id: string }).id;
+      await call(baseUrl, `/claim/${claimId}/scrub`, { method: 'POST', token: jwt });
+      const connection = forkPostgresEm(setup).getConnection();
+      const [event] = (await connection.execute(
+        `select "id"::text as id, "previous_values", "previous_values_digest" from "phi_audit_event"
+          where "entity_type" = 'Claim' and "record_id" = ? and "action" = 'update'`,
+        [claimId]
+      )) as Array<{ id: string; previous_values: string | null; previous_values_digest: string }>;
+      expect(event.previous_values).toBeNull();
+      expect(event.previous_values_digest).toMatch(/^[0-9a-f]{64}$/);
+      const history = (await connection.execute(
+        `select "previous_values", "patient_id" from "phi_record_history" where "audit_event_id" = ?`,
+        [event.id]
+      )) as Array<{ previous_values: string; patient_id: string }>;
+      expect(history).toHaveLength(1);
+      expect(history[0].previous_values).toMatch(/^v\d:/);
+      expect(history[0].patient_id).toBeTruthy();
+
+      // No update of an audit row is allowed, retention's included.
+      await expect(
+        connection.execute(
+          `update "phi_audit_event" set "retention_anonymized_at" = now() where "id" = ?`,
+          [event.id]
+        )
+      ).rejects.toThrow(/cannot be changed or deleted/);
+    });
+
     it('an unrealistic unit count gets flagged as an NCCI MUE violation', async () => {
       const em = forkPostgresEm(setup);
       const encounterId = await seedEncounter(em, {

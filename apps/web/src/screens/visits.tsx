@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { NavLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { visitsApi, type CompleteVisit, type NewVisit, type Visit, type VisitEstimate, type VisitReminder, type VisitSummary, type VisitType } from '../api';
 import { Empty, Failed, Loading, Note, Pill, dateTimeOf, dayKey, dayOf, money, timeOf, useAction, useLoad, visitTypes } from '../ui';
 import { PageHead } from '../shell';
@@ -468,6 +468,10 @@ export function VisitPage() {
 
 export function Visits() {
   const [params, setParams] = useSearchParams();
+  // The patient to book for travels in navigation state, not the address, so
+  // it stays out of browser history.
+  const location = useLocation();
+  const bookFor = (location.state as { patientId?: string } | null)?.patientId;
   const [range, setRange] = useState<'upcoming' | 'all'>('upcoming');
   const adding = params.get('new') === '1';
   const [booked, setBooked] = useState<Visit | null>(null);
@@ -578,7 +582,7 @@ export function Visits() {
         </div>
         {adding && (
           <NewVisitForm
-            patientId={params.get('patient') ?? undefined}
+            patientId={bookFor}
             onClose={() => setParams({})}
             onDone={visit => {
               setParams({});

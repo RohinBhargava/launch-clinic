@@ -9,7 +9,8 @@ import {
 import { PhiAuditEvent } from '../persistence/entities/phiAuditEvent.entity';
 
 /** Entities whose rows are the audit trail itself, never audited again. */
-const AUDIT_ENTITIES = new Set(['PhiAuditEvent']);
+// The audit trail and the history its events point to are not audited again.
+const AUDIT_ENTITIES = new Set(['PhiAuditEvent', 'PhiRecordHistory']);
 
 const actorStorage = new AsyncLocalStorage<string>();
 
@@ -81,8 +82,7 @@ export class PhiAuditSubscriber implements EventSubscriber {
         changedFields:
           action === 'update' && changeSet.payload
             ? Object.keys(changeSet.payload)
-            : null,
-        previousValues: null
+            : null
       });
       args.uow.computeChangeSet(event);
     }
