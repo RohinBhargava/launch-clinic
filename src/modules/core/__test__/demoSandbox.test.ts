@@ -88,13 +88,31 @@ describe('sandbox purge', () => {
       ],
       ['Patient']
     );
-    const counts = await purgeRows(em, [
-      { property: 'organizationId', values: ['org-1', 'org-2'], tenant: false }
-    ]);
+    // Every delete goes through a manager bound to its clinic.
+    const boundTo: string[] = [];
+    const counts = await purgeRows(
+      {
+        forTenant: (organizationId) => {
+          boundTo.push(organizationId);
+          return em;
+        }
+      },
+      [{ property: 'organizationId', values: ['org-1', 'org-2'], tenant: true }]
+    );
     expect(counts).toEqual({ patient: 2, visit: 2 });
+    expect(new Set(boundTo)).toEqual(new Set(['org-1', 'org-2']));
     expect(deletes.map((d) => d.entity)).not.toContain('PhiAuditEvent');
     expect(deletes.map((d) => d.entity)).not.toContain('FeeSchedule');
     expect(deletes.filter((d) => d.entity === 'Patient')).toHaveLength(2);
+  });
+
+  it('refuses to delete rows outside a clinic without a manager the service bound', async () => {
+    const { em } = fakeEntityManager([meta('Cart', ['id', 'customerId'])]);
+    await expect(
+      purgeRows({ forTenant: () => em }, [
+        { property: 'customerId', values: ['user-1'] }
+      ])
+    ).rejects.toThrow(/shared entity manager/);
   });
 });
 

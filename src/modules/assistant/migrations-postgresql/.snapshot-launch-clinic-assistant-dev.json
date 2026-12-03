@@ -42,8 +42,8 @@
           "enumItems": [],
           "mappedType": "uuid"
         },
-        "message": {
-          "name": "message",
+        "message_sealed": {
+          "name": "message_sealed",
           "type": "text",
           "unsigned": false,
           "autoincrement": false,
@@ -65,7 +65,7 @@
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
-          "nullable": true,
+          "nullable": false,
           "unique": false,
           "length": null,
           "precision": null,
@@ -116,7 +116,7 @@
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
-          "nullable": true,
+          "nullable": false,
           "unique": false,
           "length": null,
           "precision": null,

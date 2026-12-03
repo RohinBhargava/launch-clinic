@@ -11,8 +11,10 @@ import {
   DemoSandboxLimitError,
   DemoSandboxNotFoundError,
   DemoSandboxService,
+  DemoSandboxUnauthorizedError,
   type SandboxInfo
 } from '../../domain/services/demoSandbox.service';
+import { AUTH_ENCRYPTION_CONTEXT } from '../../domain/utils/authEncryptionPolicy.util';
 import {
   clientAddressOf,
   demoSandboxesEnabled,
@@ -27,14 +29,23 @@ import {
 const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
 const HMAC_SECRET_KEY = ci.resolve(tokens.HMAC_SECRET_KEY);
 const CORS_ORIGINS = ci.resolve(tokens.CORS_ORIGINS) ?? [];
-const orm = ci.resolve(tokens.Orm);
+// IAM's own factory binds every entity manager it makes. The registry
+// (DemoSandbox) and the sign-ins live under the identity-service context, as
+// Better Auth's rows do; a sandbox clinic's rows under that clinic.
+const entityManagerFactory = ci.scopedResolver(tokens.EntityManager);
 
-// The registry (DemoSandbox) has no clinic column: it is IAM's own list of
-// sandboxes, read across all of them on purpose, so its entity manager is
-// bound to no tenant.
 export const demoSandboxService = new DemoSandboxService(
   ci.resolve(tokens.BetterAuth) as BetterAuth,
-  () => orm.em.fork() as EntityManager,
+  {
+    shared: () =>
+      entityManagerFactory({
+        context: { tenantId: AUTH_ENCRYPTION_CONTEXT }
+      }) as EntityManager,
+    forTenant: (organizationId) =>
+      entityManagerFactory({
+        context: { tenantId: organizationId }
+      }) as EntityManager
+  },
   {
     enabled: demoSandboxesEnabled(),
     hmacSecretKey: HMAC_SECRET_KEY,
@@ -92,6 +103,10 @@ export const startDemoSandbox = handlers.post(
       return;
     }
     try {
+      // `role` is which of the three made-up people to try: Maple front
+      // desk, Harbor front desk or the nurse. It names no existing account
+      // and grants nothing outside the brand-new sandbox this call creates,
+      // whose three sign-ins all belong to this visitor alone.
       const started = await demoSandboxService.start({
         role: req.body.role,
         clientAddress: clientAddressOf({
@@ -114,7 +129,9 @@ export const startDemoSandbox = handlers.post(
         return;
       }
       openTelemetryCollector.error('A demo sandbox could not be made', {
-        error: error instanceof Error ? error.message : String(error)
+        operation: 'demo-sandbox.start',
+        role: req.body.role,
+        error
       });
       res
         .status(502)
@@ -134,6 +151,8 @@ export const switchDemoSandboxRole = handlers.post(
       return;
     }
     try {
+      // The sandbox, and so who may be switched to, comes from the verified
+      // session cookie; the body only picks one of that sandbox's people.
       const switched = await demoSandboxService.switchRole(
         toHeaders(headers),
         req.body.role,
@@ -143,6 +162,10 @@ export const switchDemoSandboxRole = handlers.post(
       res.setHeader('Cache-Control', 'no-store');
       res.status(200).json(shown(switched));
     } catch (error) {
+      if (error instanceof DemoSandboxUnauthorizedError) {
+        res.status(401).send(error.message);
+        return;
+      }
       if (error instanceof DemoSandboxNotFoundError) {
         res.status(404).send(error.message);
         return;

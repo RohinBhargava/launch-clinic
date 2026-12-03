@@ -33,10 +33,12 @@ A change the running version cannot write against ships in two releases:
 
 Pending contract steps:
 
-- `assistant_record.organization_id` and `user_id` (expanded in assistant
-  `Migration20261201100000`): delete rows with no clinic (written before
-  messages were clinic-owned), then `alter column ... set not null` on both,
-  and drop `.nullable()` from `AssistantRecord`.
+- Assistant: done in `Migration20261203034143` (deletes messages with no
+  clinic or author, copies and seals any message still only in plaintext,
+  drops `assistant_record.message`, sets `organization_id`, `user_id` and
+  `message_sealed` not null; the assistant's `legacyMessage`, its
+  `LegacyPlaintextSubscriber` and `readSealed` fallback are gone). It ships
+  only once every assistant instance runs the expand release.
 - `encounter.visit_date` → `visit_date_sealed` (expanded in cac
   `Migration20261201214402`/`214403`): copy and seal any encounter whose
   `visit_date_sealed` is null (rows the old release wrote during the rollout,
@@ -53,7 +55,8 @@ current. Each is one release: a migration plus the code change.
 1. Backfill again, for rows the old release wrote during the rollout: a
    migration that runs the same batched copy and seal as the expand step's
    backfill (iam `Migration20261201191219`, cac `184904` and `193316`,
-   assistant `Migration20261202234500`). It is idempotent.
+   assistant `Migration20261202234500`; assistant's contract step is done,
+   see above). It is idempotent.
 2. Remove the plaintext copies from the code: the `legacy*` properties, the
    `persistence/legacyPlaintextCopies.ts` maps and the
    `LegacyPlaintextSubscriber` in each `mikro-orm.config.ts`, the `readSealed`
@@ -71,8 +74,6 @@ current. Each is one release: a migration plus the code change.
      `diagnosis.icd10_code`, `charge.procedure_code`, `denial.message`,
      `denial.code`; set `patient.mrn_sealed`, `diagnosis.icd10_code_sealed`,
      `charge.procedure_code_sealed` and `denial.message_sealed` not null.
-   - assistant: delete messages with no clinic (they could not be sealed);
-     drop `assistant_record.message`; set `message_sealed` not null.
    Dropping columns takes a brief lock; `set not null` scans the table, so on
    a large table add a `check (... is not null) not valid` constraint,
    `validate` it, then `set not null`.

@@ -40,6 +40,8 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 // A sandbox still being made after this long was cut short: clean it up.
 const CREATING_GRACE_MS = 10 * MINUTE;
+// Sandboxes one sweep ends at most (signing their people out).
+const END_BATCH = 100;
 
 const PEOPLE: Record<
   SandboxRole,
@@ -68,6 +70,7 @@ export class DemoSandboxLimitError extends Error {
   }
 }
 export class DemoSandboxNotFoundError extends Error {}
+export class DemoSandboxUnauthorizedError extends Error {}
 
 export interface SandboxInfo {
   sandboxId: string;
@@ -126,7 +129,15 @@ const newPassword = () => randomBytes(24).toString('base64url');
 export class DemoSandboxService {
   constructor(
     private readonly auth: BetterAuth,
-    private readonly em: () => EntityManager,
+    /**
+     * Entity managers from IAM's own DI factory, each bound before use:
+     * `shared` to the identity-service context the sign-ins (and this
+     * registry) live under, `forTenant` to one sandbox clinic.
+     */
+    private readonly entityManagers: {
+      shared: () => EntityManager;
+      forTenant: (organizationId: string) => EntityManager;
+    },
     private readonly options: {
       enabled: boolean;
       hmacSecretKey: string;
@@ -141,6 +152,7 @@ export class DemoSandboxService {
   }
 
   private readonly limits: typeof DEFAULT_LIMITS;
+  private em = () => this.entityManagers.shared();
   private now = () => this.options.now?.() ?? new Date();
 
   private save = (row: Row, values: Partial<Row>) =>
@@ -241,16 +253,27 @@ export class DemoSandboxService {
           918_273_645
         ]
       );
-      const mine = await tx.find(
-        DemoSandbox,
-        { clientKey, createdAt: { $gt: hourAgo } },
-        { orderBy: { createdAt: 'ASC' }, fields: ['id', 'createdAt'] }
-      );
-      if (mine.length >= this.limits.perClientPerHour)
-        throw new DemoSandboxLimitError(
-          `You have started ${mine.length} sandboxes in the last hour. Try again later.`,
-          Math.ceil((mine[0].createdAt.getTime() + HOUR - now.getTime()) / 1000)
+      // Counted in the database; only the oldest row is read, for Retry-After.
+      const mine = await tx.count(DemoSandbox, {
+        clientKey,
+        createdAt: { $gt: hourAgo }
+      });
+      if (mine >= this.limits.perClientPerHour) {
+        const oldest = await tx.findOne(
+          DemoSandbox,
+          { clientKey, createdAt: { $gt: hourAgo } },
+          { orderBy: { createdAt: 'ASC' }, fields: ['createdAt'] }
         );
+        throw new DemoSandboxLimitError(
+          `You have started ${mine} sandboxes in the last hour. Try again later.`,
+          Math.ceil(
+            ((oldest?.createdAt.getTime() ?? now.getTime()) +
+              HOUR -
+              now.getTime()) /
+              1000
+          )
+        );
+      }
       const everyone = await tx.count(DemoSandbox, {
         createdAt: { $gt: hourAgo }
       });
@@ -259,15 +282,19 @@ export class DemoSandboxService {
           'A lot of people are trying the demo right now. Try again in a few minutes.',
           300
         );
-      const live = await tx.find(
-        DemoSandbox,
-        { status: { $in: ['live', 'creating'] } },
-        { orderBy: { createdAt: 'ASC' } }
-      );
-      overflow = live.slice(
-        0,
-        Math.max(0, live.length - this.limits.maxLive + 1)
-      );
+      // At the cap: only the sandboxes that must make room are read.
+      const live = await tx.count(DemoSandbox, {
+        status: { $in: ['live', 'creating'] }
+      });
+      const over = live - this.limits.maxLive + 1;
+      overflow =
+        over > 0
+          ? await tx.find(
+              DemoSandbox,
+              { status: { $in: ['live', 'creating'] } },
+              { orderBy: { createdAt: 'ASC' }, limit: over }
+            )
+          : [];
       return tx.create(DemoSandbox, {
         id: randomUUID(),
         createdAt: now,
@@ -415,33 +442,49 @@ export class DemoSandboxService {
     };
   }
 
-  /** Signs the visitor in as another of the same sandbox's three people. */
+  /**
+   * Signs the visitor in as another of the same sandbox's three people.
+   *
+   * Who may be switched to comes from the verified session, never from the
+   * request: the session's user decides the sandbox, and the target is
+   * looked up in that sandbox's own registry row. The request only says which
+   * of those three people; a user id is never accepted, so there is no way to
+   * name anyone outside the caller's own sandbox.
+   *
+   * A switch sets a new password on the target, so every session of the
+   * target and of the caller is ended first (as a password change does).
+   */
   async switchRole(
     headers: Headers,
     role: SandboxRole,
     userAgent?: string
   ): Promise<StartedSandbox> {
     const found = await this.current(headers);
-    if (!found) throw new DemoSandboxNotFoundError('You are not in a sandbox.');
-    const userId = userIdFor(found.row, role)!;
+    if (!found)
+      throw new DemoSandboxUnauthorizedError(
+        'Sign in to a demo sandbox first.'
+      );
+    const callerId = userIdFor(found.row, found.role)!;
+    const targetId = userIdFor(found.row, role);
+    if (!targetId || !userIdsOf(found.row).includes(targetId))
+      throw new DemoSandboxNotFoundError('That person is not in your sandbox.');
     // The sandbox's passwords are never kept: a switch gives the person a new
     // one and signs in with it.
     const password = newPassword();
     await withAuthEncryptionPolicy(async () => {
       const ctx = await this.auth.$context;
       await ctx.internalAdapter.updatePassword(
-        userId,
+        targetId,
         await ctx.password.hash(password)
       );
+      await ctx.internalAdapter.deleteUserSessions(targetId);
+      await ctx.internalAdapter.deleteUserSessions(callerId);
     });
     const cookies = await this.signIn(found.row, role, password, { userAgent });
-    // The old session is no use any more.
-    await withAuthEncryptionPolicy(async () => {
-      const old = await this.auth.api.getSession({ headers });
-      if (old?.session?.token)
-        await (
-          await this.auth.$context
-        ).internalAdapter.deleteSession(old.session.token);
+    this.options.log('Demo sandbox role switched', {
+      sandboxId: found.sandboxId,
+      from: found.role,
+      to: role
     });
     return {
       sandboxId: found.sandboxId,
@@ -486,15 +529,21 @@ export class DemoSandboxService {
   async due(limit = SANDBOX_PURGES_PER_SWEEP): Promise<DueSandbox[]> {
     const now = this.now();
     const em = this.em();
-    const expired = await em.find(DemoSandbox, {
-      status: 'live',
-      expiresAt: { $lte: now }
-    });
+    // In bounded batches: whatever is left ends on the next sweep.
+    const expired = await em.find(
+      DemoSandbox,
+      { status: 'live', expiresAt: { $lte: now } },
+      { orderBy: { expiresAt: 'ASC' }, limit: END_BATCH }
+    );
     await this.end(expired, 'expired');
-    const stuck = await em.find(DemoSandbox, {
-      status: 'creating',
-      createdAt: { $lte: new Date(now.getTime() - CREATING_GRACE_MS) }
-    });
+    const stuck = await em.find(
+      DemoSandbox,
+      {
+        status: 'creating',
+        createdAt: { $lte: new Date(now.getTime() - CREATING_GRACE_MS) }
+      },
+      { orderBy: { createdAt: 'ASC' }, limit: END_BATCH }
+    );
     await this.end(stuck, 'failed');
     const ended = await this.em().find(
       DemoSandbox,
@@ -526,26 +575,31 @@ export class DemoSandboxService {
     await this.signOutEveryone(row);
     const organizationIds = organizationIdsOf(row);
     const userIds = userIdsOf(row);
-    const teams = organizationIds.length
-      ? await em.find(
-          Team,
-          { organizationId: { $in: organizationIds } },
-          { fields: ['id'] }
+    const teams = (
+      await Promise.all(
+        organizationIds.map((organizationId) =>
+          this.entityManagers
+            .forTenant(organizationId)
+            .find(Team, { organizationId }, { fields: ['id'] })
         )
-      : [];
-    const rows = await purgeRows(em, [
-      {
-        property: 'teamId',
-        values: teams.map((team) => team.id)
-      },
-      { property: 'organizationId', values: organizationIds, tenant: true },
-      // Members and team members carry `userId`; sessions and accounts a
-      // `user` relation.
-      { property: 'userId', values: userIds },
-      { property: 'user', values: userIds },
-      { property: 'id', values: organizationIds, only: ['Organization'] },
-      { property: 'id', values: userIds, only: ['User'] }
-    ]);
+      )
+    ).flat();
+    const rows = await purgeRows(
+      { shared: em, forTenant: this.entityManagers.forTenant },
+      [
+        {
+          property: 'teamId',
+          values: teams.map((team) => team.id)
+        },
+        { property: 'organizationId', values: organizationIds, tenant: true },
+        // Members and team members carry `userId`; sessions and accounts a
+        // `user` relation.
+        { property: 'userId', values: userIds },
+        { property: 'user', values: userIds },
+        { property: 'id', values: organizationIds, only: ['Organization'] },
+        { property: 'id', values: userIds, only: ['User'] }
+      ]
+    );
     await em.nativeUpdate(
       DemoSandbox,
       { id: row.id },

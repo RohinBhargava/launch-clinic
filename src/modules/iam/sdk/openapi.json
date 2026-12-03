@@ -3204,6 +3204,54 @@
                 }
               }
             },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              },
+              "headers": {
+                "Cache-Control": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                },
+                "Set-Cookie": {
+                  "schema": {
+                    "type": [
+                      "array"
+                    ],
+                    "items": {
+                      "type": [
+                        "string"
+                      ],
+                      "title": "String",
+                      "example": "a string"
+                    }
+                  }
+                },
+                "Retry-After": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
             "403": {
               "description": "Forbidden",
               "content": {

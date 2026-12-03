@@ -31,6 +31,8 @@ export interface SandboxPeers {
 }
 
 export interface SweepResult {
+  /** True when another sweep was still running: this one did nothing. */
+  skipped?: boolean;
   due: number;
   purged: number;
   failed: { sandboxId: string; error: string }[];
@@ -61,12 +63,21 @@ export function sandboxClinics(organizations: {
   });
 }
 
+// One sweep at a time: held for the whole run (pg_try_advisory_xact_lock).
+export const SANDBOX_SWEEP_LOCK_KEY = 7_401_220_002;
+// No organization has this id. The lock's transaction is opened under it,
+// so even the lock never runs on a manager that is bound to no tenant.
+const SWEEP_LOCK_TENANT = '_demo-sandbox-sweep';
+
 const sum = (counts: PurgeCounts) =>
   Object.values(counts).reduce((total, count) => total + count, 0);
 
 export class DemoSandboxService {
   constructor(
-    private readonly entityManager: EntityManager,
+    /** A manager bound to one clinic, from this service's DI factory. */
+    private readonly entityManagerFor: (
+      organizationId: string
+    ) => EntityManager,
     private readonly openTelemetryCollector: OpenTelemetryCollector<Metrics>,
     private readonly peers: SandboxPeers
   ) {}
@@ -75,11 +86,17 @@ export class DemoSandboxService {
     sandboxId: string;
     organizations: { maple: string; harbor: string };
   }) => {
-    const result = await applyDemoData(
-      this.entityManager,
-      sandboxClinics(input.organizations),
-      { restore: false }
-    );
+    const result = { patientsCreated: 0, visitsCreated: 0 };
+    // Each clinic through a manager bound to that clinic.
+    for (const clinic of sandboxClinics(input.organizations)) {
+      const written = await applyDemoData(
+        this.entityManagerFor(clinic.organizationId),
+        [clinic],
+        { restore: false }
+      );
+      result.patientsCreated += written.patientsCreated;
+      result.visitsCreated += written.visitsCreated;
+    }
     this.openTelemetryCollector.info('Demo sandbox seeded', {
       sandboxId: input.sandboxId,
       patients: result.patientsCreated,
@@ -93,9 +110,34 @@ export class DemoSandboxService {
 
   /** This service's rows for some clinics. Each organization is bound as the tenant. */
   purgeLocal = (organizationIds: string[]) =>
-    purgeRows(this.entityManager, [
+    purgeRows({ forTenant: this.entityManagerFor }, [
       { property: 'organizationId', values: organizationIds, tenant: true }
     ]);
+
+  /**
+   * The sweep, one at a time: a call that arrives while another sweep is
+   * still running returns `skipped: true` and does nothing.
+   */
+  sweepExclusively = (): Promise<SweepResult> =>
+    this.entityManagerFor(SWEEP_LOCK_TENANT).transactional(async (em) => {
+      const [{ locked }] = (await (
+        em as unknown as {
+          execute: (
+            sql: string,
+            params: unknown[]
+          ) => Promise<Array<{ locked: boolean }>>;
+        }
+      ).execute('select pg_try_advisory_xact_lock(?) as locked', [
+        SANDBOX_SWEEP_LOCK_KEY
+      ])) ?? [{ locked: false }];
+      if (!locked) {
+        this.openTelemetryCollector.info(
+          'Demo sandbox sweep skipped: another sweep is still running'
+        );
+        return { skipped: true, due: 0, purged: 0, failed: [], rows: 0 };
+      }
+      return this.sweep();
+    });
 
   sweep = async (): Promise<SweepResult> => {
     const { iamUrl, hmacSecretKey } = this.peers;
@@ -151,6 +193,14 @@ export class DemoSandboxService {
           0
         );
       } catch (error) {
+        this.openTelemetryCollector.error(
+          'A demo sandbox could not be purged',
+          {
+            operation: 'demo-sandbox.purge',
+            sandboxId: sandbox.sandboxId,
+            error
+          }
+        );
         result.failed.push({
           sandboxId: sandbox.sandboxId,
           error: error instanceof Error ? error.message : String(error)

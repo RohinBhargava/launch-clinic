@@ -87,7 +87,7 @@ export const demoSandboxContract = {
       access: 'public',
       body: { role: SandboxRoleSchema },
       responseHeaders,
-      responses: { 200: SandboxSchema, 403: string, 404: string }
+      responses: { 200: SandboxSchema, 401: string, 403: string, 404: string }
     }
   }
 } as const;

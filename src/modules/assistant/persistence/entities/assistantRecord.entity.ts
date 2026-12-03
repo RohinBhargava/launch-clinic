@@ -19,17 +19,13 @@ export const AssistantRecord = defineComplianceEntity({
   name: 'AssistantRecord',
   properties: {
     ...sqlBaseProperties,
-    // Nullable in the database until the contract step of the expand/contract
-    // change (Migration20261201100000); every message this release writes has
-    // both.
-    organizationId: fp.uuid().nullable().index().compliance('none'),
-    userId: fp.string().nullable().index().compliance('none'),
-    // Nullable until the contract step: rows the previous release writes during
-    // the rollout have only the legacy column until the backfill runs again.
-    message: fp.string().nullable().fieldName('message_sealed').compliance('phi'),
-    // The plaintext column the previous release reads, kept up to date until
-    // the contract step drops it (expand/contract; LegacyPlaintextSubscriber).
-    legacyMessage: fp.string().nullable().fieldName('message').compliance('none')
+    // The clinic and the person who wrote it (required since the contract
+    // step, Migration20261203034143).
+    organizationId: fp.uuid().index().compliance('none'),
+    userId: fp.string().index().compliance('none'),
+    // Sealed per clinic. The plaintext "message" column the release before
+    // the expand step read was dropped by the contract step.
+    message: fp.string().fieldName('message_sealed').compliance('phi')
   },
   retention: {
     duration: RetentionDuration.years(1),

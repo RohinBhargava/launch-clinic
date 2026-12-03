@@ -1,4 +1,3 @@
-import { wrapEmWithTenantContext } from '@forklaunch/core/persistence';
 import {
   ForeignKeyConstraintViolationException,
   type EntityManager,
@@ -29,7 +28,7 @@ export function isAuditEntity(meta: EntityMetadata): boolean {
 export type PurgeStep = {
   property: string;
   values: string[];
-  /** Bind each value as the tenant (organization ids). */
+  /** The values are organization ids: each is deleted through a manager bound to it. */
   tenant?: boolean;
   /** Only these entities (class names); every entity with the property when left out. */
   only?: string[];
@@ -37,10 +36,54 @@ export type PurgeStep = {
 
 export type PurgeCounts = Record<string, number>;
 
+/**
+ * Where a purge gets its entity managers. Every manager is bound before it
+ * is used, the way the service's own DI factory binds one:
+ * - `forTenant(organizationId)` for rows of one clinic;
+ * - `shared` for rows that belong to no clinic (sign-ins, a shopper's cart),
+ *   bound by the service to the context those rows are encrypted under.
+ */
+export type PurgeScope = {
+  forTenant?: (organizationId: string) => EntityManager;
+  shared?: EntityManager;
+};
+
 const metadataOf = (em: EntityManager): EntityMetadata[] =>
   [...em.getMetadata().getAll().values()].filter(
     (meta) => !meta.abstract && !meta.embeddable && !meta.virtual && !meta.view
   );
+
+type Job = { meta: EntityMetadata; step: PurgeStep; value: string };
+
+function plan(scope: PurgeScope, steps: PurgeStep[], keepAudit: boolean) {
+  for (const step of steps) {
+    if (!step.tenant && !scope.shared)
+      throw new Error(
+        `Purging by ${step.property} needs a shared entity manager bound by the service`
+      );
+    if (step.tenant && !scope.forTenant)
+      throw new Error('Purging a clinic needs a manager bound to that clinic');
+  }
+  const firstTenant = steps.find((step) => step.tenant)?.values.find(Boolean);
+  const reference =
+    scope.shared ?? (firstTenant ? scope.forTenant!(firstTenant) : undefined);
+  if (!reference) return { jobs: [] as Job[], managerFor: () => reference! };
+  const metas = metadataOf(reference).filter(
+    (meta) => !keepAudit || !isAuditEntity(meta)
+  );
+  const jobs: Job[] = [];
+  for (const step of steps) {
+    const values = [...new Set(step.values.filter(Boolean))];
+    for (const meta of metas) {
+      if (!meta.properties[step.property as never]) continue;
+      if (step.only && !step.only.includes(meta.className)) continue;
+      for (const value of values) jobs.push({ meta, step, value });
+    }
+  }
+  const managerFor = (job: Job) =>
+    job.step.tenant ? scope.forTenant!(job.value) : scope.shared!;
+  return { jobs, managerFor };
+}
 
 /**
  * Deletes a sandbox's rows from this service's database and returns how many
@@ -48,42 +91,30 @@ const metadataOf = (em: EntityManager): EntityMetadata[] =>
  *
  * It finds the tables from the ORM's own metadata, so a table added later
  * with an `organizationId` is purged too without anyone remembering to list
- * it. Rows are deleted per organization through an entity manager bound to
- * that organization (the framework's tenant context), so the purge stays
- * inside the sandbox's own clinics.
+ * it. Rows of a clinic are deleted through an entity manager bound to that
+ * clinic (the framework's tenant context), so the purge stays inside the
+ * sandbox's own clinics; deletes are native, so no encrypted column (sealed
+ * or legacy plaintext) is read or written on the way.
  *
  * Tables are emptied in whatever order the foreign keys allow: a delete a
  * foreign key refuses is tried again after the others. Audit tables are
  * skipped (see isAuditEntity). Running it twice is harmless.
  */
 export async function purgeRows(
-  em: EntityManager,
+  scope: PurgeScope,
   steps: PurgeStep[],
   options: { maxPasses?: number } = {}
 ): Promise<PurgeCounts> {
-  const metas = metadataOf(em).filter((meta) => !isAuditEntity(meta));
-  type Job = { meta: EntityMetadata; step: PurgeStep; value: string };
-  let pending: Job[] = [];
-  for (const step of steps) {
-    const values = [...new Set(step.values.filter(Boolean))];
-    for (const meta of metas) {
-      if (!meta.properties[step.property as never]) continue;
-      if (step.only && !step.only.includes(meta.className)) continue;
-      for (const value of values) pending.push({ meta, step, value });
-    }
-  }
-
+  const { jobs, managerFor } = plan(scope, steps, true);
+  let pending = jobs;
   const counts: PurgeCounts = {};
   const maxPasses = options.maxPasses ?? 6;
   for (let pass = 0; pending.length && pass < maxPasses; pass++) {
     const refused: Job[] = [];
     let lastError: unknown;
     for (const job of pending) {
-      const scoped = job.step.tenant
-        ? (wrapEmWithTenantContext(em.fork(), job.value) as EntityManager)
-        : em.fork();
       try {
-        const deleted = await scoped.nativeDelete(job.meta.class, {
+        const deleted = await managerFor(job).nativeDelete(job.meta.class, {
           [job.step.property]: job.value
         } as never);
         const table = job.meta.tableName ?? job.meta.className;
@@ -105,28 +136,20 @@ export async function purgeRows(
   return counts;
 }
 
-/** Rows still there for these values, per table, for checks and tests. */
+/** Rows there for these values, per table (audit tables included), counted in the database. */
 export async function countRows(
-  em: EntityManager,
+  scope: PurgeScope,
   steps: PurgeStep[]
 ): Promise<PurgeCounts> {
+  const { jobs, managerFor } = plan(scope, steps, false);
   const counts: PurgeCounts = {};
-  for (const meta of metadataOf(em)) {
-    for (const step of steps) {
-      if (!meta.properties[step.property as never]) continue;
-      if (step.only && !step.only.includes(meta.className)) continue;
-      const table = meta.tableName ?? meta.className;
-      for (const value of new Set(step.values.filter(Boolean))) {
-        const scoped = step.tenant
-          ? (wrapEmWithTenantContext(em.fork(), value) as EntityManager)
-          : em.fork();
-        counts[table] =
-          (counts[table] ?? 0) +
-          (await scoped.count(meta.class, {
-            [step.property]: value
-          } as never));
-      }
-    }
+  for (const job of jobs) {
+    const table = job.meta.tableName ?? job.meta.className;
+    counts[table] =
+      (counts[table] ?? 0) +
+      (await managerFor(job).count(job.meta.class, {
+        [job.step.property]: job.value
+      } as never));
   }
   return counts;
 }
