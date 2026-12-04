@@ -153,6 +153,7 @@ export const agentTask = handlers.post(
       200: taskResult,
       400: string,
       401: string,
+      409: string,
       429: string,
       502: string,
       503: string

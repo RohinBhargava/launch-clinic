@@ -35,7 +35,7 @@
   "dependencies": {
     "@forklaunch/better-auth-mikro-orm-fork": "~0.5.12",
     "@forklaunch/common": "~2.0.0",
-    "@forklaunch/core": "~4.1.1",
+    "@forklaunch/core": "~4.6.0",
     "@forklaunch/express": "~2.2.1",
     "@forklaunch/implementation-iam-base": "~2.0.1",
     "@forklaunch/interfaces-iam": "~2.0.1",
@@ -51,7 +51,7 @@
     "ajv": "^8.20.0",
     "better-auth": "^1.7.28",
     "dotenv": "^18.0.10",
-    "jose": "^6.2.18",
+    "jose": "^6.2.19",
     "uuid": "^14.0.3",
     "zod": "^4.6.7",
     "pino": "^10.4.0",
