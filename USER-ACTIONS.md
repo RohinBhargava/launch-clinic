@@ -90,13 +90,14 @@ item says what to do and what it unlocks.
   keep the framework's per-process replay cache until the CLI allows it.
 - The framework's HTTP instrumentation records full request URLs (query
   strings included) on spans; it has no hook in the app to drop them.
-- Users (`User`) and two-factor secrets (`TwoFactor`) declare no retention:
-  `RetentionPolicy` in `@forklaunch/core` 4.1.1 has only `duration` and
-  `action` and always measures from `createdAt`, so any policy would delete
-  or anonymize active accounts (and lock users with two-step sign-in out).
-  The right policy, "delete N days after the account is closed", needs the
-  framework to key retention on another date column (for example a
-  `closedAt`). Until then accounts and their secrets are removed by erasure.
+- The pricing (Rust) framework classifies fields only as none, pii, phi or
+  pci and its contracts have no role restriction, so the fee schedule cannot
+  be marked confidential business data or limited to named roles until the
+  framework adds a confidential level.
+- Calls between services (visits to pricing, the demo peers) use plain HTTP
+  inside the private service network. Requiring HTTPS there needs TLS on
+  service-to-service traffic from the platform; after that, drop the
+  private-network exception in `visits/domain/utils/pricingClient.util.ts`.
 - The platform dashboard's test-auth console reads the session token, the
   JWT and the email from the `/test-callback` redirect's URL fragment
   (`client/hooks/use-test-auth.ts` in forklaunch-platform). Moving them out of
