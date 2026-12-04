@@ -3,7 +3,12 @@
  * File: server.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
-import { demoRoutesEnabled, installGracefulShutdown } from '@launch-clinic/core';
+import {
+  apiDocsEnabled,
+  apiDocsGuard,
+  demoRoutesEnabled,
+  installGracefulShutdown
+} from '@launch-clinic/core';
 import {
   forklaunchExpress,
   SchemaValidator,
@@ -26,7 +31,7 @@ import { rememberCallerRoles } from './domain/utils/callerRoles.util';
 import { visitsSdkClient } from './sdk';
 import { platformEventsRouter } from './api/routes/platformEvents.routes';
 import { getEnvVar } from '@forklaunch/common';
-import { safeErrorFields } from '@launch-clinic/monitoring';
+import { safeErrorFields, correlationIdGuard } from '@launch-clinic/monitoring';
 import { startSummaryWorker } from './domain/services/summaryWorker';
 import { summaryWorkerOptions } from './domain/utils/summaryWorkerOptions.util';
 /**
@@ -93,8 +98,12 @@ async function startServer() {
   const version = ci.resolve(tokens.VERSION);
   const docsPath = ci.resolve(tokens.DOCS_PATH);
 
+  //! replaces a caller's x-correlation-id that does not look like an id
+  app.internal.use(correlationIdGuard());
   //! security headers on every response (the API reference keeps its own policy)
   app.internal.use(securityHeaders({ htmlPaths: [`/api/${version}${docsPath}`] }));
+  //! the API reference is served outside production only
+  app.internal.use(apiDocsGuard(`/api/${version}${docsPath}`));
   //! mounts the routes to the app
   app.use(healthRouter);
   app.use(visitsRouter);
@@ -111,8 +120,10 @@ async function startServer() {
   // hyper-express returns a Promise from listen; nothing awaits startup here.
 
   const listening = app.listen(port, host, () => {
-    openTelemetryCollector.info(`🎉 Visits Server is running at ${protocol}://${host}:${port} 🎉.
-      // An API reference can be accessed at ${protocol}://${host}:${port}/api/${version}${docsPath}`);
+    openTelemetryCollector.info(`🎉 Visits Server is running at ${protocol}://${host}:${port} 🎉.` +
+        (apiDocsEnabled()
+          ? `\nAn API reference can be accessed at ${protocol}://${host}:${port}/api/${version}${docsPath}`
+          : ''));
   });
 
   //! writes queued visit summaries in the background. With

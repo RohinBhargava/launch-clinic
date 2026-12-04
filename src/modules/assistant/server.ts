@@ -3,8 +3,13 @@
  * File: server.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
-import { reportError } from '@launch-clinic/monitoring';
-import { demoRoutesEnabled, installGracefulShutdown } from '@launch-clinic/core';
+import { reportError, correlationIdGuard } from '@launch-clinic/monitoring';
+import {
+  apiDocsEnabled,
+  apiDocsGuard,
+  demoRoutesEnabled,
+  installGracefulShutdown
+} from '@launch-clinic/core';
 import { healthRouter } from './api/routes/health.routes';
 
 import {
@@ -77,8 +82,12 @@ async function startServer() {
   const version = ci.resolve(tokens.VERSION);
   const docsPath = ci.resolve(tokens.DOCS_PATH);
 
+  //! replaces a caller's x-correlation-id that does not look like an id
+  app.internal.use(correlationIdGuard());
   //! security headers on every response (the API reference keeps its own policy)
   app.internal.use(securityHeaders({ htmlPaths: [`/api/${version}${docsPath}`] }));
+  //! the API reference is served outside production only
+  app.internal.use(apiDocsGuard(`/api/${version}${docsPath}`));
 
   //! mounts the routes to the app
   app.use(healthRouter);
@@ -98,8 +107,10 @@ async function startServer() {
 
   const listening = app.listen(port, host, () => {
     openTelemetryCollector.info(
-      `🎉 Assistant Server is running at ${protocol}://${host}:${port} 🎉.
-      // An API reference can be accessed at ${protocol}://${host}:${port}/api/${version}${docsPath}`,
+      `🎉 Assistant Server is running at ${protocol}://${host}:${port} 🎉.` +
+        (apiDocsEnabled()
+          ? `\nAn API reference can be accessed at ${protocol}://${host}:${port}/api/${version}${docsPath}`
+          : ''),
     {
       service: serviceMetadata.name,
       version: serviceMetadata.version,

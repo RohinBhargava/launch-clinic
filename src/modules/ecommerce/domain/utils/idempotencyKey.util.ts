@@ -84,13 +84,20 @@ export function withStripeIdempotency(
 }
 
 type PaypalOrder = Awaited<ReturnType<PaypalClient['createOrder']>>;
+type PaypalWebhookCheck = Parameters<PaypalClient['verifyWebhookSignature']>[0];
+
+/** No PayPal call may hold a request (or a worker) longer than this. */
+export const PAYPAL_TIMEOUT_MS = 15_000;
 
 /**
- * PayPal's client with order creation that sends `PayPal-Request-Id`, PayPal's
- * idempotency header, so a retried create returns the order already made.
+ * PayPal's client, with every call made through one request helper that sets
+ * a timeout (the library's own calls set none), and order creation that sends
+ * `PayPal-Request-Id`, PayPal's idempotency header, so a retried create
+ * returns the order already made.
  */
 export class IdempotentPaypalClient extends PaypalClient {
   private readonly apiBaseUrl: string;
+  private readonly credentials: string;
 
   constructor(
     options: ConstructorParameters<typeof PaypalClient>[0],
@@ -98,10 +105,71 @@ export class IdempotentPaypalClient extends PaypalClient {
   ) {
     super(options);
     this.apiBaseUrl = options.baseUrl.replace(/\/$/, '');
+    this.credentials = Buffer.from(
+      `${options.clientId}:${options.clientSecret}`
+    ).toString('base64');
+  }
+
+  /** One PayPal API call, bounded by PAYPAL_TIMEOUT_MS. */
+  private request(path: string, init: RequestInit): Promise<Response> {
+    return fetch(`${this.apiBaseUrl}${path}`, {
+      ...init,
+      headers: mergeHeaders(outboundRequestHeaders(), init.headers),
+      signal: AbortSignal.timeout(PAYPAL_TIMEOUT_MS)
+    });
+  }
+
+  private async accessToken(): Promise<string> {
+    const res = await this.request('/v1/oauth2/token', {
+      method: 'POST',
+      headers: {
+        Authorization: `Basic ${this.credentials}`,
+        'Content-Type': 'application/x-www-form-urlencoded'
+      },
+      body: 'grant_type=client_credentials'
+    });
+    if (!res.ok) throw new Error(`PayPal auth failed (status ${res.status})`);
+    const body = (await res.json()) as { access_token?: unknown };
+    if (typeof body?.access_token !== 'string') {
+      throw new Error('PayPal auth response missing a string access_token field');
+    }
+    return body.access_token;
+  }
+
+  private async order(
+    path: string,
+    init: RequestInit,
+    what: string,
+    ref: string
+  ): Promise<PaypalOrder> {
+    const res = await this.request(path, {
+      ...init,
+      method: 'POST',
+      headers: mergeHeaders(
+        {
+          Authorization: `Bearer ${await this.accessToken()}`,
+          'Content-Type': 'application/json'
+        },
+        init.headers
+      )
+    });
+    if (!res.ok) throw new Error(`PayPal ${what} failed (status ${res.status})`);
+    const body = (await res.json()) as PaypalOrder;
+    if (!body || typeof body.id !== 'string') {
+      throw new Error(`PayPal ${what} returned an unexpected body (${ref})`);
+    }
+    return body;
   }
 
   override async captureOrder(orderId: string): Promise<PaypalOrder> {
-    return this.measure('orders.capture', () => super.captureOrder(orderId));
+    return this.measure('orders.capture', () =>
+      this.order(
+        `/v2/checkout/orders/${encodeURIComponent(orderId)}/capture`,
+        {},
+        'capture',
+        `order ${orderId}`
+      )
+    );
   }
 
   override async createOrder(params: {
@@ -109,50 +177,63 @@ export class IdempotentPaypalClient extends PaypalClient {
     currency: string;
     referenceId: string;
   }): Promise<PaypalOrder> {
-    return this.measure('orders.create', () => this.createOrderOnce(params));
+    const key = currentIdempotencyKey();
+    return this.measure('orders.create', () =>
+      this.order(
+        '/v2/checkout/orders',
+        {
+          headers: key ? { 'PayPal-Request-Id': key } : {},
+          body: JSON.stringify({
+            intent: 'CAPTURE',
+            purchase_units: [
+              {
+                reference_id: params.referenceId,
+                amount: {
+                  currency_code: params.currency.toUpperCase(),
+                  value: (params.amountCents / 100).toFixed(2)
+                }
+              }
+            ]
+          })
+        },
+        'create order',
+        `reference ${params.referenceId}`
+      )
+    );
   }
 
-  private async createOrderOnce(params: {
-    amountCents: number;
-    currency: string;
-    referenceId: string;
-  }): Promise<PaypalOrder> {
-    const key = currentIdempotencyKey();
-    if (!key) return super.createOrder(params);
-    const accessToken = await (
-      this as unknown as { getAccessToken(): Promise<string> }
-    ).getAccessToken();
-    const res = await fetch(`${this.apiBaseUrl}/v2/checkout/orders`, {
+  /** Verifies a webhook signature via PayPal's API. Fails closed. */
+  override async verifyWebhookSignature(
+    params: PaypalWebhookCheck
+  ): Promise<boolean> {
+    const res = await this.request('/v1/notifications/verify-webhook-signature', {
       method: 'POST',
       headers: {
-        ...outboundRequestHeaders(),
-        Authorization: `Bearer ${accessToken}`,
-        'Content-Type': 'application/json',
-        'PayPal-Request-Id': key
+        Authorization: `Bearer ${await this.accessToken()}`,
+        'Content-Type': 'application/json'
       },
       body: JSON.stringify({
-        intent: 'CAPTURE',
-        purchase_units: [
-          {
-            reference_id: params.referenceId,
-            amount: {
-              currency_code: params.currency.toUpperCase(),
-              value: (params.amountCents / 100).toFixed(2)
-            }
-          }
-        ]
-      }),
-      signal: AbortSignal.timeout(15000)
+        transmission_id: params.transmissionId,
+        transmission_time: params.transmissionTime,
+        cert_url: params.certUrl,
+        auth_algo: params.authAlgo,
+        transmission_sig: params.transmissionSig,
+        webhook_id: params.webhookId,
+        webhook_event: params.webhookEvent
+      })
     });
-    if (!res.ok) {
-      throw new Error(`PayPal create order failed (status ${res.status})`);
-    }
-    const body = (await res.json()) as PaypalOrder;
-    if (!body || typeof body.id !== 'string') {
-      throw new Error(
-        `PayPal create order returned an unexpected body (reference ${params.referenceId})`
-      );
-    }
-    return body;
+    if (!res.ok) return false;
+    const body = (await res.json()) as { verification_status?: unknown };
+    return body?.verification_status === 'SUCCESS';
   }
+}
+
+/** Headers from each source in turn; a later source wins for the same name. */
+function mergeHeaders(
+  ...sources: Array<HeadersInit | undefined>
+): Headers {
+  const merged = new Headers();
+  for (const source of sources)
+    if (source) new Headers(source).forEach((value, key) => merged.set(key, value));
+  return merged;
 }

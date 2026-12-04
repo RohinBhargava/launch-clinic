@@ -33,6 +33,10 @@ import {
 } from 'better-auth/plugins/organization/access';
 import { jwt, openAPI, organization, twoFactor } from 'better-auth/plugins';
 import { createAuthSecurityHooks } from './domain/utils/authSecurityHooks.util';
+import {
+  accountClosurePlugin,
+  isAccountClosed
+} from './domain/utils/accountClosure.util';
 
 // Better Auth's own organization permissions (who may invite members, change
 // roles, update or delete the organization) plus this app's platform
@@ -288,6 +292,22 @@ export const betterAuthConfig = ({
       revokeSessionsOnPasswordReset: true
     },
     hooks: createAuthSecurityHooks(openTelemetryCollector),
+    databaseHooks: {
+      session: {
+        create: {
+          // A closed account (waiting out its 30 days before deletion) can
+          // never start a session again, by any sign-in method.
+          before: async (session) => {
+            if (
+              await withAuthEncryptionPolicy(() =>
+                isAccountClosed(orm, session.userId)
+              )
+            )
+              return false;
+          }
+        }
+      }
+    },
     // Routes that create or change accounts and clinics answer 404 when the
     // demo is locked. Paths with a parameter are never matched by this list;
     // they are unreachable anyway, because the routes that start them are here.
@@ -296,7 +316,7 @@ export const betterAuthConfig = ({
       expiresIn: 60 * 60 * 24, // 24 hours
       updateAge: 60 * 60 // refresh session if older than 1 hour
     },
-    plugins,
+    plugins: [...plugins, accountClosurePlugin(orm)],
     user: {
       additionalFields: userAdditionalFields
     },

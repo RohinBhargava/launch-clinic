@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
  */
 
 import { recordPhiAudit } from './phiAudit';
+import { SYSTEM_ACTOR } from './phiAuditSubscriber';
 import {
   MetricsDefinition,
   OpenTelemetryCollector
@@ -178,16 +179,16 @@ export class ClaimService {
     if (!claim) {
       return null;
     }
-    if (actorId) {
-      // Written with the scrub's own flush below.
-      recordPhiAudit(this.em, {
-        organizationId,
-        actorId,
-        action: 'read',
-        entityType: 'Encounter',
-        recordId: claim.encounter.id
-      });
-    }
+    // Every scrub reads the encounter's health record, so it is always
+    // audited: by the signed-in user, or by the service when no user asked.
+    // Written with the scrub's own flush below.
+    recordPhiAudit(this.em, {
+      organizationId,
+      actorId: actorId ?? SYSTEM_ACTOR,
+      action: 'read',
+      entityType: 'Encounter',
+      recordId: claim.encounter.id
+    });
 
     // Codes are normalized once, here, before the provider lookup, the
     // reference-table checks and scrub(): the reference tables and the
@@ -335,7 +336,7 @@ export class ClaimService {
     // written by the same flush as the change.
     recordPhiAudit(this.em, {
       organizationId,
-      actorId: actorId ?? 'service:cac',
+      actorId: actorId ?? SYSTEM_ACTOR,
       action: 'update',
       entityType: 'Claim',
       recordId: claim.id,
@@ -361,7 +362,7 @@ export class ClaimService {
     for (const denial of denials) {
       recordPhiAudit(this.em, {
         organizationId,
-        actorId: actorId ?? 'service:cac',
+        actorId: actorId ?? SYSTEM_ACTOR,
         action: 'create',
         entityType: 'Denial',
         recordId: denial.id
@@ -370,7 +371,7 @@ export class ClaimService {
     for (const denial of staleOpenDenials) {
       recordPhiAudit(this.em, {
         organizationId,
-        actorId: actorId ?? 'service:cac',
+        actorId: actorId ?? SYSTEM_ACTOR,
         action: 'delete',
         entityType: 'Denial',
         recordId: denial.id

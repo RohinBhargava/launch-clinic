@@ -3,6 +3,11 @@
  * File: registrations.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
+
+import { TenantRetentionService } from '@launch-clinic/core';
+
+/** Retained entities whose old rows only the archiver login may delete. */
+export const ARCHIVED_ENTITIES = ['PhiRecordHistory'];
 import {
   createAuthCacheService,
   type AuthCacheService,
@@ -34,8 +39,7 @@ import {
   ComplianceDataService,
   createConfigInjector,
   getEnvVar,
-  Lifetime,
-  RetentionService
+  Lifetime
 } from '@forklaunch/core/services';
 import {
   FieldEncryptor,
@@ -429,9 +433,18 @@ const serviceDependencies = runtimeDependencies.chain({
   },
   RetentionService: {
     lifetime: Lifetime.Singleton,
-    type: RetentionService,
+    type: TenantRetentionService,
+    // Retained rows are encrypted under their own clinic: one pass per clinic
+    // that has them, each reading only that clinic's rows.
     factory: ({ Orm, OtelCollector }) =>
-      new RetentionService(Orm, OtelCollector)
+      new TenantRetentionService(
+        Orm,
+        OtelCollector,
+        { kind: 'organization' },
+        // The audit tables refuse deletes from this login; the scheduled run
+        // disposes of their old rows as the archiver login instead.
+        { except: ARCHIVED_ENTITIES }
+      )
   },
   ComplianceDataService: {
     lifetime: Lifetime.Singleton,

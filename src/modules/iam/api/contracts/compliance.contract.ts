@@ -23,7 +23,7 @@ export const complianceContract = {
         allowedRoles: ['system']
       },
       params: {
-        userId: string
+        userId: string.min(1).max(64)
       },
       responses: {
         200: {
@@ -54,7 +54,7 @@ export const complianceContract = {
         allowedRoles: ['system']
       },
       params: {
-        userId: string
+        userId: string.min(1).max(64)
       },
       responses: {
         200: {

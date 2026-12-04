@@ -4,7 +4,12 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { databaseTls } from '@launch-clinic/core';
+import { PhiAuditSubscriber } from './domain/utils/phiAuditSubscriber';
+import {
+  DATABASE_ACQUIRE_TIMEOUT_MS,
+  DATABASE_POOL,
+  databaseTls
+} from '@launch-clinic/core';
 import {
   createConfigInjector,
   getEnvVar,
@@ -94,7 +99,7 @@ const mikroOrmOptionsConfig = defineConfig({
   port: validConfigInjector.resolve(tokens.DB_PORT),
   // Each instance holds at most 10 connections, so instances x 10 stays
   // under the database's connection limit; idle connections close after 30 s.
-  pool: { min: 0, max: 10, idleTimeoutMillis: 30_000 },
+  pool: DATABASE_POOL,
   driverOptions: {
     // DB_SSL=true enables TLS with FULL certificate verification — never
     // disable rejectUnauthorized; RDS trust comes from the CA bundle baked
@@ -105,7 +110,7 @@ const mikroOrmOptionsConfig = defineConfig({
       DB_SSL: getEnvVar('DB_SSL')
     }),
     // Waiting for a free connection fails after 5 s instead of hanging.
-    connectionTimeoutMillis: 5_000,
+    connectionTimeoutMillis: DATABASE_ACQUIRE_TIMEOUT_MS,
     // No query runs longer than 30 s, and no transaction sits idle for a minute.
     statement_timeout: 30_000,
     idle_in_transaction_session_timeout: 60_000
@@ -126,6 +131,8 @@ const mikroOrmOptionsConfig = defineConfig({
   >[0]['entities'],
   debug: validConfigInjector.resolve(tokens.NODE_ENV) === 'development',
   extensions: [Migrator],
+  // Every write of a record holding protected data is audited in its own flush.
+  subscribers: [new PhiAuditSubscriber()],
   discovery: {
     getMappedType(type: string, platform: Platform) {
       // override the mapping for string properties only

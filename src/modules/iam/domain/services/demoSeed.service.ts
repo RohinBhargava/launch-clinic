@@ -1,6 +1,15 @@
 import { getEnvVar } from '@forklaunch/common';
 import type { BetterAuth } from '../../auth';
 import { withAuthEncryptionPolicy } from '../utils/authEncryptionPolicy.util';
+import { withAuditActor } from '../utils/identityAudit.util';
+
+/**
+ * The actor named on every audit row the demo seed's writes produce: each
+ * membership it adds, re-roles or removes is a role change, recorded by the
+ * identity audit subscriber (which audits every Member write) in the same
+ * transaction as the write.
+ */
+export const DEMO_SEED_ACTOR = 'service:iam:demo-seed';
 
 // The demo's sign-ins and clinics. Everyone is invented. The passwords are
 // never in the repository: they come from the environment (DEMO_*_PASSWORD),
@@ -107,7 +116,9 @@ export class DemoSeedService {
   /** Creates what is missing and puts back what was changed. */
   seed = (): Promise<DemoSeedResult> =>
     // The same encryption policy scope Better Auth's own routes run in.
-    withAuthEncryptionPolicy(() => this.run());
+    withAuthEncryptionPolicy(() =>
+      withAuditActor(DEMO_SEED_ACTOR, () => this.run())
+    );
 
   private async run(): Promise<DemoSeedResult> {
     const people = settings();

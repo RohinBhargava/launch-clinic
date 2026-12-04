@@ -62,6 +62,17 @@ item says what to do and what it unlocks.
     (`evidence.forklaunch.com`). If `EVIDENCE_MCP_URL` points elsewhere, add
     that host to the list (after confirming the BAA covers it); until then
     the assistant runs without evidence tools and logs why.
+12. **Audit archiver login (cac and visits databases).** The audit tables
+    (`phi_audit_event`, `phi_record_history`) refuse every delete from the
+    application's own login. Rows past six years can be deleted only by a
+    login in the `phi_audit_archiver` group (the cac and visits migrations
+    create the group when the migration login may create roles; otherwise
+    create it: `create role phi_audit_archiver nologin`). Create a separate
+    login in that group with `select, delete` on those two tables, store its
+    name and password as `PHI_AUDIT_ARCHIVER_DB_USER` and
+    `PHI_AUDIT_ARCHIVER_DB_PASSWORD` on the cac and visits retention tasks
+    only (never the services), and the daily retention run disposes of rows
+    past six years with it. Without it those rows are simply kept.
 
 ## Policies to decide
 
@@ -90,13 +101,14 @@ item says what to do and what it unlocks.
   keep the framework's per-process replay cache until the CLI allows it.
 - The framework's HTTP instrumentation records full request URLs (query
   strings included) on spans; it has no hook in the app to drop them.
-- Users (`User`) and two-factor secrets (`TwoFactor`) declare no retention:
-  `RetentionPolicy` in `@forklaunch/core` 4.1.1 has only `duration` and
-  `action` and always measures from `createdAt`, so any policy would delete
-  or anonymize active accounts (and lock users with two-step sign-in out).
-  The right policy, "delete N days after the account is closed", needs the
-  framework to key retention on another date column (for example a
-  `closedAt`). Until then accounts and their secrets are removed by erasure.
+- The pricing (Rust) framework classifies fields only as none, pii, phi or
+  pci and its contracts have no role restriction, so the fee schedule cannot
+  be marked confidential business data or limited to named roles until the
+  framework adds a confidential level.
+- Calls between services (visits to pricing, the demo peers) use plain HTTP
+  inside the private service network. Requiring HTTPS there needs TLS on
+  service-to-service traffic from the platform; after that, drop the
+  private-network exception in `visits/domain/utils/pricingClient.util.ts`.
 - The platform dashboard's test-auth console reads the session token, the
   JWT and the email from the `/test-callback` redirect's URL fragment
   (`client/hooks/use-test-auth.ts` in forklaunch-platform). Moving them out of
@@ -111,8 +123,16 @@ item says what to do and what it unlocks.
   regenerated until the exporter accepts framework routers in that spot.
 - Website hosting gives an app no way to send response headers, and a
   `<meta>` content security policy cannot carry `frame-ancestors`, so the
-  website cannot forbid framing until the platform's website hosting accepts
-  a headers contract.
+  website cannot forbid framing at the header level. The platform change:
+  the CloudFront `ResponseHeadersPolicy` in forklaunch-platform
+  `src/modules/deployment-agent-worker/domain/services/templates/website.pulumi.ts`
+  (`websiteResponseHeaders`) sets nosniff, referrer policy and HSTS only. Add
+  `securityHeadersConfig.frameOptions: { frameOption: 'DENY', override: false }`
+  (or `SAMEORIGIN`), ideally opt-in per app from `.forklaunch-website.json`
+  (for example `{"version":1,"frameOptions":"DENY"}`) since some apps are
+  meant to be embedded, plus a `contentSecurityPolicy` with
+  `frame-ancestors 'none'` when set. Until then `apps/web/src/frameGuard.ts`
+  refuses to render the app inside a frame.
 - The framework creates its OpenTelemetry HTTP instrumentation internally,
   so the app cannot drop query strings or token-bearing paths
   (`/reset-password/:token`) from span attributes.

@@ -5,12 +5,15 @@
  */
 
 import {
+  type ApprovalStore,
   defineAgent,
   localTools,
+  ttlCacheApprovalStore,
   serviceTools,
   type ToolSource
 } from '@forklaunch/core/agent';
 import { createModelGatewayClient } from '@forklaunch/core/http';
+import { safeErrorFields } from '@launch-clinic/monitoring';
 import { askBeforeActing } from './tools/approvals';
 import { currentTime } from './tools/currentTime.tool';
 import { evidenceEngine } from './tools/evidence';
@@ -90,16 +93,48 @@ export const toolSources = (
   minimumNecessary(evidenceEngine())
 ];
 
+/** The gateway's host, or 'unset' when PLATFORM_GATEWAY_URL is missing or not a URL. */
+export function gatewayHost(url: string | undefined): string {
+  return url && URL.canParse(url) ? new URL(url).host : 'unset';
+}
+
 /**
- * The assistant agent. Tools follow MCP: only tools annotated
- * `readOnlyHint: true` run without asking; every other tool waits for the
- * user's approval. Read the `agents` skill before adding tools.
+ * Writes one model gateway failure to the service logger (the DI collector,
+ * which carries the request id and trace of the task being run): the error's
+ * type, status, redacted message and stack, its cause code, the gateway host
+ * and the instance id's prefix. Never the request or the reply.
  */
+async function logGatewayFailure(error: unknown): Promise<void> {
+  const cause = (error as { cause?: { code?: unknown } } | undefined)?.cause;
+  const fields = {
+    ...safeErrorFields(error),
+    'error.cause.code':
+      typeof cause?.code === 'string' ? cause.code : undefined,
+    'gateway.host': gatewayHost(process.env.PLATFORM_GATEWAY_URL),
+    'service.instance.prefix': (process.env.INSTANCE_ID ?? 'unset').slice(0, 8)
+  };
+  try {
+    const { ci, tokens } = await import('./bootstrapper');
+    ci.resolve(tokens.OtelCollector).warn(
+      '[assistant] Model gateway request failed',
+      fields
+    );
+  } catch (loggerUnavailable) {
+    // Outside a configured service (unit tests) there is no service logger.
+    process.emitWarning('[assistant] Model gateway request failed', {
+      detail: JSON.stringify({
+        ...fields,
+        'logger.unavailable':
+          loggerUnavailable instanceof Error ? loggerUnavailable.name : 'error'
+      })
+    });
+  }
+}
+
 /**
  * The managed model gateway client, with failures written to the service log.
  * The agent turns every gateway failure into one generic 502 and logs nothing,
- * so this records why: error name, status, message, cause code, the gateway
- * host and the instance id's prefix. Never the request or the reply.
+ * so this records why (see logGatewayFailure) and rethrows.
  */
 function loggedGatewayClient() {
   const client = createModelGatewayClient();
@@ -108,33 +143,36 @@ function loggedGatewayClient() {
     try {
       return await create(...args);
     } catch (error) {
-      const e = error as { name?: string; status?: number; message?: string; cause?: { code?: string; message?: string } };
-      let gatewayHost = 'unset';
-      try {
-        gatewayHost = new URL(process.env.PLATFORM_GATEWAY_URL ?? '').host;
-      } catch {
-        // leave as unset
-      }
-      console.warn(
-        `[assistant] Model gateway request failed ${JSON.stringify({
-          name: e?.name,
-          status: e?.status,
-          message: String(e?.message ?? '').slice(0, 300),
-          cause: e?.cause?.code ?? String(e?.cause?.message ?? '').slice(0, 120),
-          gatewayHost,
-          instance: (process.env.INSTANCE_ID ?? 'unset').slice(0, 8)
-        })}`
-      );
+      await logGatewayFailure(error);
       throw error;
     }
   }) as typeof create;
   return client;
 }
 
+/**
+ * The assistant agent. Tools follow MCP: only tools annotated
+ * `readOnlyHint: true` run without asking; every other tool waits for the
+ * user's approval. Read the `agents` skill before adding tools.
+ */
+/**
+ * Where decided approvals are recorded, so each approval runs its tool at
+ * most once across every copy of the service: the service's Redis TtlCache
+ * (SET NX PX). Resolved on first use, so importing this file connects to
+ * nothing.
+ */
+export const sharedApprovalStore: ApprovalStore = {
+  async claim(id, ttlMs) {
+    const { ci, tokens } = await import('./bootstrapper');
+    return ttlCacheApprovalStore(ci.resolve(tokens.TtlCache)).claim(id, ttlMs);
+  }
+};
+
 export const agent = defineAgent({
   name: 'assistant',
   instructions,
   client: loggedGatewayClient,
+  approvals: { store: sharedApprovalStore },
   // Optional: model (default AGENT_MODEL) and limits, e.g. { maxSteps: 8 }.
   sources: toolSources()
 });

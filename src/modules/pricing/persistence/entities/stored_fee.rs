@@ -10,7 +10,7 @@ use forklaunch_core::persistence::compliance::ComplianceMetadata;
 use uuid::Uuid;
 
 #[derive(Debug, ComplianceMetadata)]
-#[compliance(entity = "Fee", persisted)]
+#[compliance(entity = "Fee")]
 pub struct StoredFee {
     #[compliance(level = "none")]
     pub id: Uuid,

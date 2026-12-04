@@ -24,6 +24,8 @@ import {
 } from '@forklaunch/core/agent';
 import { agent } from '../../agent.config';
 import {
+  AI_TASK_RATE_LIMITED,
+  createUserRateLimit,
   SANDBOX_SHARED_TENANT,
   sandboxAiRefusal,
   takeSandboxAiAllowance
@@ -40,6 +42,12 @@ const sandboxCounts = () =>
     context: { tenantId: SANDBOX_SHARED_TENANT }
   });
 const allowanceLog = ci.resolve(tokens.OtelCollector);
+// Every signed-in user, sandbox or not: a bounded number of model-backed
+// tasks per window (run and stream share one budget).
+const taskRateLimit = createUserRateLimit(
+  ci.resolve(tokens.TtlCache),
+  'agent.tasks'
+);
 
 // Anyone signed in may use the agent. Each tool call still goes through the
 // called service's own roles, because the caller's token is forwarded.
@@ -153,12 +161,18 @@ export const agentTask = handlers.post(
       200: taskResult,
       400: string,
       401: string,
+      409: string,
       429: string,
       502: string,
       503: string
     }
   },
   async (req, res) => {
+    const rate = await taskRateLimit(req.session);
+    if (!rate.allowed) {
+      res.status(429).send(AI_TASK_RATE_LIMITED);
+      return;
+    }
     // A demo sandbox past its AI allowance: refuse before any model call.
     const allowance = await takeSandboxAiAllowance(
       sandboxCounts,
@@ -214,6 +228,11 @@ export const agentTaskStream = handlers.post(
     }
   },
   async (req, res) => {
+    const rate = await taskRateLimit(req.session);
+    if (!rate.allowed) {
+      res.status(429).send(AI_TASK_RATE_LIMITED);
+      return;
+    }
     const allowance = await takeSandboxAiAllowance(
       sandboxCounts,
       req.session,

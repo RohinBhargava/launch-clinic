@@ -15,15 +15,45 @@
  *   pnpm retention:enforce -- --dry-run # preview without mutating
  */
 
-import { runRetentionEnforcement } from '@forklaunch/core/services';
+import {
+  archiverCredentials,
+  runScheduledRetention,
+  TenantRetentionService
+} from '@launch-clinic/core';
+import { MikroORM } from '@mikro-orm/postgresql';
+import mikroOrmOptionsConfig from '../mikro-orm.config';
+import { ARCHIVED_ENTITIES } from '../registrations';
 import { reportError } from '@launch-clinic/monitoring';
 import { ci, tokens } from '../bootstrapper';
 
 const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
 
-runRetentionEnforcement(
+// Old audit rows are deleted only through the archiver login, when the
+// deployment provides one (see USER-ACTIONS.md); the application's own login
+// cannot delete them.
+const archiver = archiverCredentials();
+const archiveOrm = archiver
+  ? new MikroORM({ ...mikroOrmOptionsConfig, ...archiver })
+  : undefined;
+
+// One run at a time (a Postgres advisory lock), once per tenant whose rows it
+// holds, and the process always exits.
+runScheduledRetention(
+  ci.resolve(tokens.Orm),
   ci.resolve(tokens.RetentionService),
-  openTelemetryCollector
+  openTelemetryCollector,
+  {
+    service: 'visits',
+    archive: archiveOrm && {
+      orm: archiveOrm,
+      service: new TenantRetentionService(
+        archiveOrm,
+        openTelemetryCollector,
+        { kind: 'organization' },
+        { only: ARCHIVED_ENTITIES }
+      )
+    }
+  }
 ).catch((err) => {
   reportError(openTelemetryCollector, '[RetentionEnforcement] Fatal error', err, {
     service: 'visits'

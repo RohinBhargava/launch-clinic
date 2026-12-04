@@ -20,7 +20,11 @@ export const EnqueueReminderRequestSchema = {
   organizationId: uuid,
   // A person asked for it from the visit: sent even when a reminder for the
   // visit already went out.
-  resend: optional(boolean)
+  resend: optional(boolean),
+  // Names this request, so a retry of it (a timed-out call sent again, a
+  // sweep run twice) returns the job the first one queued instead of
+  // queuing a second reminder, even after the first was sent.
+  idempotencyKey: optional(string.max(200))
 };
 
 export const EnqueueReminderResponseSchema = {

@@ -259,6 +259,76 @@ describe('cac-base end-to-end (real Postgres + Redis via testcontainers)', () =>
           [event.id]
         )
       ).rejects.toThrow(/cannot be changed or deleted/);
+      // Nor any delete through the application's login.
+      await expect(
+        connection.execute(`delete from "phi_audit_event" where "id" = ?`, [
+          event.id
+        ])
+      ).rejects.toThrow(/cannot be changed or deleted/);
+      // The history is never changed, and not deleted without an audit
+      // event recording that delete in the same transaction.
+      await expect(
+        connection.execute(
+          `update "phi_record_history" set "entity_type" = 'x' where "audit_event_id" = ?`,
+          [event.id]
+        )
+      ).rejects.toThrow(/cannot be changed, or deleted without an audit event/);
+      await expect(
+        connection.execute(
+          `delete from "phi_record_history" where "audit_event_id" = ?`,
+          [event.id]
+        )
+      ).rejects.toThrow(/cannot be changed, or deleted without an audit event/);
+    });
+
+    it('only the archiver login may delete an audit row, and only once it is six years old', async () => {
+      const connection = forkPostgresEm(setup).getConnection();
+      const insertOld = async (years: number) => {
+        const [row] = (await connection.execute(
+          `insert into "phi_audit_event" ("id", "created_at", "updated_at", "organization_id", "actor_id", "action", "entity_type", "record_id", "occurred_at")
+           values (gen_random_uuid(), now(), now(), ?, 'service:cac', 'read', 'Claim', gen_random_uuid()::text, now() - make_interval(years => ?))
+           returning "id"::text as id`,
+          [TEST_ORGANIZATION_ID, years]
+        )) as Array<{ id: string }>;
+        return row.id;
+      };
+      const old = await insertOld(7);
+      const recent = await insertOld(5);
+      // The application's login: refused even for a seven-year-old row.
+      await expect(
+        connection.execute(`delete from "phi_audit_event" where "id" = ?`, [old])
+      ).rejects.toThrow(/cannot be changed or deleted/);
+
+      // A separate login in the archiver group.
+      await connection.execute(
+        `do $$ begin if not exists (select 1 from pg_roles where rolname = 'phi_audit_archiver') then create role phi_audit_archiver nologin; end if; end $$;`
+      );
+      await connection.execute(
+        `do $$ begin if not exists (select 1 from pg_roles where rolname = 'cac_archiver_test') then create role cac_archiver_test login password 'archiver-test' in role phi_audit_archiver; end if; end $$;`
+      );
+      await connection.execute(
+        `grant select, delete on "phi_audit_event" to cac_archiver_test`
+      );
+      const { MikroORM } = await import('@mikro-orm/postgresql');
+      const archiver = await MikroORM.init({
+        ...(setup.orm!.config.getAll() as object),
+        user: 'cac_archiver_test',
+        password: 'archiver-test'
+      } as never);
+      const asArchiver = archiver.em.fork().getConnection();
+      try {
+        await expect(
+          asArchiver.execute(`delete from "phi_audit_event" where "id" = ?`, [recent])
+        ).rejects.toThrow(/cannot be changed or deleted/);
+        await asArchiver.execute(`delete from "phi_audit_event" where "id" = ?`, [old]);
+        const left = (await connection.execute(
+          `select "id"::text as id from "phi_audit_event" where "id" in (?, ?)`,
+          [old, recent]
+        )) as Array<{ id: string }>;
+        expect(left.map((row) => row.id)).toEqual([recent]);
+      } finally {
+        await archiver.close();
+      }
     });
 
     it('an unrealistic unit count gets flagged as an NCCI MUE violation', async () => {

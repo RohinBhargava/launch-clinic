@@ -24,8 +24,8 @@ pub struct PostgresRepository {
 }
 /// The fee schedule could not be read: the cause is logged, the caller gets
 /// a generic storage error.
-fn unavailable(error: impl std::fmt::Display) -> AppError {
-    tracing::error!(error = %error, "fee schedule storage unavailable");
+fn unavailable(error: impl std::fmt::Display + std::fmt::Debug) -> AppError {
+    tracing::error!(error = %error, error.detail = ?error, operation = "fee_schedule", "fee schedule storage unavailable");
     AppError::Storage("Fee schedule storage unavailable".into())
 }
 

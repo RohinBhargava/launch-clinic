@@ -9,6 +9,7 @@ import {
   handleStripePaymentSucceeded,
   transitionOrderToPaid
 } from '../controllers/webhook.controller';
+import { recordRef } from '@launch-clinic/monitoring';
 
 /**
  * Stripe events for this instance's connected account, relayed by the
@@ -67,7 +68,7 @@ async function checkoutSessionCompleted(
     // Not a session this shop opened (a payment link, another feature).
     openTelemetryCollector.warn(
       'checkout.session.completed for a session with no payment record — ignored',
-      { sessionId: session.id, ...errorFields(error) }
+      { sessionRef: recordRef(session.id), ...errorFields(error) }
     );
     return;
   }
@@ -86,8 +87,8 @@ async function checkoutSessionCompleted(
     openTelemetryCollector.error(
       'Checkout session amount/currency does not match the payment record; order NOT marked paid',
       {
-        paymentId: payment.id,
-        orderId: payment.orderId,
+        paymentRef: recordRef(payment.id),
+        orderRef: recordRef(payment.orderId),
         amountMatches: payment.amountCents === session.amount_total
       }
     );
@@ -100,7 +101,7 @@ async function checkoutSessionCompleted(
     // loudly instead of quietly doing nothing.
     openTelemetryCollector.error(
       'A cancelled order was paid for — it needs a refund',
-      { orderId: order.id, paymentId: payment.id, sessionId: session.id }
+      { orderRef: recordRef(order.id), paymentRef: recordRef(payment.id), sessionRef: recordRef(session.id) }
     );
     return;
   }
@@ -115,12 +116,12 @@ async function checkoutSessionExpired(
   } catch (error) {
     if (error instanceof NotFoundError) {
       openTelemetryCollector.info('Expired checkout session has no payment', {
-        sessionId: session.id
+        sessionRef: recordRef(session.id)
       });
       return;
     }
     openTelemetryCollector.error('Could not retire an expired checkout payment', {
-      sessionId: session.id,
+      sessionRef: recordRef(session.id),
       ...errorFields(error)
     });
     throw error;

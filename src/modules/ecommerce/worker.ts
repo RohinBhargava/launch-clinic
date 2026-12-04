@@ -21,7 +21,8 @@ import { Order } from './persistence/entities/order.entity';
 import {
   jitteredBackoffMs,
   recordJobOutcome,
-  runJobInTraceContext
+  runJobInTraceContext,
+  recordRef
 } from '@launch-clinic/monitoring';
 import { UniqueConstraintViolationException } from '@mikro-orm/core';
 import { errorFields } from './domain/utils/errorFields.util';
@@ -138,7 +139,7 @@ async function processOrderEvent(
 ): Promise<void> {
   openTelemetryCollector.info('Processing order event', {
     jobId: event.id,
-    orderId: event.orderId,
+    orderRef: recordRef(event.orderId),
     fromStatus: event.fromStatus,
     toStatus: event.toStatus,
     attempt: event.retryCount + 1
@@ -186,7 +187,7 @@ async function processOrderEvent(
       }
       openTelemetryCollector.info(
         'Order event already applied — skipping the repeat delivery',
-        { jobId: event.id, orderId: event.orderId }
+        { jobId: event.id, orderRef: recordRef(event.orderId) }
       );
     }
   };
@@ -221,6 +222,7 @@ async function processOrderEvent(
 const processFailures: WorkerFailureHandler<OrderEventRecord> = async (
   events
 ) => {
+  if (events.length > 0) await drainParkedDeadLetters().catch(drainFailed);
   for (const event of events) {
     // Not re-queued: either the failure is not transient, or the retries ran out.
     const exhausted = !shouldRequeue(event.value, event.error);
@@ -228,7 +230,7 @@ const processFailures: WorkerFailureHandler<OrderEventRecord> = async (
       queue: ORDER_EVENTS_QUEUE,
       'correlation.id': event.value.traceContext?.correlationId,
       jobId: event.value.id,
-      orderId: event.value.orderId,
+      orderRef: recordRef(event.value.orderId),
       fromStatus: event.value.fromStatus,
       toStatus: event.value.toStatus,
       attempt: event.value.retryCount + 1,
@@ -274,15 +276,85 @@ async function keepDeadLetteredEventWithRetry(
         {
           'correlation.id': event.traceContext?.correlationId,
           jobId: event.id,
-          orderId: event.orderId,
+          orderRef: recordRef(event.orderId),
           attempt,
           ...errorFields(error)
         }
       );
-      if (last) return;
+      if (last) {
+        await parkDeadLetteredEvent(event);
+        return;
+      }
       await new Promise((resolve) =>
         setTimeout(resolve, jitteredBackoffMs(attempt, 250, 4_000))
       );
+    }
+  }
+}
+
+/**
+ * Where an exhausted event waits when the database would not take it: a
+ * Redis list, moved into the failed set by the next drain. Its retries are
+ * spent, so it is never consumed as a job from here.
+ */
+export const PARKED_DEAD_LETTER_QUEUE = `${ORDER_EVENTS_QUEUE}:dead-letter`;
+const PARKED_DRAIN_BATCH = 50;
+const cache = ci.resolve(tokens.TtlCache);
+
+async function parkDeadLetteredEvent(event: OrderEventRecord): Promise<void> {
+  try {
+    await cache.enqueueRecord(PARKED_DEAD_LETTER_QUEUE, event);
+    openTelemetryCollector.warn('Exhausted order event parked until the database takes it', {
+      'correlation.id': event.traceContext?.correlationId,
+      jobId: event.id,
+      queue: PARKED_DEAD_LETTER_QUEUE
+    });
+  } catch (error) {
+    openTelemetryCollector.error('Exhausted order event could not be parked', {
+      'correlation.id': event.traceContext?.correlationId,
+      jobId: event.id,
+      ...errorFields(error)
+    });
+  }
+}
+
+/** Moves parked exhausted events into the failed set (for inspection and replay). */
+/**
+ * A failed drain leaves the parked events where they are (in Redis) for the
+ * next drain; the failure itself is logged so it is seen.
+ */
+function drainFailed(error: unknown): number {
+  openTelemetryCollector.error('Parked dead-lettered order events could not be moved', {
+    queue: PARKED_DEAD_LETTER_QUEUE,
+    ...errorFields(error)
+  });
+  return 0;
+}
+
+export async function drainParkedDeadLetters(): Promise<number> {
+  let moved = 0;
+  for (;;) {
+    const parked = (
+      await cache.dequeueBatchRecords<OrderEventRecord>(
+        PARKED_DEAD_LETTER_QUEUE,
+        PARKED_DRAIN_BATCH
+      )
+    ).filter((event) => event != null);
+    if (parked.length === 0) return moved;
+    for (let i = 0; i < parked.length; i++) {
+      try {
+        await keepDeadLetteredEvent(parked[i]);
+        moved++;
+      } catch (error) {
+        // The database still refuses: put this and the rest back.
+        await cache.enqueueBatchRecords(PARKED_DEAD_LETTER_QUEUE, parked.slice(i));
+        openTelemetryCollector.warn('Parked order events left for a later drain', {
+          queue: PARKED_DEAD_LETTER_QUEUE,
+          remaining: parked.length - i,
+          ...errorFields(error)
+        });
+        return moved;
+      }
     }
   }
 }
@@ -306,7 +378,9 @@ async function keepDeadLetteredEvent(event: OrderEventRecord): Promise<void> {
 const orderEventConsumerFactory = ci.resolve(tokens.OrderEventConsumer);
 const consumer = orderEventConsumerFactory(processOrderEvents, processFailures);
 
-void consumer.start();
+void drainParkedDeadLetters()
+  .catch(drainFailed)
+  .then(() => consumer.start());
 openTelemetryCollector.info(
   'Ecommerce worker started, consuming order-events queue'
 );

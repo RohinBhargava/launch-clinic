@@ -34,7 +34,7 @@
   },
   "dependencies": {
     "@forklaunch/common": "~2.0.0",
-    "@forklaunch/core": "~4.1.1",
+    "@forklaunch/core": "~4.6.0",
     "@forklaunch/express": "~2.2.1",
     "@forklaunch/implementation-worker-database": "~2.0.1",
     "@forklaunch/infrastructure-redis": "~1.5.1",

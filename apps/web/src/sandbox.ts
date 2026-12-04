@@ -27,6 +27,8 @@ const iamSetting = import.meta.env.VITE_IAM_URL ?? (import.meta.env.DEV ? 'http:
 const sandboxUrl = (path = '') =>
   new URL(`${(iamSetting || '').replace(/\/+$/, '')}/api/demo-sandbox${path}`, window.location.origin).href;
 
+const SANDBOX_TIMEOUT_MS = 30_000;
+
 async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
   let response: Response;
   try {
@@ -35,6 +37,8 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
       credentials: 'include',
       headers: body ? { 'content-type': 'application/json' } : undefined,
       body: body ? JSON.stringify(body) : undefined,
+      // Setting up a sandbox copies two clinics; past this, give up and say so.
+      signal: AbortSignal.timeout(SANDBOX_TIMEOUT_MS),
     });
   } catch {
     throw new Error('We can’t reach the demo just now. Check your connection and try again.');

@@ -4,6 +4,8 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
+import { TenantRetentionService } from '@launch-clinic/core';
+
 import { createAuthCacheService, type AuthCacheService, number, optional, SchemaValidator, string, type } from "@launch-clinic/core";
 import { effectiveLogLevel, metrics, withRequestContext } from "@launch-clinic/monitoring";
 import { RedisTtlCache } from "@forklaunch/infrastructure-redis";
@@ -12,8 +14,7 @@ import {
   ComplianceDataService,
   createConfigInjector,
   getEnvVar,
-  Lifetime,
-  RetentionService,
+  Lifetime
 } from "@forklaunch/core/services";
 import { FieldEncryptor, parseEncryptionKeyList, wrapEmWithTenantContext } from "@forklaunch/core/persistence";
 import { ForkOptions } from "@mikro-orm/core";
@@ -203,9 +204,11 @@ const serviceDependencies = runtimeDependencies.chain({ AssistantService: {
   },
   RetentionService: {
     lifetime: Lifetime.Singleton,
-    type: RetentionService,
+    type: TenantRetentionService,
+    // Retained rows are encrypted under their own clinic: one pass per clinic
+    // that has them, each reading only that clinic's rows.
     factory: ({ Orm, OtelCollector }) =>
-      new RetentionService(Orm, OtelCollector)
+      new TenantRetentionService(Orm, OtelCollector, { kind: 'organization' })
   },
   ComplianceDataService: {
     lifetime: Lifetime.Singleton,

@@ -175,12 +175,12 @@ export const clearDatabase = async (options?: {
   orm?: AnyMikroORM;
   redis?: TestSetupResult['redis'];
 }): Promise<void> => {
-  // The audit table refuses row deletes; TRUNCATE (a test-only reset) is a
-  // table operation that its row trigger does not see.
+  // The audit table and the record history refuse row deletes; TRUNCATE (a
+  // test-only reset) is a table operation their row triggers do not see.
   await options?.orm?.em
     .fork()
     .getConnection()
-    .execute('truncate table "phi_audit_event"');
+    .execute('truncate table "phi_audit_event", "phi_record_history"');
   await clearTestDatabase(options);
   await fetch(`${gatewayUrl}/__mock/reset`, { method: 'POST' });
 };

@@ -3,8 +3,8 @@
  * File: server.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
-import { reportError } from '@launch-clinic/monitoring';
-import { apiDocsEnabled } from '@launch-clinic/core';
+import { reportError, correlationIdGuard } from '@launch-clinic/monitoring';
+import { apiDocsEnabled, apiDocsGuard } from '@launch-clinic/core';
 import { installGracefulShutdown, readinessHandler } from '@launch-clinic/core';
 
 import { forklaunchExpress, schemaValidator } from './schema';
@@ -63,8 +63,12 @@ const port = ci.resolve(tokens.PORT);
 const version = ci.resolve(tokens.VERSION);
 const docsPath = ci.resolve(tokens.DOCS_PATH);
 
+//! replaces a caller's x-correlation-id that does not look like an id
+app.internal.use(correlationIdGuard());
 //! security headers on every response (the API reference keeps its own policy)
 app.internal.use(securityHeaders({ htmlPaths: [`/api/${version}${docsPath}`] }));
+//! the API reference is served outside production only
+app.internal.use(apiDocsGuard(`/api/${version}${docsPath}`));
 
 app.use(productRouter);
 app.use(platformEventsRouter);

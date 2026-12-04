@@ -6,7 +6,7 @@
 
 import { mikroOrmAdapter } from '@forklaunch/better-auth-mikro-orm-fork';
 import { isCompliantField } from '@forklaunch/core/persistence';
-import { holdsProtectedData } from './identityAudit.util';
+import { isAuditedEntity } from './identityAudit.util';
 
 /** Better Auth's trusted adapter consumes plaintext hashes, provider tokens and
  * private JWKs. Keep fields wrapped everywhere else; reveal only adapter results
@@ -92,7 +92,7 @@ function revealAdapter<T extends object>(adapter: T): T {
       if (property === 'updateMany' || property === 'deleteMany') {
         return async (...args: unknown[]) => {
           const [bulk] = args as [BulkArgs];
-          if (bulk?.model && holdsProtectedData(entityName(bulk.model))) {
+          if (bulk?.model && isAuditedEntity(entityName(bulk.model))) {
             return auditedBulk(
               target as unknown as RecordAdapter,
               property,

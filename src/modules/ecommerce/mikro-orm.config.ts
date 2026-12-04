@@ -3,7 +3,11 @@
  * File: mikro-orm.config.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
-import { databaseTls } from '@launch-clinic/core';
+import {
+  DATABASE_ACQUIRE_TIMEOUT_MS,
+  DATABASE_POOL,
+  databaseTls
+} from '@launch-clinic/core';
 
 import { createConfigInjector, getEnvVar, Lifetime } from '@forklaunch/core/services';
 import { FieldEncryptor, parseEncryptionKeyList, registerEncryptor } from '@forklaunch/core/persistence';
@@ -106,17 +110,13 @@ const mikroOrmOptionsConfig = defineConfig({
       DB_SSL: getEnvVar('DB_SSL')
     }),
     // A request waiting for a pooled connection gives up instead of hanging.
-    connectionTimeoutMillis: 5000,
+    connectionTimeoutMillis: DATABASE_ACQUIRE_TIMEOUT_MS,
     // Postgres cancels a statement that runs longer than this.
     statement_timeout: 30000,
     idle_in_transaction_session_timeout: 60000
   },
   // Instances x max must stay under the database's connection limit.
-  pool: {
-    min: 0,
-    max: 10,
-    idleTimeoutMillis: 30000
-  },
+  pool: DATABASE_POOL,
   // per-app schema on shared-infrastructure tiers (one database, many schemas)
   schema: getEnvVar('DB_SCHEMA') || 'public',
   // Annotated because a module can legitimately start with no entities: over an

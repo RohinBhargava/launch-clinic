@@ -4,7 +4,11 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { databaseTls } from '@launch-clinic/core';
+import {
+  DATABASE_ACQUIRE_TIMEOUT_MS,
+  DATABASE_POOL,
+  databaseTls
+} from '@launch-clinic/core';
 import { PhiAuditSubscriber } from './domain/utils/phiAuditSubscriber';
 import {
   createConfigInjector,
@@ -94,14 +98,10 @@ const mikroOrmOptionsConfig = defineConfig({
   password: validConfigInjector.resolve(tokens.DB_PASSWORD),
   port: validConfigInjector.resolve(tokens.DB_PORT),
   // instances x pool max must stay under the database's connection limit
-  pool: {
-    min: 0,
-    max: 10,
-    idleTimeoutMillis: 30_000
-  },
+  pool: DATABASE_POOL,
   driverOptions: {
     // waiting for a free pooled connection fails after this long
-    connectionTimeoutMillis: 5_000,
+    connectionTimeoutMillis: DATABASE_ACQUIRE_TIMEOUT_MS,
     // the server cancels any statement running longer than this
     statement_timeout: 30_000,
     query_timeout: 35_000,

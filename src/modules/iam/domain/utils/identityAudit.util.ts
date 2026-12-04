@@ -36,6 +36,27 @@ export function holdsProtectedData(entityName: string): boolean {
 }
 
 /**
+ * Records that decide who may do what: memberships and their roles, custom
+ * roles and their permissions, pending invitations (with the role they
+ * grant) and team membership. They hold no personal data, but every grant,
+ * change and revoke of access is audited, whichever path makes it (Better
+ * Auth's organization endpoints, the demo seed, account closure).
+ */
+const ACCESS_CONTROL_ENTITIES = new Set([
+  'Member',
+  'OrganizationRole',
+  'Invitation',
+  'TeamMember'
+]);
+
+/** Whether every create, update and delete of an entity is audited. */
+export function isAuditedEntity(entityName: string): boolean {
+  return (
+    ACCESS_CONTROL_ENTITIES.has(entityName) || holdsProtectedData(entityName)
+  );
+}
+
+/**
  * Who acted. A signed-in user, or the service itself. During sign-up and
  * sign-in no one is signed in yet: the person doing it is the user the
  * record belongs to (the new user, or the user of the session, account or
@@ -63,7 +84,7 @@ export class IdentityAuditSubscriber implements EventSubscriber {
       const entityType = changeSet.meta.className;
       const action = ACTIONS[changeSet.type];
       if (!action || entityType === 'IdentityAuditEvent') continue;
-      if (!holdsProtectedData(entityType)) continue;
+      if (!isAuditedEntity(entityType)) continue;
       const entity = changeSet.entity as unknown as { id?: string };
       if (!entity.id) continue;
       const event = args.em.create(IdentityAuditEvent, {

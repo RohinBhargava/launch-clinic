@@ -481,7 +481,10 @@ export class BaseVisitsService implements VisitsService {
       queued = await this.clients.reminders.enqueue({
         visitId: visit.id,
         organizationId: visit.organizationId,
-        resend: visit.reminderSentAt != null
+        resend: visit.reminderSentAt != null,
+        // A retried request (a timeout, a double click) queues one reminder
+        // per sent state of the visit, not one per attempt.
+        idempotencyKey: `manual:${visit.id}:${visit.reminderSentAt ? new Date(visit.reminderSentAt).toISOString() : 'none'}`
       });
     } catch (error) {
       this.openTelemetryCollector.error('Reminder could not be queued', {

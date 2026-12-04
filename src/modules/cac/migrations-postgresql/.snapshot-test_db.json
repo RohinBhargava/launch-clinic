@@ -2679,6 +2679,16 @@
         },
         {
           "columnNames": [
+            "occurred_at"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "phi_audit_event_occurred_at_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
             "organization_id"
           ],
           "composite": false,
@@ -2720,7 +2730,16 @@
             "update"
           ],
           "forEach": "row",
-          "body": "raise exception 'phi_audit_event rows cannot be changed or deleted'"
+          "body": "if tg_op = 'DELETE' and old.occurred_at < now() - interval '6 years' and exists (select 1 from pg_auth_members m join pg_roles r on r.oid = m.roleid join pg_roles u on u.oid = m.member where r.rolname = 'phi_audit_archiver' and u.rolname = session_user) then return old; end if; raise exception 'phi_audit_event rows cannot be changed or deleted'"
+        },
+        {
+          "name": "marks_history_delete",
+          "timing": "after",
+          "events": [
+            "insert"
+          ],
+          "forEach": "row",
+          "body": "if new.action = 'delete' and new.entity_type = 'PhiRecordHistory' then perform set_config('app.audited_history_deletes', coalesce(current_setting('app.audited_history_deletes', true), '') || ',' || new.record_id, true); end if; return new"
         }
       ],
       "foreignKeys": {},
@@ -2955,7 +2974,18 @@
         }
       ],
       "checks": [],
-      "triggers": [],
+      "triggers": [
+        {
+          "name": "append_only",
+          "timing": "before",
+          "events": [
+            "delete",
+            "update"
+          ],
+          "forEach": "row",
+          "body": "if tg_op = 'DELETE' and (position(',' || old.id::text || ',' in coalesce(current_setting('app.audited_history_deletes', true), '') || ',') > 0 or (old.created_at < now() - interval '6 years' and exists (select 1 from pg_auth_members m join pg_roles r on r.oid = m.roleid join pg_roles u on u.oid = m.member where r.rolname = 'phi_audit_archiver' and u.rolname = session_user))) then return old; end if; raise exception 'phi_record_history rows cannot be changed, or deleted without an audit event'"
+        }
+      ],
       "foreignKeys": {},
       "comment": null
     },

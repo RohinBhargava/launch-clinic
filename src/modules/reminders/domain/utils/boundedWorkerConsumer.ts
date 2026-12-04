@@ -10,7 +10,8 @@ import {
   recordJobOutcome,
   runJobInTraceContext,
   safeErrorFields,
-  type Metrics
+  type Metrics,
+  isTransientPollError
 } from '@launch-clinic/monitoring';
 import type { EntityManager } from '@mikro-orm/core';
 import {
@@ -325,9 +326,17 @@ export class BoundedWorkerConsumer {
           consecutiveFailures: this.consecutivePollFailures,
           ...safeErrorFields(error)
         });
-        if (this.consecutivePollFailures >= MAX_CONSECUTIVE_POLL_FAILURES) {
+        const transient = isTransientPollError(error);
+        if (
+          !transient ||
+          this.consecutivePollFailures >= MAX_CONSECUTIVE_POLL_FAILURES
+        ) {
+          // A failure that is not transient fails the same way every time:
+          // stop now rather than retry it.
           this.otel.error(
-            'Reminder worker giving up after repeated poll failures',
+            transient
+              ? 'Reminder worker giving up after repeated poll failures'
+              : 'Reminder worker stopping on a failure a retry cannot fix',
             {
               queue: QUEUE,
               consecutiveFailures: this.consecutivePollFailures

@@ -490,7 +490,8 @@ describe('Visits Routes E2E Tests', () => {
       expect(stubs.enqueue).toHaveBeenCalledWith({
         visitId: visit.id,
         organizationId: expect.any(String),
-        resend: false
+        resend: false,
+        idempotencyKey: `manual:${visit.id}:none`
       });
       expect(await sentEmails()).toHaveLength(0);
       expect(await sentTexts()).toHaveLength(0);

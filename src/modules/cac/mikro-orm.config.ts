@@ -4,7 +4,11 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { databaseTls } from '@launch-clinic/core';
+import {
+  DATABASE_ACQUIRE_TIMEOUT_MS,
+  DATABASE_POOL,
+  databaseTls
+} from '@launch-clinic/core';
 import { PhiAuditSubscriber } from './services/phiAuditSubscriber';
 import { createConfigInjector, getEnvVar, Lifetime } from '@forklaunch/core/services';
 import { FieldEncryptor, parseEncryptionKeyList, registerEncryptor } from '@forklaunch/core/persistence';
@@ -100,7 +104,7 @@ const mikroOrmOptionsConfig = defineConfig({
   ),
   // Each instance holds at most 10 connections, so instances x 10 stays
   // under the database's connection limit; idle connections close after 30 s.
-  pool: { min: 0, max: 10, idleTimeoutMillis: 30_000 },
+  pool: DATABASE_POOL,
   driverOptions: {
     // DB_SSL=true enables TLS with FULL certificate verification — never
     // disable rejectUnauthorized; RDS trust comes from the CA bundle baked
@@ -111,7 +115,7 @@ const mikroOrmOptionsConfig = defineConfig({
       DB_SSL: getEnvVar('DB_SSL')
     }),
     // Waiting for a free connection fails after 5 s instead of hanging.
-    connectionTimeoutMillis: 5_000,
+    connectionTimeoutMillis: DATABASE_ACQUIRE_TIMEOUT_MS,
     // No query runs longer than 30 s, and no transaction sits idle for a minute.
     statement_timeout: 30_000,
     idle_in_transaction_session_timeout: 60_000

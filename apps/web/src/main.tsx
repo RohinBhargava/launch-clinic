@@ -18,6 +18,7 @@ import { Coding } from './screens/coding';
 import { Assistant } from './screens/assistant';
 import './styles.css';
 import { noteFailure } from './failures';
+import { guardAgainstFraming } from './frameGuard';
 
 /** Someone in more than one clinic (the floating nurse) picks one here, in one click. */
 function PickClinic({ clinics }: { clinics: Clinics }) {
@@ -172,10 +173,13 @@ function App() {
 }
 document.title = productName;
 installGlobalErrorReporting();
-createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <ErrorBoundary>
-      <App />
-    </ErrorBoundary>
-  </React.StrictMode>,
-);
+// Never render inside another site's frame (clickjacking).
+if (guardAgainstFraming()) {
+  createRoot(document.getElementById('root')!).render(
+    <React.StrictMode>
+      <ErrorBoundary>
+        <App />
+      </ErrorBoundary>
+    </React.StrictMode>,
+  );
+}

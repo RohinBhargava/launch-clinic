@@ -7,7 +7,7 @@
 import { SchemaValidator } from '@forklaunch/validator/zod';
 const schemaValidator = SchemaValidator();
 const { string } = schemaValidator;
-const IdSchema = { id: string };
+const IdSchema = { id: string.min(1).max(64) };
 export const userContract = {
   basePath: '/user',
   surfaceRoles: {
@@ -55,7 +55,11 @@ export const userContract = {
         'Surface current membership for the exact authenticated session and organization',
       auth: { scheme: 'hmac' },
       responses: { 200: schemaValidator.array({ name: string }), 500: string },
-      params: { ...IdSchema, organizationId: string, sessionId: string }
+      params: {
+        ...IdSchema,
+        organizationId: string.min(1).max(64),
+        sessionId: string.min(1).max(128)
+      }
     }
   },
   surfaceScopedPermissions: {
@@ -69,7 +73,11 @@ export const userContract = {
         'Surface current permissions for the exact authenticated session and organization',
       auth: { scheme: 'hmac' },
       responses: { 200: schemaValidator.array({ slug: string }), 500: string },
-      params: { ...IdSchema, organizationId: string, sessionId: string }
+      params: {
+        ...IdSchema,
+        organizationId: string.min(1).max(64),
+        sessionId: string.min(1).max(128)
+      }
     }
   }
 } as const;

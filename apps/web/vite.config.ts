@@ -31,9 +31,19 @@ function contentSecurityPolicy(mode: string): Plugin {
   };
 }
 
+// Where this config serves the site (dev and preview), the framing refusal is
+// a response header, where browsers enforce it. The published site is static
+// files on ForkLaunch website hosting, which sets no app headers and where a
+// meta policy cannot carry frame-ancestors, so src/frameGuard.ts refuses to
+// render inside another site's frame there.
+const frameHeaders = {
+  'Content-Security-Policy': "frame-ancestors 'none'",
+  'X-Frame-Options': 'DENY'
+};
+
 // Port 5199 is the origin the local services allow (CORS_ORIGINS, set by ./dev.sh).
 export default defineConfig(({ mode }) => ({
   plugins: [react(), contentSecurityPolicy(mode)],
-  server: { port: 5199, strictPort: true },
-  preview: { port: 5199, strictPort: true }
+  server: { port: 5199, strictPort: true, headers: frameHeaders },
+  preview: { port: 5199, strictPort: true, headers: frameHeaders }
 }));

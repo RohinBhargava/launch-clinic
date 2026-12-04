@@ -4,6 +4,8 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
+import { TenantRetentionService } from '@launch-clinic/core';
+
 import {
   getAuthorizationScope,
   type AuthorizationPayload
@@ -30,14 +32,16 @@ import {
   ComplianceDataService,
   createConfigInjector,
   getEnvVar,
-  Lifetime,
-  RetentionService
+  Lifetime
 } from '@forklaunch/core/services';
 import { wrapEmWithTenantContext } from '@forklaunch/core/persistence';
 import { ForkOptions } from '@mikro-orm/core';
 import { EntityManager, MikroORM } from '@mikro-orm/postgresql';
 import { betterAuth } from 'better-auth';
-import { createAuthEncryptionOrm } from './domain/utils/authEncryptionPolicy.util';
+import {
+  AUTH_ENCRYPTION_CONTEXT,
+  createAuthEncryptionOrm
+} from './domain/utils/authEncryptionPolicy.util';
 import { BetterAuth, betterAuthConfig } from './auth';
 import { SurfacingService } from './domain/services/surfacing.service';
 import mikroOrmOptionsConfig from './mikro-orm.config';
@@ -261,9 +265,10 @@ const expressApplicationOptions = serviceDependencies.chain({
   },
   RetentionService: {
     lifetime: Lifetime.Singleton,
-    type: RetentionService,
+    type: TenantRetentionService,
+    // Every IAM row is sealed under the identity-service context.
     factory: ({ Orm, OtelCollector }) =>
-      new RetentionService(Orm, OtelCollector)
+      new TenantRetentionService(Orm, OtelCollector, { kind: 'fixed', tenantIds: [AUTH_ENCRYPTION_CONTEXT] })
   }
 });
 

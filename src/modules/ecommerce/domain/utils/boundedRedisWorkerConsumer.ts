@@ -9,7 +9,8 @@ import type { RedisWorkerOptions } from '@forklaunch/implementation-worker-redis
 import {
   MAX_CONSECUTIVE_POLL_FAILURES,
   pollRetryDelayMs,
-  safeErrorFields
+  safeErrorFields,
+  isTransientPollError
 } from '@launch-clinic/monitoring';
 
 type PollLogger = {
@@ -192,9 +193,17 @@ export class BoundedRedisWorkerConsumer<
             consecutiveFailures: this.consecutiveFailures,
             ...safeErrorFields(error)
           });
-          if (this.consecutiveFailures >= MAX_CONSECUTIVE_POLL_FAILURES) {
+          const transient = isTransientPollError(error);
+          if (
+            !transient ||
+            this.consecutiveFailures >= MAX_CONSECUTIVE_POLL_FAILURES
+          ) {
+            // A failure that is not transient fails the same way every time:
+            // stop now rather than retry it.
             this.logger.error(
-              'Order event worker giving up after repeated poll failures',
+              transient
+                ? 'Order event worker giving up after repeated poll failures'
+                : 'Order event worker stopping on a failure a retry cannot fix',
               {
                 queue: this.queueName,
                 consecutiveFailures: this.consecutiveFailures

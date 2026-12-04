@@ -18,7 +18,7 @@ overrides:
   '@forklaunch/better-auth-mikro-orm-fork': 0.5.12
   '@forklaunch/bunrun': 1.2.27
   '@forklaunch/common': 2.0.0
-  '@forklaunch/core': 4.1.1
+  '@forklaunch/core': 4.6.0
   '@forklaunch/express': 2.2.1
   '@forklaunch/hyper-express': 2.2.1
   '@forklaunch/implementation-billing-base': 2.0.1

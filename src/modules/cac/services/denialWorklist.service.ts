@@ -26,6 +26,19 @@ export interface DenialListFilter {
   after?: string;
 }
 
+// The columns the worklist list and resolve paths return. The message and
+// code (encrypted PHI text) are read only when a single denial is opened.
+export const DENIAL_SUMMARY_FIELDS = [
+  'id',
+  'createdAt',
+  'claim',
+  'carcCode',
+  'category',
+  'chargeLine',
+  'worklistStatus',
+  'resolvedAt'
+] as const;
+
 export const DEFAULT_DENIAL_PAGE_SIZE = 50;
 export const MAX_DENIAL_PAGE_SIZE = 100;
 export const MAX_DENIAL_OFFSET = 1000;
@@ -45,7 +58,7 @@ export class DenialWorklistService {
     organizationId: string,
     filter?: DenialListFilter,
     actorId?: string
-  ): Promise<Denial[]> {
+  ) {
     const where: FilterQuery<Denial> & {
       organizationId: string;
       claim?: string;
@@ -80,6 +93,7 @@ export class DenialWorklistService {
       }
     }
     const denials = await this.em.find(Denial, where, {
+      fields: DENIAL_SUMMARY_FIELDS,
       orderBy: { createdAt: 'desc', id: 'desc' },
       limit,
       offset
@@ -121,8 +135,12 @@ export class DenialWorklistService {
     organizationId: string,
     id: string,
     actorId?: string
-  ): Promise<Denial | null> {
-    const denial = await this.em.findOne(Denial, { id, organizationId });
+  ) {
+    const denial = await this.em.findOne(
+      Denial,
+      { id, organizationId },
+      { fields: DENIAL_SUMMARY_FIELDS }
+    );
     if (!denial) return null;
     if (actorId) {
       recordPhiAudit(this.em, {
