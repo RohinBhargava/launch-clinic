@@ -321,6 +321,38 @@ describe('demo sandboxes (IAM)', () => {
     expect(await sessionOf(cookie)).toBeNull();
   });
 
+  it('the demo reset puts a changed role back, and the role change is in the audit trail', async () => {
+    Object.assign(process.env, {
+      DEMO_MAPLE_PASSWORD: 'first-maple-password',
+      DEMO_HARBOR_PASSWORD: 'first-harbor-password',
+      DEMO_BOTH_PASSWORD: 'first-both-password'
+    });
+    const { DemoSeedService, DEMO_SEED_ACTOR } =
+      await import('../domain/services/demoSeed.service');
+    await new DemoSeedService(auth).seed();
+    const connection = orm!.em.fork().getConnection();
+    const [member] = (await connection.execute(
+      `select "id"::text as id, "role" from "member" order by "created_at" limit 1`
+    )) as Array<{ id: string; role: string }>;
+    await connection.execute(`update "member" set "role" = 'viewer' where "id" = ?`, [
+      member.id
+    ]);
+    await new DemoSeedService(auth).seed();
+    const [restored] = (await connection.execute(
+      `select "role" from "member" where "id" = ?`,
+      [member.id]
+    )) as Array<{ role: string }>;
+    expect(restored.role).toBe(member.role);
+    const events = (await connection.execute(
+      `select "actor_id", "changed_fields" from "identity_audit_event" where "entity_type" = 'Member' and "record_id" = ? and "action" = 'update'`,
+      [member.id]
+    )) as Array<{ actor_id: string; changed_fields: string[] }>;
+    expect(events).toContainEqual(
+      expect.objectContaining({ actor_id: DEMO_SEED_ACTOR })
+    );
+    expect(events.at(-1)?.changed_fields).toContain('role');
+  });
+
   it('limits how many sandboxes one visitor starts in an hour', async () => {
     const sandboxes = service({ perClientPerHour: 2 });
     await sandboxes.start({ role: 'maple', clientAddress: '198.51.100.7' });

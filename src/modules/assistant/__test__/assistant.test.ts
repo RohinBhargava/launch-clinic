@@ -177,6 +177,15 @@ describe('Assistant Routes E2E Tests', () => {
           `select "id" from "assistant_record" where "user_id" = 'retention-user'`
         )) as Array<{ id: string }>;
       expect(left.map((row) => row.id)).toEqual([recent.id]);
+      // The retention delete is in the audit trail, and so is each create.
+      const events = (await orm.em
+        .getConnection()
+        .execute(
+          `select "action", "record_id" from "phi_audit_event" where "entity_type" = 'AssistantRecord' and "record_id" in (?, ?)`,
+          [old.id, recent.id]
+        )) as Array<{ action: string; record_id: string }>;
+      expect(events).toContainEqual({ action: 'delete', record_id: old.id });
+      expect(events).toContainEqual({ action: 'create', record_id: recent.id });
     });
   });
 });

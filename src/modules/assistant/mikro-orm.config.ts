@@ -4,6 +4,7 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
+import { PhiAuditSubscriber } from './domain/utils/phiAuditSubscriber';
 import {
   DATABASE_ACQUIRE_TIMEOUT_MS,
   DATABASE_POOL,
@@ -130,6 +131,8 @@ const mikroOrmOptionsConfig = defineConfig({
   >[0]['entities'],
   debug: validConfigInjector.resolve(tokens.NODE_ENV) === 'development',
   extensions: [Migrator],
+  // Every write of a record holding protected data is audited in its own flush.
+  subscribers: [new PhiAuditSubscriber()],
   discovery: {
     getMappedType(type: string, platform: Platform) {
       // override the mapping for string properties only

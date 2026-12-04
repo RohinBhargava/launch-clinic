@@ -79,6 +79,7 @@ export class TenantRetentionService<
     orm: RetentionOrm,
     otel: OpenTelemetryCollector<M>,
     private readonly tenants: RetentionTenants,
+    private readonly scope: RetentionScope = {},
     private readonly listOrganizations: (
       orm: RetentionOrm
     ) => Promise<string[]> = organizationsWithRetainedRows
@@ -104,6 +105,7 @@ export class TenantRetentionService<
     // The base class calls back into enforce() once per tenant with
     // `tenantIds` set (or explicitly cleared inside a bound context).
     if (options && 'tenantIds' in options) return super.enforce(options);
+    const entities = this.entities(options?.entities);
     const tenantIds = await this.tenantIds();
     if (tenantIds.length === 0) {
       return {
@@ -115,9 +117,28 @@ export class TenantRetentionService<
         durationMs: 0
       };
     }
-    return super.enforce({ ...options, tenantIds });
+    return super.enforce({ ...options, entities, tenantIds });
+  }
+
+  /** The entities this service enforces: `only`, or every policy but `except`. */
+  private entities(requested?: string[]): string[] {
+    const all = [...getAllRetentionPolicies().keys()];
+    return (requested ?? this.scope.only ?? all).filter(
+      (name) =>
+        all.includes(name) &&
+        (!this.scope.only || this.scope.only.includes(name)) &&
+        !(this.scope.except ?? []).includes(name)
+    );
   }
 }
+
+/**
+ * Which retained entities a retention service enforces. Audit tables refuse
+ * every delete from the application's own database login, so their
+ * retention is enforced by a separate service connected as the archiver
+ * login (`only`), and the application's service leaves them out (`except`).
+ */
+export type RetentionScope = { only?: string[]; except?: string[] };
 
 /**
  * An ORM whose forks see only the rows of the tenant whose encryption context
@@ -157,6 +178,13 @@ export async function runScheduledRetention<M extends MetricsDefinition>(
     service: string;
     timeoutMs?: number;
     exit?: (code: number) => void;
+    /**
+     * Audit-table retention, run as the archiver database login: the only
+     * login the audit tables' triggers let delete a row (and only once it is
+     * past its retention period). Left out when that login is not configured;
+     * the rows then stay.
+     */
+    archive?: { orm: AnyMikroORM; service: RetentionService<M> };
   }
 ): Promise<void> {
   const exit = options.exit ?? ((code: number) => process.exit(code));
@@ -164,16 +192,25 @@ export async function runScheduledRetention<M extends MetricsDefinition>(
   try {
     await runMigrationsWithLock(orm as never, {
       lockName: `${options.service}:retention`,
-      run: () =>
-        runRetentionEnforcement(service, otel, {
-          timeoutMs: options.timeoutMs,
-          exit: (result) => {
-            // A hung run is stopped where it stands; otherwise the lock is
-            // released by the commit before the process exits.
-            if (result === TIMED_OUT) exit(result);
-            code = result;
-          }
-        })
+      run: async () => {
+        const pass = (one: RetentionService<M>) =>
+          runRetentionEnforcement(one, otel, {
+            timeoutMs: options.timeoutMs,
+            exit: (result) => {
+              // A hung run is stopped where it stands; otherwise the lock is
+              // released by the commit before the process exits.
+              if (result === TIMED_OUT) exit(result);
+              code = Math.max(code === -1 ? 0 : code, result);
+            }
+          });
+        code = -1;
+        await pass(service);
+        if (options.archive) await pass(options.archive.service);
+        else
+          otel.info('[RetentionEnforcement] No archiver login; audit tables kept', {
+            service: options.service
+          });
+      }
     });
   } catch (error) {
     otel.error('[RetentionEnforcement] Run failed', {
@@ -183,12 +220,24 @@ export async function runScheduledRetention<M extends MetricsDefinition>(
     });
     code = 1;
   } finally {
-    await orm.close().catch((error: unknown) =>
+    if (code === -1) code = 1;
+    const closeFailed = (error: unknown) =>
       otel.warn('[RetentionEnforcement] Close failed', {
         service: options.service,
-        'error.message': error instanceof Error ? error.message : String(error)
-      })
-    );
+        'error.message': error instanceof Error ? error.message : String(error),
+        'error.stack': error instanceof Error ? error.stack : undefined
+      });
+    if (options.archive) await options.archive.orm.close().catch(closeFailed);
+    await orm.close().catch(closeFailed);
     exit(code);
   }
+}
+
+/** The audit tables' archiver login, when the deployment configures one. */
+export function archiverCredentials(
+  env: Record<string, string | undefined> = process.env
+): { user: string; password: string } | undefined {
+  const user = env.PHI_AUDIT_ARCHIVER_DB_USER;
+  const password = env.PHI_AUDIT_ARCHIVER_DB_PASSWORD;
+  return user && password ? { user, password } : undefined;
 }

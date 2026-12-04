@@ -222,7 +222,7 @@ async function processOrderEvent(
 const processFailures: WorkerFailureHandler<OrderEventRecord> = async (
   events
 ) => {
-  if (events.length > 0) await drainParkedDeadLetters().catch(() => 0);
+  if (events.length > 0) await drainParkedDeadLetters().catch(drainFailed);
   for (const event of events) {
     // Not re-queued: either the failure is not transient, or the retries ran out.
     const exhausted = !shouldRequeue(event.value, event.error);
@@ -319,6 +319,18 @@ async function parkDeadLetteredEvent(event: OrderEventRecord): Promise<void> {
 }
 
 /** Moves parked exhausted events into the failed set (for inspection and replay). */
+/**
+ * A failed drain leaves the parked events where they are (in Redis) for the
+ * next drain; the failure itself is logged so it is seen.
+ */
+function drainFailed(error: unknown): number {
+  openTelemetryCollector.error('Parked dead-lettered order events could not be moved', {
+    queue: PARKED_DEAD_LETTER_QUEUE,
+    ...errorFields(error)
+  });
+  return 0;
+}
+
 export async function drainParkedDeadLetters(): Promise<number> {
   let moved = 0;
   for (;;) {
@@ -367,7 +379,7 @@ const orderEventConsumerFactory = ci.resolve(tokens.OrderEventConsumer);
 const consumer = orderEventConsumerFactory(processOrderEvents, processFailures);
 
 void drainParkedDeadLetters()
-  .catch(() => 0)
+  .catch(drainFailed)
   .then(() => consumer.start());
 openTelemetryCollector.info(
   'Ecommerce worker started, consuming order-events queue'

@@ -62,6 +62,17 @@ item says what to do and what it unlocks.
     (`evidence.forklaunch.com`). If `EVIDENCE_MCP_URL` points elsewhere, add
     that host to the list (after confirming the BAA covers it); until then
     the assistant runs without evidence tools and logs why.
+12. **Audit archiver login (cac and visits databases).** The audit tables
+    (`phi_audit_event`, `phi_record_history`) refuse every delete from the
+    application's own login. Rows past six years can be deleted only by a
+    login in the `phi_audit_archiver` group (the cac and visits migrations
+    create the group when the migration login may create roles; otherwise
+    create it: `create role phi_audit_archiver nologin`). Create a separate
+    login in that group with `select, delete` on those two tables, store its
+    name and password as `PHI_AUDIT_ARCHIVER_DB_USER` and
+    `PHI_AUDIT_ARCHIVER_DB_PASSWORD` on the cac and visits retention tasks
+    only (never the services), and the daily retention run disposes of rows
+    past six years with it. Without it those rows are simply kept.
 
 ## Policies to decide
 
@@ -112,8 +123,16 @@ item says what to do and what it unlocks.
   regenerated until the exporter accepts framework routers in that spot.
 - Website hosting gives an app no way to send response headers, and a
   `<meta>` content security policy cannot carry `frame-ancestors`, so the
-  website cannot forbid framing until the platform's website hosting accepts
-  a headers contract.
+  website cannot forbid framing at the header level. The platform change:
+  the CloudFront `ResponseHeadersPolicy` in forklaunch-platform
+  `src/modules/deployment-agent-worker/domain/services/templates/website.pulumi.ts`
+  (`websiteResponseHeaders`) sets nosniff, referrer policy and HSTS only. Add
+  `securityHeadersConfig.frameOptions: { frameOption: 'DENY', override: false }`
+  (or `SAMEORIGIN`), ideally opt-in per app from `.forklaunch-website.json`
+  (for example `{"version":1,"frameOptions":"DENY"}`) since some apps are
+  meant to be embedded, plus a `contentSecurityPolicy` with
+  `frame-ancestors 'none'` when set. Until then `apps/web/src/frameGuard.ts`
+  refuses to render the app inside a frame.
 - The framework creates its OpenTelemetry HTTP instrumentation internally,
   so the app cannot drop query strings or token-bearing paths
   (`/reset-password/:token`) from span attributes.
