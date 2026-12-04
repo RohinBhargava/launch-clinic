@@ -4,6 +4,7 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
+import { storeTenantOf } from '../../persistence/storeTenant';
 import { schemaValidator } from '../../schema';
 import { requestMapper, responseMapper } from '@forklaunch/core/mappers';
 import { OrderStatus, PaymentStatus } from '@forklaunch/interfaces-ecommerce/types';
@@ -25,6 +26,7 @@ export const CreatePaymentMapper = requestMapper({
       paymentIntent: Stripe.PaymentIntent | PaypalOrder
     ) => {
       return em.create(Payment, {
+        organizationId: storeTenantOf(em),
         orderId: dto.orderId,
         amountCents: dto.amountCents,
         currency: dto.currency,
