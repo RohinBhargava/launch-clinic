@@ -4,6 +4,7 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
+import { storeTenantOf } from '../../persistence/storeTenant';
 import { schemaValidator } from '../../schema';
 import { requestMapper, responseMapper } from '@forklaunch/core/mappers';
 import { EntityManager } from '@mikro-orm/core';
@@ -17,6 +18,7 @@ export const CreateCartMapper = requestMapper({
   mapperDefinition: {
     toEntity: async (dto, em: EntityManager) => {
       return em.create(Cart, {
+        organizationId: storeTenantOf(em),
         customerId: dto.customerId ?? null,
         status: 'open',
         items: []
@@ -46,7 +48,7 @@ export const CartMapper = responseMapper({
   mapperDefinition: {
     toDto: async (entity) => ({
       id: entity.id,
-      customerId: entity.customerId ?? undefined,
+      customerId: entity.customerId?.deanon ?? undefined,
       status: entity.status,
       items: entity.items
     })

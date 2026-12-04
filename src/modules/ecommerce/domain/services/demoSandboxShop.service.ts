@@ -1,5 +1,6 @@
 import { purgeRows, type PurgeCounts } from '@launch-clinic/core';
 import type { EntityManager } from '@mikro-orm/core';
+import { Cart } from '../../persistence/entities/cart.entity';
 import { Order } from '../../persistence/entities/order.entity';
 
 /**
@@ -15,13 +16,19 @@ export async function purgeSandboxShoppers(
   userIds: string[]
 ): Promise<PurgeCounts> {
   if (!userIds.length) return {};
-  const orders = await em.find(
-    Order,
-    { customerId: { $in: userIds } },
-    { fields: ['id'] }
-  );
+  // The shopper id is sealed: rows are found by its blind index (an ORM
+  // query), then deleted by their own ids.
+  const [orders, carts] = await Promise.all([
+    em.find(Order, { customerId: { $in: userIds } }, { fields: ['id'] }),
+    em.find(Cart, { customerId: { $in: userIds } }, { fields: ['id'] })
+  ]);
+  const orderIds = orders.map((order) => order.id);
   return purgeRows({ shared: em }, [
-    { property: 'orderId', values: orders.map((order) => order.id) },
-    { property: 'customerId', values: userIds }
+    { property: 'orderId', values: orderIds },
+    {
+      property: 'id',
+      values: [...carts.map((cart) => cart.id), ...orderIds],
+      only: ['Cart', 'Order']
+    }
   ]);
 }

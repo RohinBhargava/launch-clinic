@@ -5,6 +5,7 @@
  */
 
 import { sqlBaseProperties } from '@launch-clinic/core';
+import { storeTenantColumn } from '../storeTenant';
 import {
   OrderItemDto,
   OrderStatus,
@@ -28,7 +29,15 @@ export const Order = defineComplianceEntity({
   },
   properties: {
     ...sqlBaseProperties,
-    customerId: fp.string().nullable().compliance('none'),
+    organizationId: storeTenantColumn(),
+    // The shopper (their user id): personal data, sealed at rest, found by
+    // its blind index (customer_id_sealed_idx). The plaintext customer_id
+    // column is the previous release's until the contract step drops it.
+    customerId: fp
+      .string()
+      .nullable()
+      .fieldName('customer_id_sealed')
+      .compliance('pii', { queryable: true }),
     // Set only for orders created via the checkout endpoint (see
     // checkout.controller.ts) — null for orders created directly through
     // order.controller.ts's own createOrder. It's how checkout recognizes
@@ -44,9 +53,10 @@ export const Order = defineComplianceEntity({
     // order/payment. See checkout.controller.ts's handling of the
     // resulting UniqueConstraintViolationException.
     cartId: fp.string().nullable().index().compliance('none'),
-    // The Idempotency-Key a caller of POST /order sent. Unique, so a retried
-    // create returns the order the first attempt made instead of a second one.
-    idempotencyKey: fp.string().nullable().unique().compliance('none'),
+    // The Idempotency-Key a caller of POST /order sent. Unique per tenant, so
+    // a retried create returns the order the first attempt made instead of a
+    // second one.
+    idempotencyKey: fp.string().nullable().compliance('none'),
     status: fp.enum(() => OrderStatus).compliance('none'),
     items: fp.json<OrderItemDto[]>().compliance('none'),
     // A name + street address is real PII — tagged 'pii' (not 'none') so
@@ -68,10 +78,18 @@ export const Order = defineComplianceEntity({
     totalCents: fp.integer().compliance('none')
   },
   indexes: [
-    { properties: ['customerId', 'createdAt'] },
+    {
+      name: 'order_organization_id_customer_id_sealed_idx_created_at_index',
+      expression: (_columns, table, indexName) =>
+        raw(
+          `create index ?? on ?? ("organization_id", "customer_id_sealed_idx", "created_at")`,
+          [indexName, table]
+        )
+    },
     { properties: ['createdAt'] }
   ],
   uniques: [
+    { properties: ['organizationId', 'idempotencyKey'] },
     {
       name: 'order_cart_id_pending_unique',
       // A partial unique index, not a plain `properties: ['cartId']`

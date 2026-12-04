@@ -4,6 +4,7 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
+import { storeTenantOf } from '../../persistence/storeTenant';
 import { schemaValidator } from '../../schema';
 import { requestMapper, responseMapper } from '@forklaunch/core/mappers';
 import { OrderStatus } from '@forklaunch/interfaces-ecommerce/types';
@@ -36,6 +37,7 @@ export const CreateOrderMapper = requestMapper({
     toEntity: async (dto, em: EntityManager, ...args: unknown[]) => {
       const cartId = typeof args[0] === 'string' ? args[0] : undefined;
       return em.create(Order, {
+        organizationId: storeTenantOf(em),
         customerId: dto.customerId ?? null,
         cartId: cartId ?? null,
         status: OrderStatus.PENDING,
@@ -74,7 +76,7 @@ export const OrderMapper = responseMapper({
   mapperDefinition: {
     toDto: async (entity) => ({
       id: entity.id,
-      customerId: entity.customerId ?? undefined,
+      customerId: entity.customerId?.deanon ?? undefined,
       status: entity.status,
       items: entity.items,
       shippingAddress: entity.shippingAddress.deanon,

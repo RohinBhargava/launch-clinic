@@ -4,12 +4,16 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
+import type {
+  BaseCartEntities,
+  BaseOrderEntities,
+  CartMappers,
+  OrderMappers
+} from '@forklaunch/implementation-ecommerce-base/types';
 import { SchemaValidator } from '../../schema';
 import { Schema } from '@forklaunch/validator';
 import {
-  Cart,
   Inventory,
-  Order,
   Payment,
   Product,
   Variant
@@ -96,11 +100,13 @@ export type InventoryDtoTypes = {
 };
 
 // cart
-export type CartMapperTypes = {
-  CartMapper: typeof Cart;
-  CreateCartMapper: typeof Cart;
-  UpdateCartMapper: typeof Cart;
-};
+// The base cart and order services are typed against the blueprint's own
+// entities, whose customerId is a plain string. This app seals the shopper's
+// id (customerId is pii, read through .deanon in the mappers), and the base
+// services never read or write customerId themselves: only these mappers do.
+// So the services are typed with the blueprint's entity shapes and given the
+// app's mappers through mappersFor() in registrations.ts.
+export type CartMapperTypes = BaseCartEntities;
 export type CartDtoTypes = {
   CartMapper: Schema<typeof CartMapper.schema, SchemaValidator>;
   CreateCartMapper: Schema<typeof CreateCartMapper.schema, SchemaValidator>;
@@ -108,11 +114,7 @@ export type CartDtoTypes = {
 };
 
 // order
-export type OrderMapperTypes = {
-  OrderMapper: typeof Order;
-  CreateOrderMapper: typeof Order;
-  UpdateOrderMapper: typeof Order;
-};
+export type OrderMapperTypes = BaseOrderEntities;
 export type OrderDtoTypes = {
   OrderMapper: Schema<typeof OrderMapper.schema, SchemaValidator>;
   CreateOrderMapper: Schema<typeof CreateOrderMapper.schema, SchemaValidator>;
@@ -151,3 +153,16 @@ export type {
 // PaypalPaymentService's constructor generics.
 export type { StripePaymentMappers } from '@forklaunch/implementation-ecommerce-stripe/types';
 export type { PaypalPaymentMappers } from '@forklaunch/implementation-ecommerce-paypal/types';
+/** The app's cart mappers, as the base cart service's mapper type. */
+export const cartMappersFor = (mappers: {
+  CartMapper: typeof CartMapper;
+  CreateCartMapper: typeof CreateCartMapper;
+  UpdateCartMapper: typeof UpdateCartMapper;
+}) => mappers as unknown as CartMappers<CartMapperTypes, CartDtoTypes>;
+
+/** The app's order mappers, as the base order service's mapper type. */
+export const orderMappersFor = (mappers: {
+  OrderMapper: typeof OrderMapper;
+  CreateOrderMapper: typeof CreateOrderMapper;
+  UpdateOrderMapper: typeof UpdateOrderMapper;
+}) => mappers as unknown as OrderMappers<OrderMapperTypes, OrderDtoTypes>;
