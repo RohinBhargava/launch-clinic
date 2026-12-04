@@ -65,7 +65,7 @@
     "@types/jest": "^30.0.0",
     "@types/qs": "^6.15.1",
     "@types/uuid": "^11.0.0",
-    "oxlint": "^1.89.0",
+    "oxlint": "^1.96.0",
     "oxlint-tsgolint": "^7.0.2004",
     "prettier": "^3.10.1",
     "tsx": "^4.23.15",
