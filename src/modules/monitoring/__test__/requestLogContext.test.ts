@@ -20,12 +20,12 @@ describe('every log line carries the request id', () => {
       span({ 'correlation.id': 'req-123' })
     );
     const info = vi.fn();
-    withRequestContext({ info }).info('Building claim', { encounterId: 'e1' });
+    withRequestContext({ info }).info('Building claim', { encounterRef: 'e1' });
     expect(info).toHaveBeenCalledWith('Building claim', {
       'correlation.id': 'req-123',
       trace_id: '0af7651916cd43dd8448eb211c80319c',
       span_id: 'b7ad6b7169203331',
-      encounterId: 'e1'
+      encounterRef: 'e1'
     });
   });
 

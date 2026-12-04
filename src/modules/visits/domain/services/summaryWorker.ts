@@ -4,7 +4,8 @@ import {
   runJobInTraceContext,
   safeErrorFields,
   MAX_CONSECUTIVE_POLL_FAILURES,
-  pollRetryDelayMs
+  pollRetryDelayMs,
+  isTransientPollError
 } from '@launch-clinic/monitoring';
 import {
   getSuperAdminContext,
@@ -200,9 +201,14 @@ export function startSummaryWorker(
           consecutiveFailures: failures,
           ...safeErrorFields(error)
         });
-        if (failures >= MAX_CONSECUTIVE_POLL_FAILURES) {
+        const transient = isTransientPollError(error);
+        if (!transient || failures >= MAX_CONSECUTIVE_POLL_FAILURES) {
+          // A failure that is not transient fails the same way every time:
+          // stop now rather than retry it.
           options.logger.error(
-            'Summary worker giving up after repeated poll failures',
+            transient
+              ? 'Summary worker giving up after repeated poll failures'
+              : 'Summary worker stopping on a failure a retry cannot fix',
             {
               queue: QUEUE,
               consecutiveFailures: failures

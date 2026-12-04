@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AgentError,
   defineAgent,
+  InMemoryApprovalStore,
   type AgentToolContext,
   type ToolSource
 } from '@forklaunch/core/agent';
@@ -188,6 +189,7 @@ function buildAssistant(turns: ModelTurn[]) {
     streaming: false,
     continuationSecret: 'test-secret',
     client: model.client,
+    approvals: { store: new InMemoryApprovalStore() },
     sources: toolSources({ fetch: visits.fetch })
   });
   return { agent, visits, model };
@@ -293,6 +295,24 @@ describe('front-desk assistant: ask before acting', () => {
       tool_call_id: 'call_1',
       content: JSON.stringify({ id: VISIT_ID, status: 'cancelled' })
     });
+  });
+
+  it('runs an approved action once, even if the approval is sent again', async () => {
+    const { agent, visits } = buildAssistant([
+      cancelVisit,
+      { say: 'The visit is cancelled.' },
+      { say: 'The visit is cancelled.' }
+    ]);
+    const paused = await agent.run(
+      { task: `Cancel visit ${VISIT_ID}` },
+      user('ana')
+    );
+    const continuation = paused.approval!.continuation;
+    await agent.run({ continuation, decision: 'approve' }, user('ana'));
+    await expect(
+      agent.run({ continuation, decision: 'approve' }, user('ana'))
+    ).rejects.toBeInstanceOf(AgentError);
+    expect(visits.calls).toHaveLength(1);
   });
 
   it('does not cancel when the user declines', async () => {

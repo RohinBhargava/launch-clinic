@@ -169,6 +169,7 @@ export function createAuthCallbackHandlers({
       headers: { 'Content-Type': 'application/json' },
       body: ${scriptJson(JSON.stringify(body))},
       credentials: 'include',
+      signal: AbortSignal.timeout(15000),
     })
     .then(function(r) { return r.json(); })
     .then(function(data) {

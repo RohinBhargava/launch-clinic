@@ -4,6 +4,8 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
+import { TenantRetentionService } from '@launch-clinic/core';
+
 import {
   number,
   optional,
@@ -37,8 +39,7 @@ import {
   ComplianceDataService,
   createConfigInjector,
   getEnvVar,
-  Lifetime,
-  RetentionService
+  Lifetime
 } from '@forklaunch/core/services';
 import {
   BaseCartService,
@@ -427,9 +428,10 @@ const runtimeDependencies = environmentConfig.chain({
   },
   RetentionService: {
     lifetime: Lifetime.Singleton,
-    type: RetentionService,
+    type: TenantRetentionService,
+    // Every shop row is sealed under the store context.
     factory: ({ Orm, OtelCollector }) =>
-      new RetentionService(Orm, OtelCollector)
+      new TenantRetentionService(Orm, OtelCollector, { kind: 'fixed', tenantIds: [STORE_ENCRYPTION_TENANT] })
   },
   ComplianceDataService: {
     lifetime: Lifetime.Singleton,

@@ -128,8 +128,17 @@ describe('Internal Routes E2E Tests', () => {
       expect(swept.status).toBe(200);
       expect(swept.body).toEqual({ due: 2, queued: 2, skipped: false });
       expect(stubs.enqueue.mock.calls.map(([job]) => job)).toEqual([
-        { visitId: soonA.id, organizationId: CLINIC_A },
-        { visitId: soonB.id, organizationId: CLINIC_B }
+        {
+          visitId: soonA.id,
+          organizationId: CLINIC_A,
+          // A retried sweep names the same reminder, so it is queued once.
+          idempotencyKey: expect.stringMatching(`^sweep:${soonA.id}:`)
+        },
+        {
+          visitId: soonB.id,
+          organizationId: CLINIC_B,
+          idempotencyKey: expect.stringMatching(`^sweep:${soonB.id}:`)
+        }
       ]);
     });
 

@@ -9,8 +9,10 @@ import {
   type PurgeCounts
 } from '@launch-clinic/core';
 import { EntityManager } from '@mikro-orm/core';
-import { Metrics, safeErrorFields } from '@launch-clinic/monitoring';
+import { Metrics, safeErrorFields, recordRef } from '@launch-clinic/monitoring';
 import { applyDemoData } from '../../persistence/demoData';
+import { eraseClinicHistory } from '../utils/subjectErasure.util';
+import { SYSTEM_ACTOR } from '../utils/phiAuditSubscriber';
 import { buildSeedClinics, type SeedClinic } from '../../persistence/seed.data';
 
 // Public demo sandboxes, the visits half (IAM makes them; see
@@ -100,7 +102,7 @@ export class DemoSandboxService {
       result.visitsCreated += written.visitsCreated;
     }
     this.openTelemetryCollector.info('Demo sandbox seeded', {
-      sandboxId: input.sandboxId,
+      sandboxRef: recordRef(input.sandboxId),
       patients: result.patientsCreated,
       visits: result.visitsCreated
     });
@@ -111,10 +113,21 @@ export class DemoSandboxService {
   };
 
   /** This service's rows for some clinics. Each organization is bound as the tenant. */
-  purgeLocal = (organizationIds: string[]) =>
-    purgeRows({ forTenant: this.entityManagerFor }, [
+  purgeLocal = async (organizationIds: string[]): Promise<PurgeCounts> => {
+    // The record history refuses a delete without its audit event, so it is
+    // deleted the way an erasure deletes it; the audit trail itself stays.
+    let history = 0;
+    for (const organizationId of organizationIds)
+      history += await eraseClinicHistory(
+        this.entityManagerFor(organizationId),
+        organizationId,
+        SYSTEM_ACTOR
+      );
+    const counts = await purgeRows({ forTenant: this.entityManagerFor }, [
       { property: 'organizationId', values: organizationIds, tenant: true }
     ]);
+    return { ...counts, phi_record_history: history };
+  };
 
   /**
    * The sweep, one at a time: a call that arrives while another sweep is

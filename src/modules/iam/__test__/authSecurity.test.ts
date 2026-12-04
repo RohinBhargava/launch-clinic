@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { APIError } from 'better-auth/api';
+import { recordRef } from '@launch-clinic/monitoring';
 import {
   accountFingerprint,
   securityEventFor,
@@ -57,7 +58,8 @@ describe('auth security events', () => {
       context: { returned: { status: true }, options, session: { user: { id: 'u1' } } }
     });
     expect(event?.type).toBe('auth.profile_updated');
-    expect(event?.attributes['auth.actor_user_id']).toBe('u1');
+    expect(event?.attributes['auth.actor_user_ref']).toBe(recordRef('u1'));
+    expect(JSON.stringify(event)).not.toContain('"u1"');
     expect(event?.attributes['auth.changed_fields']).toBe('image,name');
     expect(JSON.stringify(event)).not.toContain('Lovelace');
   });

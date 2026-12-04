@@ -19,7 +19,7 @@ import { OrderStatus } from '@forklaunch/interfaces-ecommerce/types';
 import { IllegalOrderTransitionError } from '@forklaunch/implementation-ecommerce-base/services';
 import { UniqueConstraintViolationException } from '@mikro-orm/core';
 import { ci, tokens } from '../../bootstrapper';
-import { captureJobTraceContext } from '@launch-clinic/monitoring';
+import { captureJobTraceContext, recordRef } from '@launch-clinic/monitoring';
 import { Order } from '../../persistence/entities/order.entity';
 import { errorFields } from '../../domain/utils/errorFields.util';
 import {
@@ -177,7 +177,7 @@ export const transitionOrder = handlers.put(
       // service fault from every dashboard that watches for them.
       if (error instanceof IllegalOrderTransitionError) {
         openTelemetryCollector.warn('Illegal order transition', {
-          orderId: req.params.id,
+          orderRef: recordRef(req.params.id),
           to: req.body.to,
           ...errorFields(error)
         });

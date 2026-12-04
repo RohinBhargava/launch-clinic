@@ -22,7 +22,8 @@ import {
 import { ci, tokens } from '../../bootstrapper';
 import {
   captureJobTraceContext,
-  recordBusinessEvent
+  recordBusinessEvent,
+  recordRef
 } from '@launch-clinic/monitoring';
 import { errorFields } from '../../domain/utils/errorFields.util';
 
@@ -59,7 +60,7 @@ export async function transitionOrderToPaid(orderId: string): Promise<void> {
   if (before.status !== OrderStatus.PENDING) {
     openTelemetryCollector.info(
       'Order already past pending — payment-succeeded webhook is a no-op for order state',
-      { orderId, status: before.status }
+      { orderRef: recordRef(orderId), status: before.status }
     );
     return;
   }
@@ -111,7 +112,7 @@ export async function transitionOrderToPaid(orderId: string): Promise<void> {
   } catch (error) {
     openTelemetryCollector.error(
       'Cart could not be cleared after the order was paid — order and payment both succeeded, continuing',
-      { orderId: updated.id, ...errorFields(error) }
+      { orderRef: recordRef(updated.id), ...errorFields(error) }
     );
   }
 }
@@ -142,8 +143,8 @@ export async function handleStripePaymentSucceeded(
     openTelemetryCollector.error(
       'Stripe webhook amount/currency mismatch — payment record does not match provider event; order NOT transitioned',
       {
-        paymentId: payment.id,
-        orderId: payment.orderId,
+        paymentRef: recordRef(payment.id),
+        orderRef: recordRef(payment.orderId),
         amountMatches: payment.amountCents === paymentIntent.amount,
         currencyMatches: payment.currency === paymentIntent.currency
       }
@@ -167,7 +168,7 @@ export async function handleStripePaymentFailed(
   // matching decision on the checkout-time failure path.
   openTelemetryCollector.warn(
     'Stripe payment failed — order left pending for a possible retry',
-    { paymentId: payment.id, orderId: payment.orderId }
+    { paymentRef: recordRef(payment.id), orderRef: recordRef(payment.orderId) }
   );
 }
 
@@ -265,7 +266,7 @@ export const handleStripeWebhook = handlers.post(
       // them after the wrong thing. A 5xx points them at our logs.
       openTelemetryCollector.error('Stripe webhook handling failed', {
         provider: 'stripe',
-        eventId: event.id,
+        eventRef: recordRef(event.id),
         eventType: event.type,
         ...errorFields(error)
       });
@@ -287,7 +288,7 @@ async function handlePaypalOrderApproved(
   if (!providerRef) {
     openTelemetryCollector.error(
       'PayPal CHECKOUT.ORDER.APPROVED event missing resource.id — cannot resolve payment',
-      { eventId: event.id }
+      { eventRef: recordRef(event.id) }
     );
     return;
   }
@@ -320,8 +321,8 @@ async function handlePaypalOrderApproved(
     openTelemetryCollector.error(
       'PayPal webhook amount/currency mismatch or missing — payment record does not match provider event; order NOT transitioned',
       {
-        paymentId: payment.id,
-        orderId: payment.orderId,
+        paymentRef: recordRef(payment.id),
+        orderRef: recordRef(payment.orderId),
         amountMatches: payment.amountCents === eventAmountCents,
         currencyMatches: payment.currency === eventCurrency
       }
@@ -341,7 +342,7 @@ async function handlePaypalCaptureDenied(
   if (!providerRef) {
     openTelemetryCollector.error(
       'PayPal PAYMENT.CAPTURE.DENIED event missing resource.supplementary_data.related_ids.order_id — cannot resolve payment',
-      { eventId: event.id }
+      { eventRef: recordRef(event.id) }
     );
     return;
   }
@@ -353,7 +354,7 @@ async function handlePaypalCaptureDenied(
   // handleStripePaymentFailed for the reasoning.
   openTelemetryCollector.warn(
     'PayPal payment capture denied — order left pending for a possible retry',
-    { paymentId: payment.id, orderId: payment.orderId }
+    { paymentRef: recordRef(payment.id), orderRef: recordRef(payment.orderId) }
   );
 }
 
@@ -414,7 +415,7 @@ export const handlePaypalWebhook = handlers.post(
       // fails closed on those too, see paypal-client.ts).
       openTelemetryCollector.error(
         'PayPal webhook signature verification failed',
-        { eventId: event.id }
+        { eventRef: recordRef(event.id) }
       );
       res.status(400).send('Webhook signature verification failed');
       return;
@@ -452,7 +453,7 @@ export const handlePaypalWebhook = handlers.post(
       // non-2xx, so the status code changes nothing about redelivery.
       openTelemetryCollector.error('PayPal webhook handling failed', {
         provider: 'paypal',
-        eventId: event.id,
+        eventRef: recordRef(event.id),
         eventType: event.event_type,
         ...errorFields(error)
       });

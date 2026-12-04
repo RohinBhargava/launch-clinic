@@ -49,6 +49,7 @@ export const DEMO_DISABLED_AUTH_PATHS = [
   '/update-user',
   '/delete-user',
   '/delete-user/callback',
+  '/close-account',
   '/request-password-reset',
   '/reset-password',
   '/reset-password/:token',

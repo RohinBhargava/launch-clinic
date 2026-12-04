@@ -15,4 +15,5 @@ export * from './http/lifecycle';
 export * from './http/demoRoutes';
 export * from './http/circuitBreaker';
 export * from './http/apiDocs';
+export * from './http/userRateLimit';
 export * from './demo';

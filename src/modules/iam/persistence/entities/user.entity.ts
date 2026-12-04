@@ -4,12 +4,25 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { defineComplianceEntity, fp } from '@forklaunch/core/persistence';
+import {
+  defineComplianceEntity,
+  fp,
+  RetentionDuration
+} from '@forklaunch/core/persistence';
 import type { InferEntity } from '@mikro-orm/core';
 import { sqlBaseProperties } from '@launch-clinic/core';
 
+// A user is kept while the account is open. Closing the account stamps
+// `deletedAt` (sign-in stops at once); the row, and with it the person's
+// sign-ins, linked accounts and second factors, is deleted 30 days later by
+// the scheduled retention run. Erasure requests delete it immediately.
 export const User = defineComplianceEntity({
   name: 'User',
+  retention: {
+    duration: RetentionDuration.days(30),
+    action: 'delete',
+    from: 'deletedAt'
+  },
   properties: {
     ...sqlBaseProperties,
     // Sealed values live in the *_sealed columns.
@@ -30,7 +43,9 @@ export const User = defineComplianceEntity({
       .compliance('pii'),
     twoFactorEnabled: fp.boolean().nullable().default(false).compliance('none'),
     subscription: fp.string().unique().nullable().compliance('none'),
-    providerFields: fp.json<unknown>().nullable().compliance('none')
+    providerFields: fp.json<unknown>().nullable().compliance('none'),
+    // When the account was closed; null while it is open.
+    deletedAt: fp.datetime().nullable().compliance('none')
   }
 });
 

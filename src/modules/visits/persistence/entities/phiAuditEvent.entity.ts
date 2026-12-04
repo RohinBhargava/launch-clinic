@@ -22,6 +22,15 @@ export const PhiAuditEvent = defineComplianceEntity({
       events: ['update', 'delete'],
       forEach: 'row',
       body: `raise exception 'phi_audit_event rows cannot be changed or deleted';`
+    },
+    {
+      // An audit event recording the delete of a history row lets that one
+      // row be deleted later in the same transaction (and nowhere else).
+      name: 'marks_history_delete',
+      timing: 'after',
+      events: ['insert'],
+      forEach: 'row',
+      body: `if new.action = 'delete' and new.entity_type = 'PhiRecordHistory' then perform set_config('app.audited_history_deletes', coalesce(current_setting('app.audited_history_deletes', true), '') || ',' || new.record_id, true); end if; return new;`
     }
   ],
   properties: {

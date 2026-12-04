@@ -4,15 +4,19 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
-import { runRetentionEnforcement } from '@forklaunch/core/services';
+import { runScheduledRetention } from '@launch-clinic/core';
 import { reportError } from '@launch-clinic/monitoring';
 import { ci, tokens } from '../bootstrapper';
 
 const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
 
-runRetentionEnforcement(
+// One run at a time (a Postgres advisory lock), once per tenant whose rows it
+// holds, and the process always exits.
+runScheduledRetention(
+  ci.resolve(tokens.Orm),
   ci.resolve(tokens.RetentionService),
-  openTelemetryCollector
+  openTelemetryCollector,
+  { service: 'cac' }
 ).catch((err) => {
   reportError(openTelemetryCollector, '[RetentionEnforcement] Fatal error', err, {
     service: 'cac'

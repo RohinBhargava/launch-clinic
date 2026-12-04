@@ -61,7 +61,11 @@ export class PhiAuditSubscriber implements EventSubscriber {
     for (const changeSet of changeSets) {
       const entityType = changeSet.meta.className;
       const action = ACTIONS[changeSet.type];
-      if (!action || AUDIT_ENTITIES.has(entityType)) continue;
+      if (!action || entityType === 'PhiAuditEvent') continue;
+      // History rows are written with their own audit event; removing one
+      // (retention, erasure) is audited like any delete, and the database
+      // refuses the delete unless that audit row is in the same transaction.
+      if (AUDIT_ENTITIES.has(entityType) && action !== 'delete') continue;
       if (!holdsProtectedData(entityType)) continue;
       const entity = changeSet.entity as unknown as {
         id?: string;

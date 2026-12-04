@@ -16,3 +16,26 @@ export function apiDocsEnabled(
   if (env.NODE_ENV === 'production') return false;
   return env.API_DOCS_ENABLED !== 'false';
 }
+
+type DocsRequest = { path?: string; url?: string };
+type DocsResponse = {
+  status: (code: number) => { send: (body: string) => unknown };
+};
+
+/**
+ * Answers 404 for the interactive API reference (`docsPath` and below) when
+ * {@link apiDocsEnabled} is false, so production never serves it. The
+ * OpenAPI document the SDKs read lives at `/api/<version>/openapi`, outside
+ * `docsPath`, and is unaffected. Register it before the framework mounts the
+ * reference (that happens in `listen`).
+ */
+export function apiDocsGuard(docsPath: string, enabled: boolean = apiDocsEnabled()) {
+  return (req: DocsRequest, res: DocsResponse, next: () => void) => {
+    const path = (req.path ?? req.url ?? '').split('?')[0];
+    if (!enabled && (path === docsPath || path.startsWith(`${docsPath}/`))) {
+      res.status(404).send('Not Found');
+      return;
+    }
+    next();
+  };
+}

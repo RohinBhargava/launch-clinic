@@ -258,7 +258,27 @@ describe('cac-base end-to-end (real Postgres + Redis via testcontainers)', () =>
           `update "phi_audit_event" set "retention_anonymized_at" = now() where "id" = ?`,
           [event.id]
         )
-      ).rejects.toThrow(/cannot be changed or deleted/);
+      ).rejects.toThrow(/cannot be changed/);
+      // Nor a delete before six years.
+      await expect(
+        connection.execute(`delete from "phi_audit_event" where "id" = ?`, [
+          event.id
+        ])
+      ).rejects.toThrow(/cannot be changed, or deleted before six years/);
+      // The history is never changed, and not deleted without an audit
+      // event recording that delete in the same transaction.
+      await expect(
+        connection.execute(
+          `update "phi_record_history" set "entity_type" = 'x' where "audit_event_id" = ?`,
+          [event.id]
+        )
+      ).rejects.toThrow(/cannot be changed, or deleted without an audit event/);
+      await expect(
+        connection.execute(
+          `delete from "phi_record_history" where "audit_event_id" = ?`,
+          [event.id]
+        )
+      ).rejects.toThrow(/cannot be changed, or deleted without an audit event/);
     });
 
     it('an unrealistic unit count gets flagged as an NCCI MUE violation', async () => {

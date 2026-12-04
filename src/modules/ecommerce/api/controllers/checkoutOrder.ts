@@ -20,6 +20,7 @@ import {
   UniqueConstraintViolationException
 } from '@mikro-orm/core';
 import { ci, tokens } from '../../bootstrapper';
+import { recordRef } from '@launch-clinic/monitoring';
 
 const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
 const cartServiceFactory = ci.scopedResolver(tokens.CartService);
@@ -178,7 +179,7 @@ export async function resolveCheckoutOrder(params: {
     order = existingPendingOrder;
     openTelemetryCollector.info(
       'Reusing existing pending order for checkout retry',
-      { cartId: cart.id, orderId: order.id }
+      { cartRef: recordRef(cart.id), orderRef: recordRef(order.id) }
     );
   } else {
     if (cartChangedSinceOrder && existingPendingOrderId) {
@@ -205,7 +206,7 @@ export async function resolveCheckoutOrder(params: {
       replacedOrderId = existingPendingOrderId;
       openTelemetryCollector.info(
         'Cart changed after checkout — cancelled the stale order and repriced',
-        { cartId: cart.id, cancelledOrderId: existingPendingOrderId }
+        { cartRef: recordRef(cart.id), cancelledOrderRef: recordRef(existingPendingOrderId) }
       );
     }
     // Stock check up front, before anything is priced or persisted — a
@@ -282,7 +283,7 @@ export async function resolveCheckoutOrder(params: {
     if (taxResult.estimated) {
       openTelemetryCollector.warn(
         'Order tax is a flat estimate — Stripe Tax was unreachable',
-        { cartId: cart.id }
+        { cartRef: recordRef(cart.id) }
       );
     }
 
@@ -351,7 +352,7 @@ export async function resolveCheckoutOrder(params: {
       });
       openTelemetryCollector.info(
         'Lost race to a concurrent checkout for this cart — reusing the pending order it created',
-        { cartId: cart.id, orderId: order.id }
+        { cartRef: recordRef(cart.id), orderRef: recordRef(order.id) }
       );
     }
   }

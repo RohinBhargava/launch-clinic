@@ -9,7 +9,7 @@ import { UniqueConstraintViolationException } from '@mikro-orm/core';
 import { OpenTelemetryCollector } from '@forklaunch/core/http';
 import { WorkerProducer } from '@forklaunch/interfaces-worker/interfaces';
 import { EntityManager } from '@mikro-orm/core';
-import { v4 } from 'uuid';
+import { v4, v5 } from 'uuid';
 import { captureJobTraceContext, Metrics } from '@launch-clinic/monitoring';
 import { RemindersEventRecord as RemindersEventRecordEntity } from '../../persistence/entities';
 import { RemindersService } from '../interfaces/reminders.interface';
@@ -41,8 +41,18 @@ export class BaseRemindersService implements RemindersService {
     data: EnqueueReminderRequestDto
   ): Promise<EnqueueReminderResponseDto> => {
     const traceContext = captureJobTraceContext();
+    // A request with an idempotency key always names the same job, so a
+    // retried request finds the job the first one created (primary key)
+    // instead of creating a second one.
+    const jobId = data.idempotencyKey
+      ? reminderJobId(data.organizationId, data.idempotencyKey)
+      : v4();
+    if (data.idempotencyKey) {
+      const existing = await this.findJob(jobId, data.organizationId);
+      if (existing) return { visitId: existing.visitId, queued: true };
+    }
     const event: RemindersEventRecord = {
-      id: v4(),
+      id: jobId,
       visitId: data.visitId,
       organizationId: data.organizationId,
       processed: false,
@@ -57,10 +67,16 @@ export class BaseRemindersService implements RemindersService {
       await this.workerProducer.enqueueJob(event);
     } catch (error) {
       if (error instanceof UniqueConstraintViolationException) {
+        this.entityManager.clear();
+        // A concurrent retry of the same request created the job first:
+        // answer as it did.
+        if (data.idempotencyKey) {
+          const existing = await this.findJob(jobId, data.organizationId);
+          if (existing) return { visitId: existing.visitId, queued: true };
+        }
         // The database keeps one waiting job per visit
         // (reminders_event_record_waiting_visit_unique): a reminder already
         // waiting for this visit is not queued twice.
-        this.entityManager.clear();
         return { visitId: data.visitId, queued: false };
       }
       throw error;
@@ -72,6 +88,15 @@ export class BaseRemindersService implements RemindersService {
     });
     return { visitId: data.visitId, queued: true };
   };
+
+  // Read through the request's own (tenant-bound) entity manager; the unique
+  // violation path clears it first, so the row is read fresh.
+  private findJob = (id: string, organizationId: string) =>
+    this.entityManager.findOne(
+      RemindersEventRecordEntity,
+      { id, organizationId },
+      { fields: ['id', 'visitId'] }
+    );
 
   listReminderJobs = async (): Promise<ReminderJobDto[]> => {
     const jobs = await this.entityManager.find(
@@ -121,6 +146,13 @@ export class BaseRemindersService implements RemindersService {
     return { id, requeued: requeued > 0 };
   };
 }
+
+// Namespace for job ids derived from idempotency keys (UUID v5).
+const REMINDER_JOB_NAMESPACE = '5b0f6d0e-7a4c-4f0e-9b8e-3d2a1c4b5e6f';
+
+/** The job id a request with this idempotency key creates, per clinic. */
+export const reminderJobId = (organizationId: string, idempotencyKey: string) =>
+  v5(`${organizationId}:${idempotencyKey}`, REMINDER_JOB_NAMESPACE);
 
 /** The columns a job listing shows; trace context and sent markers stay unread. */
 const JOB_LIST_FIELDS = [

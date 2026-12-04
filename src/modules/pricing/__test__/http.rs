@@ -117,3 +117,18 @@ async fn documentation_uses_configured_version_and_suffix() {
         assert_eq!(response.status(), expected, "{path}");
     }
 }
+
+#[test]
+fn request_id_keeps_a_safe_correlation_id_and_replaces_anything_else() {
+    use axum::http::{HeaderMap, HeaderValue};
+    let mut headers = HeaderMap::new();
+    headers.insert("x-correlation-id", HeaderValue::from_static("req-123_abc.9"));
+    assert_eq!(pricing::application::request_id(&headers), "req-123_abc.9");
+    for unsafe_value in ["ada@example.com", "two words", ""] {
+        headers.insert("x-correlation-id", HeaderValue::from_str(unsafe_value).unwrap());
+        let id = pricing::application::request_id(&headers);
+        assert_ne!(id, unsafe_value);
+        assert!(uuid::Uuid::parse_str(&id).is_ok(), "{id}");
+    }
+    assert!(uuid::Uuid::parse_str(&pricing::application::request_id(&HeaderMap::new())).is_ok());
+}

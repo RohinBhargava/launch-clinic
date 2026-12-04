@@ -3,12 +3,12 @@
  * File: server.ts
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
-import { reportError } from '@launch-clinic/monitoring';
+import { reportError, correlationIdGuard } from '@launch-clinic/monitoring';
 import { installGracefulShutdown } from '@launch-clinic/core';
 import { healthRouter } from './api/routes/health.routes';
 
 import { getEnvVar } from '@forklaunch/common';
-import { demoRoutesEnabled, securityHeaders } from '@launch-clinic/core';
+import { apiDocsGuard, demoRoutesEnabled, securityHeaders } from '@launch-clinic/core';
 import { betterAuthSurface } from './api/contracts/auth.surface';
 import {
   forklaunchExpress,
@@ -50,11 +50,17 @@ const app = forklaunchExpress(schemaValidator, openTelemetryCollector, {
   ...(await ci.resolve(tokens.ExpressApplicationOptions))
 });
 
+//! replaces a caller's x-correlation-id that does not look like an id
+app.internal.use(correlationIdGuard());
 //! security headers on every response (the API reference keeps its own policy)
 app.internal.use(
   securityHeaders({
     htmlPaths: [`/api/${ci.resolve(tokens.VERSION)}${ci.resolve(tokens.DOCS_PATH)}`]
   })
+);
+//! the API reference is served outside production only
+app.internal.use(
+  apiDocsGuard(`/api/${ci.resolve(tokens.VERSION)}${ci.resolve(tokens.DOCS_PATH)}`)
 );
 
 //! Use the resolved URL: Better Auth lets a base URL path override basePath.

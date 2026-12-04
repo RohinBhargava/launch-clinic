@@ -23,8 +23,44 @@ pub fn http_router(state: AppState) -> ApplicationResult<Router> {
     } else {
         routes::router()?
     };
-    let router = routes.with_state(state).layer(axum::middleware::map_response(security_headers));
+    let router = routes
+        .with_state(state)
+        .layer(axum::middleware::from_fn(request_span))
+        .layer(axum::middleware::map_response(security_headers));
     Ok(router)
+}
+
+/// Every log line written while a request is handled carries its request id:
+/// the handler runs inside a `request` span holding the correlation id the
+/// framework's telemetry layer has already checked and set on the request.
+async fn request_span(
+    request: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> axum::response::Response {
+    use tracing::Instrument;
+    let span = tracing::info_span!(
+        "request",
+        request_id = request_id(request.headers()),
+        method = %request.method(),
+    );
+    next.run(request).instrument(span).await
+}
+
+/// The request's correlation id when it is a short token of safe characters;
+/// anything else (missing, too long, free text) is replaced by a fresh id so a
+/// client cannot put arbitrary data into the logs.
+pub fn request_id(headers: &axum::http::HeaderMap) -> String {
+    headers
+        .get("x-correlation-id")
+        .and_then(|value| value.to_str().ok())
+        .filter(|value| {
+            !value.is_empty()
+                && value.len() <= 128
+                && value
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
+        })
+        .map_or_else(|| uuid::Uuid::new_v4().to_string(), str::to_owned)
 }
 
 /// Every response: no MIME sniffing, no framing by other sites, no referrer.

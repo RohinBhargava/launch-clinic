@@ -128,6 +128,30 @@ describe('Reminders Routes E2E Tests', () => {
       expect(jobs.body).toHaveLength(1);
     });
 
+    it('answers a retried request with the job the first one queued, even after it was sent', async () => {
+      const body = { ...mockRemindersData, idempotencyKey: 'sweep:retry-test' };
+      const first = await request('POST', body);
+      expect(first.body).toEqual({ visitId: body.visitId, queued: true });
+      if (!orm) throw new Error('ORM not initialized');
+      // The first job has run: no waiting job is left to collide with.
+      await orm.em
+        .getConnection()
+        .execute('update reminders_event_record set processed = true');
+
+      const retried = await request('POST', body);
+      expect(retried.status).toBe(200);
+      expect(retried.body).toEqual({ visitId: body.visitId, queued: true });
+      const rows = await orm.em
+        .getConnection()
+        .execute('select id from reminders_event_record');
+      expect(rows).toHaveLength(1);
+
+      // Without the key, a new request after the first was processed is a
+      // new reminder.
+      const fresh = await request('POST', mockRemindersData);
+      expect(fresh.body.queued).toBe(true);
+    });
+
     it('queues one reminder per visit even when requests race', async () => {
       const answers = await Promise.all(
         Array.from({ length: 6 }, () => request('POST', mockRemindersData))

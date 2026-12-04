@@ -19,7 +19,7 @@ import {
 } from '../../domain/schemas/checkout.schema';
 import { PaymentProvider } from '../../domain/enum/paymentProvider.enum';
 import { ci, tokens } from '../../bootstrapper';
-import { recordBusinessEvent } from '@launch-clinic/monitoring';
+import { recordBusinessEvent, recordRef } from '@launch-clinic/monitoring';
 import {
   paymentIdempotencyKey,
   withIdempotencyKey
@@ -165,7 +165,7 @@ export const checkout = handlers.post(
         payment = await resumeExistingPayment(existingPending);
         openTelemetryCollector.info(
           'Reusing existing pending payment for checkout retry',
-          { orderId: order.id, paymentId: existingPending.id }
+          { orderRef: recordRef(order.id), paymentRef: recordRef(existingPending.id) }
         );
       } else {
         try {
@@ -204,7 +204,7 @@ export const checkout = handlers.post(
           payment = await resumeExistingPayment(raceWinner);
           openTelemetryCollector.info(
             'Lost race to a concurrent checkout for this order — resuming the payment it created',
-            { orderId: order.id, paymentId: raceWinner.id }
+            { orderRef: recordRef(order.id), paymentRef: recordRef(raceWinner.id) }
           );
         }
       }
@@ -222,7 +222,7 @@ export const checkout = handlers.post(
       const reference = randomUUID();
       openTelemetryCollector.error(
         'Payment could not be initiated for order — order left pending, cart left intact',
-        { reference, orderId: order.id, cartId: cart.id, ...errorFields(error) }
+        { reference, orderRef: recordRef(order.id), cartRef: recordRef(cart.id), ...errorFields(error) }
       );
       res
         .status(502)
@@ -255,9 +255,9 @@ export const checkout = handlers.post(
       channel: 'service'
     });
     openTelemetryCollector.info('Checkout completed', {
-      cartId: cart.id,
-      orderId: order.id,
-      paymentId: payment.id
+      cartRef: recordRef(cart.id),
+      orderRef: recordRef(order.id),
+      paymentRef: recordRef(payment.id)
     });
     // Only StripePaymentService's createPayment returns clientSecret —
     // PayPal's payment DTO never has it (see checkout.schema.ts). The

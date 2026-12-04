@@ -17,7 +17,12 @@ import { SERVICE_CALL_TIMEOUT_MS, withDeadline } from './deadline.util';
 type RemindersSdkClient = {
   reminders: {
     enqueueReminder: (request: {
-      body: { visitId: string; organizationId: string; resend?: boolean };
+      body: {
+        visitId: string;
+        organizationId: string;
+        resend?: boolean;
+        idempotencyKey?: string;
+      };
       headers: Record<string, string>;
     }) => Promise<
       | { code: 200; response: { visitId: string; queued: boolean } }
@@ -31,11 +36,14 @@ export interface ReminderQueueClient {
    * Hands one visit to the reminders worker. The job carries ids only, never
    * patient data. Answers false when that visit is already waiting.
    * `resend` sends it even if a reminder for the visit already went out.
+   * `idempotencyKey` names the request: sending it again (a retry) answers
+   * with the job the first one queued instead of queuing another.
    */
   enqueue(job: {
     visitId: string;
     organizationId: string;
     resend?: boolean;
+    idempotencyKey?: string;
   }): Promise<boolean>;
 }
 

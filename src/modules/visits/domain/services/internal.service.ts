@@ -114,7 +114,10 @@ export class BaseInternalService implements InternalService {
           if (
             await this.reminderQueue.enqueue({
               visitId: visit.id,
-              organizationId: visit.organizationId
+              organizationId: visit.organizationId,
+              // One automatic reminder per appointment time: a sweep run
+              // again (or retried) never queues a second one.
+              idempotencyKey: `sweep:${visit.id}:${new Date(visit.scheduledAt).toISOString()}`
             })
           )
             queued++;

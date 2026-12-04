@@ -49,13 +49,13 @@ pub async fn migrate() -> Result<()> {
     let url: String = config::required("MIGRATION_DATABASE_URL")?;
     let tenant: Uuid = config::required("TENANT_ID")?;
     let pool = connect_migration_postgres(&url, policy()?).await.map_err(|error| {
-        tracing::error!(error = %error, "migration connection rejected");
+        tracing::error!(error = %error, error.detail = ?error, operation = "migrate", "migration connection rejected");
         AppError::Storage("Migration connection rejected".into())
     })?;
     let result = match sqlx::migrate!("./migrations").run(&pool).await {
         Ok(()) => seed(&pool, tenant).await,
         Err(error) => {
-            tracing::error!(error = %error, "service migration failed");
+            tracing::error!(error = %error, error.detail = ?error, operation = "migrate", "service migration failed");
             Err(AppError::Storage("Service migration failed".into()))
         }
     };

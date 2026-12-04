@@ -104,3 +104,32 @@ describe('a worker poll that keeps failing', () => {
     expect(Number.isFinite(MAX_CONSECUTIVE_POLL_FAILURES)).toBe(true);
   });
 });
+
+describe('the service logger never writes raw record ids or personal values', () => {
+  it('writes record ids as keyed pseudonyms and redacts free text', async () => {
+    const { withRequestContext, safeLogFields } = await import('../telemetry');
+    const { recordRef } = await import('../recordRef');
+    const lines: Array<{ message: unknown; fields: Record<string, unknown> }> = [];
+    const logger = withRequestContext({
+      info: (message: unknown, fields: Record<string, unknown>) =>
+        lines.push({ message, fields })
+    });
+    logger.info('Checkout started for ada@example.com', {
+      orderId: 'ord_8f2c',
+      paymentId: 'pay_91ab',
+      cartId: 'cart_77',
+      cancelledOrderId: 'ord_old',
+      organizationId: 'org-1',
+      note: 'call +14155550100'
+    });
+    const written = JSON.stringify(lines);
+    for (const raw of ['ord_8f2c', 'pay_91ab', 'cart_77', 'ord_old', 'ada@example.com', '+14155550100']) {
+      expect(written).not.toContain(raw);
+    }
+    expect(lines[0].fields.orderRef).toBe(recordRef('ord_8f2c'));
+    expect(lines[0].fields.organizationId).toBe('org-1');
+    expect(safeLogFields({ visitId: 'v1' }, 'k')).toEqual({
+      visitRef: recordRef('v1', 'k')
+    });
+  });
+});

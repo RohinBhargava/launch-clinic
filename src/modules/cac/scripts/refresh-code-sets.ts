@@ -8,6 +8,7 @@ import type { EntityManager } from '@mikro-orm/postgresql';
 
 import { createReadStream } from 'node:fs';
 import { getEnvVar } from '@forklaunch/common';
+import { reportError } from '@launch-clinic/monitoring';
 import { ci, tokens } from '../bootstrapper';
 import {
   CodeSetLoaderService,
@@ -157,6 +158,11 @@ main()
   // that never ends blocks ./dev.sh (or a scheduler) for good.
   .then(() => process.exit(0))
   .catch((err) => {
-    console.error('[refresh-code-sets] Fatal error', err);
+    reportError(
+      ci.resolve(tokens.OtelCollector),
+      '[refresh-code-sets] Fatal error',
+      err,
+      { script: 'refresh-code-sets' }
+    );
     process.exit(1);
   });

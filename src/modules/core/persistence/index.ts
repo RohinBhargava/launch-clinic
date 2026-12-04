@@ -9,3 +9,5 @@ export * from './batches';
 
 export * from './databaseTls';
 export * from './legacyPlaintext';
+export * from './databasePool';
+export * from './retention';

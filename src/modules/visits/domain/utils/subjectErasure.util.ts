@@ -1,6 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import type { EntityManager } from '@mikro-orm/core';
 import { redactSensitiveText } from '@launch-clinic/monitoring';
+import {
+  PhiAuditEvent,
+  PhiRecordHistory,
+  Visit,
+  VisitSummaryJob
+} from '../../persistence/entities';
+
+/** Rows deleted per statement. */
+const ERASE_BATCH = 500;
 
 type Execute = {
   getConnection: () => {
@@ -24,12 +33,60 @@ export async function clinicPatientExists(
 }
 
 /**
+ * Deletes rows of the record history and summary jobs, each delete first
+ * recorded in the audit trail, all in the transaction `tx` is in: the
+ * database refuses to delete a history row unless its audit event was
+ * written earlier in the same transaction (the phi_record_history
+ * append_only trigger).
+ */
+async function deleteAudited(
+  tx: EntityManager,
+  organizationId: string,
+  actorId: string,
+  rows: ReadonlyArray<readonly ['VisitSummaryJob' | 'PhiRecordHistory', string]>
+): Promise<void> {
+  for (let at = 0; at < rows.length; at += ERASE_BATCH) {
+    const batch = rows.slice(at, at + ERASE_BATCH);
+    for (const [entityType, recordId] of batch)
+      tx.persist(
+        tx.create(PhiAuditEvent, {
+          id: randomUUID(),
+          organizationId,
+          actorId,
+          action: 'delete',
+          entityType,
+          recordId,
+          recipient: null,
+          occurredAt: new Date(),
+          changedFields: null,
+          previousValuesDigest: null
+        })
+      );
+    await tx.flush();
+    const ids = (type: string) =>
+      batch.filter(([entityType]) => entityType === type).map(([, id]) => id);
+    const jobs = ids('VisitSummaryJob');
+    const history = ids('PhiRecordHistory');
+    if (jobs.length)
+      await tx.nativeDelete(VisitSummaryJob, {
+        organizationId,
+        id: { $in: jobs }
+      });
+    if (history.length)
+      await tx.nativeDelete(PhiRecordHistory, {
+        organizationId,
+        id: { $in: history }
+      });
+  }
+}
+
+/**
  * The copies of a patient's health data that live outside the patient and
  * visit rows: queued summary jobs for their visits and the version history of
- * their records (PhiRecordHistory). Each deleted row is recorded in the audit
- * trail as a delete, in the same transaction as the delete, so the copies
- * cannot go without a trace. Audit events themselves are never touched: they
- * hold only ids, actions and times, and the erasure is recorded as one.
+ * their records (PhiRecordHistory). Each delete is recorded in the audit
+ * trail, then made, in one transaction (see deleteAudited). Audit events
+ * themselves are never touched: they hold only ids, actions and times, and
+ * the erasure is recorded as one. `em` must be bound to the clinic.
  */
 export async function eraseDerivedCopies(
   em: EntityManager,
@@ -38,38 +95,56 @@ export async function eraseDerivedCopies(
   actorId: string
 ): Promise<{ summaryJobs: number; historyRows: number }> {
   return em.transactional(async (tx) => {
-    const run = <T>(sql: string, params: unknown[]) =>
-      tx
-        .getConnection()
-        .execute<T>(sql, params, 'all', tx.getTransactionContext());
-    const visitIds = `select id::text from "visit" where patient_id = ? and organization_id = ?`;
-    const jobs = await run<Array<{ id: string }>>(
-      `delete from "visit_summary_job" where organization_id = ? and visit_id in (${visitIds}) returning id::text`,
-      [organizationId, patientId, organizationId]
-    );
-    const history = await run<Array<{ id: string }>>(
-      `delete from "phi_record_history"
-        where organization_id = ?
-          and (record_id = ? or record_id in (${visitIds}))
-        returning id::text`,
-      [organizationId, patientId, patientId, organizationId]
-    );
-    const deleted = [
-      ...jobs.map(
-        (row: { id: string }) => ['VisitSummaryJob', row.id] as const
-      ),
-      ...history.map(
-        (row: { id: string }) => ['PhiRecordHistory', row.id] as const
+    const visitIds = (
+      await tx.find(
+        Visit,
+        { organizationId, patient: patientId },
+        { fields: ['id'] }
       )
-    ];
-    for (const [entityType, recordId] of deleted) {
-      await run(
-        `insert into "phi_audit_event" ("id", "created_at", "updated_at", "organization_id", "actor_id", "action", "entity_type", "record_id", "occurred_at")
-         values (gen_random_uuid(), now(), now(), ?, ?, 'delete', ?, ?, now())`,
-        [organizationId, actorId, entityType, recordId]
-      );
-    }
+    ).map((visit) => visit.id);
+    const jobs = visitIds.length
+      ? await tx.find(
+          VisitSummaryJob,
+          { organizationId, visitId: { $in: visitIds } },
+          { fields: ['id'] }
+        )
+      : [];
+    const history = await tx.find(
+      PhiRecordHistory,
+      { organizationId, recordId: { $in: [patientId, ...visitIds] } },
+      { fields: ['id'] }
+    );
+    await deleteAudited(tx, organizationId, actorId, [
+      ...jobs.map((row) => ['VisitSummaryJob', row.id] as const),
+      ...history.map((row) => ['PhiRecordHistory', row.id] as const)
+    ]);
     return { summaryJobs: jobs.length, historyRows: history.length };
+  });
+}
+
+/**
+ * Deletes a clinic's whole record history (a demo sandbox's clinic being
+ * purged), each delete recorded in the audit trail first, in one
+ * transaction, exactly as an erasure does. `em` must be bound to the clinic.
+ */
+export async function eraseClinicHistory(
+  em: EntityManager,
+  organizationId: string,
+  actorId: string
+): Promise<number> {
+  return em.transactional(async (tx) => {
+    const history = await tx.find(
+      PhiRecordHistory,
+      { organizationId },
+      { fields: ['id'] }
+    );
+    await deleteAudited(
+      tx,
+      organizationId,
+      actorId,
+      history.map((row) => ['PhiRecordHistory', row.id] as const)
+    );
+    return history.length;
   });
 }
 

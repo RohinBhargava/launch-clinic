@@ -18,6 +18,18 @@ export const PhiRecordHistory = defineComplianceEntity({
     action: 'delete'
   },
   indexes: [{ properties: ['organizationId', 'recordId'] }],
+  triggers: [
+    {
+      // Never changed. Deleted only when six years old (retention), or when
+      // the same transaction wrote the audit event recording that delete
+      // (erasure); see phi_audit_event's marks_history_delete trigger.
+      name: 'append_only',
+      timing: 'before',
+      events: ['update', 'delete'],
+      forEach: 'row',
+      body: `if tg_op = 'DELETE' and (old.created_at < now() - interval '6 years' or position(',' || old.id::text || ',' in coalesce(current_setting('app.audited_history_deletes', true), '') || ',') > 0) then return old; end if; raise exception 'phi_record_history rows cannot be changed, or deleted without an audit event';`
+    }
+  ],
   properties: {
     ...sqlBaseProperties,
     organizationId: fp.string().index().compliance('none'),

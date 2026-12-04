@@ -51,7 +51,8 @@ import {
 } from './product.controller';
 import {
   measureDependencyCall,
-  recordBusinessEvent
+  recordBusinessEvent,
+  recordRef
 } from '@launch-clinic/monitoring';
 import {
   isSandboxShopper,
@@ -183,8 +184,8 @@ export const shopAddCartItem = handlers.post(
     } catch (error) {
       if (error instanceof CartValidationError) {
         openTelemetryCollector.warn('Invalid cart item quantity', {
-          cartId,
-          variantId: req.body.variantId,
+          cartRef: recordRef(cartId),
+          variantRef: recordRef(req.body.variantId),
           ...errorFields(error)
         });
         res.status(400).send(error.message);
@@ -447,7 +448,7 @@ async function retireCheckoutPage(orderId: string): Promise<void> {
   } catch (error) {
     openTelemetryCollector.warn(
       "A replaced order's Checkout page could not be closed",
-      { orderId, ...errorFields(error) }
+      { orderRef: recordRef(orderId), ...errorFields(error) }
     );
   }
   await paymentServiceFactory().failPayment({ providerRef: stale.providerRef });
@@ -677,7 +678,7 @@ export const shopCheckout = handlers.post(
         if (!winner) throw error;
         openTelemetryCollector.info(
           'Concurrent shop checkout — using the page that was recorded first',
-          { orderId: order.id }
+          { orderRef: recordRef(order.id) }
         );
         if (winner.providerRef !== session.id) {
           await measureDependencyCall(
@@ -698,8 +699,8 @@ export const shopCheckout = handlers.post(
       }
 
       openTelemetryCollector.info('Shop checkout started', {
-        orderId: order.id,
-        cartId
+        orderRef: recordRef(order.id),
+        cartRef: recordRef(cartId)
       });
       recordBusinessEvent(openTelemetryCollector, 'checkout_started', {
         channel: 'shop'
@@ -710,7 +711,7 @@ export const shopCheckout = handlers.post(
     } catch (error) {
       openTelemetryCollector.error(
         'Shop checkout could not start a payment — order left pending, cart left intact',
-        { orderId: order.id, cartId, ...errorFields(error) }
+        { orderRef: recordRef(order.id), cartRef: recordRef(cartId), ...errorFields(error) }
       );
       res
         .status(502)

@@ -1,3 +1,5 @@
+import { safeErrorFields } from '@launch-clinic/monitoring';
+import { ci, tokens } from '../../bootstrapper';
 import { handlers, schemaValidator } from '@launch-clinic/core';
 import { platformEventsContract } from '../contracts/platformEvents.contract';
 import {
@@ -19,7 +21,7 @@ export const receivePlatformEvent = handlers.post(
   async (req, res) => {
     const handler = platformEventHandlers[req.params.feature];
     if (!handler) {
-      res.status(404).send(`No handler for ${req.params.feature} events`);
+      res.status(404).send('No handler for this event type');
       return;
     }
     let event;
@@ -32,7 +34,13 @@ export const receivePlatformEvent = handlers.post(
       });
     } catch (error) {
       if (error instanceof PlatformEventVerificationError) {
-        res.status(401).send(error.message);
+        // The reason stays in the service log; the caller learns only that
+        // the signature was refused.
+        ci.resolve(tokens.OtelCollector).warn('Platform event refused', {
+          feature: req.params.feature,
+          ...safeErrorFields(error)
+        });
+        res.status(401).send('Event signature could not be verified');
         return;
       }
       throw error;

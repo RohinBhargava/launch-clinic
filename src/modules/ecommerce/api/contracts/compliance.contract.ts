@@ -18,7 +18,7 @@ export const complianceContract = {
       access: 'protected',
       summary: 'Erases all PII/PHI/PCI data for a user (GDPR Art. 17)',
       auth: { scheme: 'jwt', allowedRoles: ['system'] },
-      params: { userId: schema.string },
+      params: { userId: schema.string.max(64) },
       responses: {
         200: {
           entitiesAffected: schema.array(schema.string),
@@ -37,7 +37,7 @@ export const complianceContract = {
       access: 'protected',
       summary: 'Exports all PII/PHI/PCI data for a user (GDPR Art. 20)',
       auth: { scheme: 'jwt', allowedRoles: ['system'] },
-      params: { userId: schema.string },
+      params: { userId: schema.string.max(64) },
       responses: {
         200: {
           userId: schema.string,

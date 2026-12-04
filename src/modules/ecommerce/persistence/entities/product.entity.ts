@@ -7,11 +7,31 @@
 import { sqlBaseProperties } from '@launch-clinic/core';
 import { ProductImage, ProductOption } from '@forklaunch/interfaces-ecommerce/types';
 import { defineComplianceEntity, fp } from '@forklaunch/core/persistence';
+import { raw } from '@mikro-orm/core';
 
 export const Product = defineComplianceEntity({
   name: 'Product',
-  // The catalog pages products by (createdAt, id).
-  indexes: [{ properties: ['createdAt', 'id'] }],
+  indexes: [
+    // The catalog pages products by (createdAt, id).
+    { properties: ['createdAt', 'id'] },
+    {
+      // Title search is a case-insensitive contains (ILIKE '%term%'), which a
+      // b-tree cannot serve; a trigram GIN index can (pg_trgm, built in
+      // Migration20261204120000). The operator class comes from the pg_trgm
+      // extension, so a schema built from these entities creates it first.
+      name: 'product_title_trgm_index',
+      properties: ['title'],
+      expression: (columns, table, indexName) =>
+        raw(
+          'create extension if not exists pg_trgm; create index ?? on ?? using gin (?? gin_trgm_ops)',
+          [
+            indexName,
+            table,
+            columns.title
+          ]
+        )
+    }
+  ],
   properties: {
     ...sqlBaseProperties,
     externalId: fp.string().unique().compliance('none'),

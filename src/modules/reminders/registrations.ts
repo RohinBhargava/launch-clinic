@@ -4,6 +4,8 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
+import { TenantRetentionService } from '@launch-clinic/core';
+
 import { createAuthCacheService, type AuthCacheService, function_, number, optional, SchemaValidator, string, type } from "@launch-clinic/core";
 import { keepInDemoSink } from "@launch-clinic/core";
 import { effectiveLogLevel, metrics, withRequestContext } from "@launch-clinic/monitoring";
@@ -13,8 +15,7 @@ import {
   ComplianceDataService,
   createConfigInjector,
   getEnvVar,
-  Lifetime,
-  RetentionService,
+  Lifetime
 } from "@forklaunch/core/services";
 import { FieldEncryptor, parseEncryptionKeyList, wrapEmWithTenantContext } from "@forklaunch/core/persistence";
 import { BoundedWorkerConsumer, DEFAULT_WORKER_LIMITS } from './domain/utils/boundedWorkerConsumer';
@@ -316,9 +317,11 @@ const serviceDependencies = runtimeDependencies.chain({
   },
   RetentionService: {
     lifetime: Lifetime.Singleton,
-    type: RetentionService,
+    type: TenantRetentionService,
+    // Retained rows are encrypted under their own clinic: one pass per clinic
+    // that has them, each reading only that clinic's rows.
     factory: ({ Orm, OtelCollector }) =>
-      new RetentionService(Orm, OtelCollector)
+      new TenantRetentionService(Orm, OtelCollector, { kind: 'organization' })
   },
   ComplianceDataService: {
     lifetime: Lifetime.Singleton,

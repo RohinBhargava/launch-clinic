@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { OpenTelemetryCollector } from '@forklaunch/core/http';
 import {
   context,
@@ -7,6 +8,7 @@ import {
 } from '@opentelemetry/api';
 import type { Metrics } from './metricsDefinitions';
 import { pseudonymousAddress } from './addresses';
+import { recordRef } from './recordRef';
 
 export { pseudonymousAddress };
 
@@ -388,25 +390,62 @@ export function withRequestContext<T extends object>(collector: T): T {
       }
       return (message: unknown, ...args: unknown[]) => {
         const context = requestLogContext();
+        const safeMessage =
+          typeof message === 'string' ? redactSensitiveText(message) : message;
+        const safeArgs = args.map((arg) =>
+          isPlainRecord(arg) ? safeLogFields(arg) : arg
+        );
         if (Object.keys(context).length === 0) {
           return (value as (...a: unknown[]) => unknown).call(
             target,
-            message,
-            ...args
+            safeMessage,
+            ...safeArgs
           );
         }
-        const last = args[args.length - 1];
+        const last = safeArgs[safeArgs.length - 1];
         const withContext = isPlainRecord(last)
-          ? [...args.slice(0, -1), { ...context, ...last }]
-          : [...args, context];
+          ? [...safeArgs.slice(0, -1), { ...context, ...last }]
+          : [...safeArgs, context];
         return (value as (...a: unknown[]) => unknown).call(
           target,
-          message,
+          safeMessage,
           ...withContext
         );
       };
     }
   });
+}
+
+/**
+ * Log fields that name a person's or a customer's record by its raw id. The
+ * logger writes each as `<name>Ref`, a keyed pseudonym (recordRef): lines
+ * about one record still group together, but the id itself never reaches the
+ * log store. Tenant, job and trace ids are not personal and stay as they are.
+ */
+const RECORD_ID_FIELD =
+  /^(order|cart|payment|customer|patient|visit|user|account|member|claim|encounter|denial|event|variant|reminder|subject|actor|record|existingPendingOrder|cancelledOrder|session|sandbox|charge|insurance|remittance|invitation)(Id|_id)$/i;
+
+/**
+ * What the service logger writes for a line's fields: raw record ids become
+ * keyed pseudonyms, and free text is stripped of credentials, emails and
+ * phone numbers (see redactSensitiveText).
+ */
+export function safeLogFields(
+  fields: Record<string, unknown>,
+  key: string = process.env.HMAC_SECRET_KEY ?? ''
+): Record<string, unknown> {
+  const safe: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries(fields)) {
+    const match = RECORD_ID_FIELD.exec(name);
+    if (match && (typeof value === 'string' || typeof value === 'number')) {
+      safe[`${match[1]}Ref`] = recordRef(String(value), key);
+    } else if (typeof value === 'string') {
+      safe[name] = redactSensitiveText(value);
+    } else {
+      safe[name] = value;
+    }
+  }
+  return safe;
 }
 
 /** The request or job identifiers a log line should carry right now. */
@@ -449,4 +488,43 @@ export function routeLabel(path: string): string {
       segment.length > 24 || /[0-9@=%.]/.test(segment) ? ':param' : segment
     )
     .join('/');
+}
+
+type CorrelationRequest = {
+  headers: Record<string, string | string[] | undefined>;
+  context?: {
+    correlationId?: string;
+    span?: { setAttribute: (key: string, value: string) => unknown };
+  };
+};
+type CorrelationResponse = {
+  setHeader: (name: string, value: string) => unknown;
+};
+
+/**
+ * Keeps a caller-supplied `x-correlation-id` out of spans, logs and the
+ * response unless it looks like an id. The framework copies the header onto
+ * the request context, the response and the request span before any app
+ * middleware runs; this replaces a value that fails `safeCorrelationId` with
+ * a fresh random id everywhere it was copied, before the span is exported.
+ * Every service mounts it right after creating the app.
+ */
+export function correlationIdGuard() {
+  return (
+    req: CorrelationRequest,
+    res: CorrelationResponse,
+    next: () => void
+  ): void => {
+    const supplied = req.context?.correlationId ?? req.headers['x-correlation-id'];
+    if (supplied !== undefined && safeCorrelationId(supplied) === undefined) {
+      const replacement = randomUUID();
+      req.headers['x-correlation-id'] = replacement;
+      if (req.context) {
+        req.context.correlationId = replacement;
+        req.context.span?.setAttribute(CORRELATION_ATTRIBUTE, replacement);
+      }
+      res.setHeader('x-correlation-id', replacement);
+    }
+    next();
+  };
 }

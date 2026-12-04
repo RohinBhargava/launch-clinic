@@ -54,10 +54,13 @@ export class EncounterIntakeService {
     id: string,
     command: RecordEncounterCommand
   ): Promise<RecordedEncounter | null> {
-    let patient = await this.em.findOne(Patient, {
-      organizationId,
-      mrn: command.patientReference
-    });
+    // Only the patient's id is needed here (to link and audit), so the
+    // encrypted identity columns are not read or decrypted.
+    let patient: { id: string } | null = await this.em.findOne(
+      Patient,
+      { organizationId, mrn: command.patientReference },
+      { fields: ['id'] }
+    );
     if (patient) {
       recordPhiAudit(this.em, {
         organizationId,
@@ -150,7 +153,7 @@ export class EncounterIntakeService {
         this.em.create(Encounter, {
           id,
           organizationId,
-          patient,
+          patient: patient.id,
           // The module's "provider" is the staff member behind the encounter.
           // The clinic app does not model clinicians, so this is whoever
           // recorded it.

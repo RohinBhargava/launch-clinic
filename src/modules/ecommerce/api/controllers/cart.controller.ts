@@ -20,6 +20,7 @@ import {
   CartMapper,
   CreateCartMapper
 } from '../../domain/mappers/cart.mappers';
+import { recordRef } from '@launch-clinic/monitoring';
 
 const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
 const serviceFactory = ci.scopedResolver(tokens.CartService);
@@ -125,8 +126,8 @@ export const addCartItem = handlers.post(
     } catch (error) {
       if (error instanceof CartValidationError) {
         openTelemetryCollector.warn('Invalid cart item quantity', {
-          cartId: req.body.cartId,
-          variantId: req.body.variantId,
+          cartRef: recordRef(req.body.cartId),
+          variantRef: recordRef(req.body.variantId),
           quantity: req.body.quantity,
           ...errorFields(error)
         });

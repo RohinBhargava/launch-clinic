@@ -3,6 +3,7 @@ import type { OpenTelemetryCollector } from '@forklaunch/core/http';
 import { getEnvVar } from '@forklaunch/common';
 import {
   type Metrics,
+  recordRef,
   recordSecurityEvent,
   safeErrorFields
 } from '@launch-clinic/monitoring';
@@ -48,6 +49,8 @@ const SUCCESS_EVENTS: Record<string, string> = {
 };
 
 /** Request fields that name whose access a role or membership change affects. */
+/** Target fields that hold an account's or membership's id: logged as a keyed pseudonym. */
+const ID_TARGET_FIELDS = new Set(['memberIdOrEmail', 'memberId', 'userId', 'invitationId']);
 const TARGET_FIELDS = ['memberIdOrEmail', 'memberId', 'userId', 'role', 'roleName', 'roleId', 'invitationId', 'organizationId'];
 
 /**
@@ -111,7 +114,7 @@ export function securityEventFor(ctx: HookContext):
       attributes: {
         'auth.path': path,
         'auth.account_hash': accountFingerprint(bodyField(ctx.body, 'email')),
-        'auth.user_id': ctx.context.session?.user?.id,
+        'auth.user_ref': recordRef(ctx.context.session?.user?.id),
         'client.address': clientIp,
         'http.response.status_code': returned.statusCode,
         'auth.reason': typeof code === 'string' ? code : undefined
@@ -126,7 +129,9 @@ export function securityEventFor(ctx: HookContext):
     if (typeof value === 'string' && value.length <= 200) {
       target[`auth.target.${field}`] = value.includes('@')
         ? accountFingerprint(value)
-        : value;
+        : ID_TARGET_FIELDS.has(field)
+          ? recordRef(value)
+          : value;
     }
   }
   const changedFields =
@@ -138,10 +143,10 @@ export function securityEventFor(ctx: HookContext):
     severity: path.startsWith('/organization/') ? 'medium' : 'low',
     attributes: {
       'auth.path': path,
-      'auth.actor_user_id':
-        ctx.context.session?.user?.id ?? ctx.context.newSession?.user?.id,
-      'auth.user_id':
-        ctx.context.session?.user?.id ?? ctx.context.newSession?.user?.id,
+      // Keyed pseudonyms (recordRef), never the account's id itself.
+      'auth.actor_user_ref': recordRef(
+        ctx.context.session?.user?.id ?? ctx.context.newSession?.user?.id
+      ),
       'client.address': clientIp,
       'event.time': new Date().toISOString(),
       'auth.changed_fields': changedFields,

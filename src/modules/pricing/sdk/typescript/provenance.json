@@ -158,12 +158,12 @@
         "sha256": "8d3ad36efd6af4105910b52f54b168f66bd299bb812572c83eea3e94f8cee54c"
       },
       "src/modules/pricing/api/controllers/estimates.rs": {
-        "bytes": 2469,
-        "sha256": "ecb0a80314f6d4f3c48d9d59182b93ab31823f77079b80cc89d27f1a24cec0ce"
+        "bytes": 2515,
+        "sha256": "b78a243639632a4e39cc5b8359d29202438873760dcfc2b22f461b114dba1dd6"
       },
       "src/modules/pricing/api/controllers/health.rs": {
-        "bytes": 2154,
-        "sha256": "1f414e8b1cd807dec0837a18e22c45b87d0053ac6a9907d23ed25b688957e386"
+        "bytes": 2200,
+        "sha256": "fa94c99f3c5fceac7ee1af576b8363d729d2f7e435cf7864cab895ad964b8151"
       },
       "src/modules/pricing/api/controllers/mod.rs": {
         "bytes": 187,
@@ -190,8 +190,8 @@
         "sha256": "bee5e408d86ec58cbf9f93bdf20c86427167082a7b2b237b27ac6187c6768af9"
       },
       "src/modules/pricing/application.rs": {
-        "bytes": 2132,
-        "sha256": "5146cfffefacb3e9252ed2a3621b54614cd2056acc6d3eb030dc2d3b7f4f7457"
+        "bytes": 3489,
+        "sha256": "c47a02f008ae31ab3a1d77792892816cee72b860ec17c933482d1f61685af7cb"
       },
       "src/modules/pricing/bootstrapper.rs": {
         "bytes": 2379,
@@ -242,24 +242,24 @@
         "sha256": "9c260646606751436774333a79fd9c371b1b379ed5da4f9021c9728f8f9dda72"
       },
       "src/modules/pricing/persistence/database.rs": {
-        "bytes": 3532,
-        "sha256": "a710b548d6b19c4286f796399278c98248b47bb7fce817daf484a0f9d103731a"
+        "bytes": 3624,
+        "sha256": "8e1d4736a97bb0c641602f4de30b2543719da5506a40eaf62f8fedd1e35a232b"
       },
       "src/modules/pricing/persistence/entities/mod.rs": {
         "bytes": 196,
         "sha256": "d3ec9a8ab35c5a134f0e0db9bac6205166e76f75467efe0700df066e9accfe6b"
       },
       "src/modules/pricing/persistence/entities/stored_fee.rs": {
-        "bytes": 867,
-        "sha256": "ef6911d9120bc136ed508a2b90548487e5e3cf28afc54d3eaf8aa5c4f7ac8491"
+        "bytes": 856,
+        "sha256": "455a71bab6273e20b7c321dd8e8f563e6e726c2460e4959d3eafbef8d25d2deb"
       },
       "src/modules/pricing/persistence/mod.rs": {
         "bytes": 270,
         "sha256": "ea5ddeb38f2ac22caf945009e35f58f46bf61d9ca474b28e89ff2583f1f44b72"
       },
       "src/modules/pricing/persistence/repository.rs": {
-        "bytes": 4409,
-        "sha256": "7c9b89cd2568620fdf454285af96536d86903bfdd4cba10160ae1ae49ddb595c"
+        "bytes": 4478,
+        "sha256": "850263802beb14a2b54a3033f5fea91e35b7555a1191239a4eca35c84ec16ee6"
       },
       "src/modules/pricing/registrations.rs": {
         "bytes": 1370,
