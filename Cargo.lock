@@ -112,7 +112,7 @@ checksum = "47a64a0fd06e123e9e3cf3ad01432af17dcab8185e8023edcf184fe696f9675d"
 name = "assistant-sdk"
 version = "0.1.0"
 dependencies = [
- "forklaunch-core",
+ "forklaunch-core 0.3.0",
  "forklaunch-universal-sdk",
  "reqwest",
  "serde",
@@ -771,8 +771,8 @@ checksum = "10ba7e032283c8789ce7b044ef947c0302d5d85e166ed0313111dd30a07102a8"
 dependencies = [
  "axum",
  "bytes",
- "forklaunch-common",
- "forklaunch-core",
+ "forklaunch-common 0.3.0",
+ "forklaunch-core 0.3.0",
  "http-body",
  "opentelemetry",
  "schemars",
@@ -797,6 +797,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "forklaunch-common"
+version = "0.5.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2692040ca5b7891d6f45d22b584f6f9609c84fbe2a63df1fd6faec065ea9f082"
+dependencies = [
+ "serde",
+ "tz-rs",
+]
+
+[[package]]
 name = "forklaunch-core"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -811,8 +821,8 @@ dependencies = [
  "convert_case",
  "encoding_rs",
  "flate2",
- "forklaunch-common",
- "forklaunch-core-macros",
+ "forklaunch-common 0.3.0",
+ "forklaunch-core-macros 0.3.0",
  "forklaunch-jsonschema-protocol",
  "forklaunch-validator",
  "form_urlencoded",
@@ -852,12 +862,56 @@ dependencies = [
 ]
 
 [[package]]
+name = "forklaunch-core"
+version = "0.5.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d7b0403982114476ca2827634aaf45224a47d4a6e9b321bc84cff18a19638c6c"
+dependencies = [
+ "aws-lc-rs",
+ "base64 0.23.1",
+ "brotli",
+ "chrono",
+ "encoding_rs",
+ "flate2",
+ "forklaunch-common 0.5.2",
+ "forklaunch-core-macros 0.5.2",
+ "forklaunch-jsonschema-protocol",
+ "futures-util",
+ "hmac",
+ "indexmap",
+ "jsonwebtoken",
+ "mime",
+ "multer",
+ "opentelemetry",
+ "percent-encoding",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha2",
+ "subtle",
+ "tracing",
+]
+
+[[package]]
 name = "forklaunch-core-macros"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8913fd4758702383d9bf3000d74da4fe4694921df119cbdda05670c8bc074938"
 dependencies = [
- "forklaunch-common",
+ "forklaunch-common 0.3.0",
+ "proc-macro-crate",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
+name = "forklaunch-core-macros"
+version = "0.5.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "603a5520f9f1236b09b57fa64e0048fe561bba8e864fdf99462ee8a5332b0615"
+dependencies = [
+ "forklaunch-common 0.5.2",
  "proc-macro-crate",
  "proc-macro2",
  "quote",
@@ -912,12 +966,12 @@ dependencies = [
 
 [[package]]
 name = "forklaunch-universal-sdk"
-version = "0.3.0"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3c54925cf5eb9dc694c0df8a5c263266e6b3b6a9622cd5546008c1a7a86bb0e6"
+checksum = "4f92d30f9b5f37721e894e41c13f7871f41f07cd7d4a193eb357825d552d5471"
 dependencies = [
  "chrono",
- "forklaunch-core",
+ "forklaunch-core 0.5.2",
  "futures-util",
  "http-body-util",
  "multer",
@@ -935,7 +989,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "546178e4217cc3e1ba82ba0dc94e81f4d27c9a8e599e88ccc2dd89861de3b247"
 dependencies = [
  "chrono",
- "forklaunch-common",
+ "forklaunch-common 0.3.0",
  "garde",
  "ryu-js",
  "schemars",
@@ -1351,7 +1405,7 @@ dependencies = [
 name = "iam-sdk"
 version = "0.1.0"
 dependencies = [
- "forklaunch-core",
+ "forklaunch-core 0.3.0",
  "forklaunch-universal-sdk",
  "reqwest",
  "serde",
@@ -2209,7 +2263,7 @@ version = "0.1.0"
 dependencies = [
  "axum",
  "forklaunch-axum",
- "forklaunch-core",
+ "forklaunch-core 0.3.0",
  "pricing-contracts",
  "serde_json",
  "sqlx",
@@ -2223,14 +2277,14 @@ dependencies = [
 name = "pricing-contracts"
 version = "0.1.0"
 dependencies = [
- "forklaunch-core",
+ "forklaunch-core 0.3.0",
 ]
 
 [[package]]
 name = "pricing-sdk"
 version = "0.1.0"
 dependencies = [
- "forklaunch-core",
+ "forklaunch-core 0.3.0",
  "forklaunch-universal-sdk",
  "futures-util",
  "multer",
@@ -2555,7 +2609,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 name = "reminders-sdk"
 version = "0.1.0"
 dependencies = [
- "forklaunch-core",
+ "forklaunch-core 0.3.0",
  "forklaunch-universal-sdk",
  "reqwest",
  "serde",
@@ -3702,6 +3756,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 
 [[package]]
+name = "tz-rs"
+version = "0.7.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4fc6c929ffa10fb34f4a3c7e9a73620a83ef2e85e47f9ec3381b8289e6762f42"
+
+[[package]]
 name = "unarray"
 version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3845,7 +3905,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 name = "visits-sdk"
 version = "0.1.0"
 dependencies = [
- "forklaunch-core",
+ "forklaunch-core 0.3.0",
  "forklaunch-universal-sdk",
  "reqwest",
  "serde",
