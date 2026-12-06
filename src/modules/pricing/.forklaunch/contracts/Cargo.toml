@@ -11,4 +11,4 @@ license.workspace = true
 [lib]
 path = "lib.rs"
 [dependencies]
-forklaunch-core = { version = "=0.3.0", features = ["typed-schema"] }
+forklaunch-core = { version = "=0.5.0", features = ["typed-schema"] }
