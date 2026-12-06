@@ -16,7 +16,7 @@ reqwest = { version = "0.13", default-features = false, features = ["json", "que
 futures-util = "0.3"
 multer = "3"
 forklaunch-core = { version = "=0.3.0", features = ["schema-validation"] }
-forklaunch-universal-sdk = { version = "=0.3.0" }
+forklaunch-universal-sdk = { version = "=0.5.0" }
 [build-dependencies]
 contracts = { package = "pricing-contracts", path = "../../.forklaunch/contracts" }
 forklaunch-core = { version = "=0.3.0", features = ["build"] }
