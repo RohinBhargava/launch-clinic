@@ -28,7 +28,7 @@ serde_json = "1"
 
 axum = "0.8"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "signal"] }
-forklaunch-axum = { version = "=0.3.0", default-features = false, features = ["native-server", "native-jwt"] }
+forklaunch-axum = { version = "=0.5.0", default-features = false, features = ["native-server", "native-jwt"] }
 forklaunch-core = { version = "=0.3.0", features = ["typed-schema", "openapi", "http", "otlp", "postgres", "encryption"] }
 tracing = "0.1"
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "tls-rustls", "postgres", "uuid", "migrate", "macros"] }
