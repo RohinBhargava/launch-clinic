@@ -275,6 +275,15 @@ const starters = ['Who is coming in today?', 'Cancel the next visit and tell me 
 export function AssistantChat({ inputId }: { inputId: string }) {
   const { messages, thinking, ask, waiting } = useAssistant();
   const [draft, setDraft] = useState('');
+  const [longWait, setLongWait] = useState(false);
+  useEffect(() => {
+    if (!thinking) {
+      setLongWait(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setLongWait(true), 4000);
+    return () => window.clearTimeout(timer);
+  }, [thinking]);
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'nearest' });
@@ -312,7 +321,7 @@ export function AssistantChat({ inputId }: { inputId: string }) {
             );
           return <ApprovalCard key={message.id} message={message} />;
         })}
-        {thinking && <Loading>The assistant is working…</Loading>}
+        {thinking && <Loading>{longWait ? 'The agent sandbox may be starting up or resuming…' : 'The assistant is working…'}</Loading>}
         <div ref={end} />
       </div>
       <form
