@@ -4,6 +4,7 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
+import { serviceNoncePrefix } from '@launch-clinic/core';
 import { TenantRetentionService } from '@launch-clinic/core';
 
 import { createAuthCacheService, type AuthCacheService, function_, number, optional, SchemaValidator, string, type } from "@launch-clinic/core";
@@ -197,7 +198,7 @@ const runtimeDependencies = environmentConfig.chain({
     lifetime: Lifetime.Singleton,
     type: type<HmacNonceStore>(),
     factory: ({ TtlCache }) =>
-      ttlCacheHmacNonceStore(TtlCache, 'hmac-nonce:reminders:')
+      ttlCacheHmacNonceStore(TtlCache, serviceNoncePrefix('reminders'))
   },
   EntityMgr: {
     lifetime: Lifetime.Scoped,

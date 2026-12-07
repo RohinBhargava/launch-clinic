@@ -17,3 +17,4 @@ export * from './http/circuitBreaker';
 export * from './http/apiDocs';
 export * from './http/userRateLimit';
 export * from './demo';
+export * from './auth/serviceNoncePrefix';

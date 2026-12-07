@@ -4,6 +4,7 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
+import { serviceNoncePrefix } from '@launch-clinic/core';
 import { TenantRetentionService } from '@launch-clinic/core';
 
 /** Retained entities whose old rows only the archiver login may delete. */
@@ -271,7 +272,7 @@ const runtimeDependencies = environmentConfig.chain({
     lifetime: Lifetime.Singleton,
     type: type<HmacNonceStore>(),
     factory: ({ TtlCache }) =>
-      ttlCacheHmacNonceStore(TtlCache, 'hmac-nonce:visits:')
+      ttlCacheHmacNonceStore(TtlCache, serviceNoncePrefix('visits'))
   },
   EntityMgr: {
     lifetime: Lifetime.Scoped,
