@@ -28,6 +28,7 @@ export const Order = defineComplianceEntity({
   },
   properties: {
     ...sqlBaseProperties,
+    sandboxCheckout: fp.boolean().default(false).compliance('none'),
     customerId: fp.string().nullable().compliance('none'),
     // Set only for orders created via the checkout endpoint (see
     // checkout.controller.ts) — null for orders created directly through

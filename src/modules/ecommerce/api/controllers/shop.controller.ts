@@ -39,6 +39,7 @@ import {
 import { UniqueConstraintViolationException } from '@mikro-orm/core';
 import { InstanceGatewayRequestError } from '@forklaunch/core/http';
 import { OrderSchemas } from '../../domain/schemas';
+import { Order } from '../../persistence/entities/order.entity';
 import { resolveCheckoutOrder } from './checkoutOrder';
 import { CartValidationError } from '@forklaunch/implementation-ecommerce-base/services';
 import { CatalogPageSchema } from '../../domain/schemas/catalog.schema';
@@ -297,11 +298,17 @@ function returnPage(req: {
 }
 
 /** `ready:false` with a sentence, for every way payments can be unavailable. */
-async function paymentsStatus(): Promise<{
+async function paymentsStatus(sandbox = false): Promise<{
   ready: boolean;
   reason?: string;
   requirementsDue?: string[];
 }> {
+  const key = ci.resolve(tokens.STRIPE_API_KEY);
+  if (sandbox && key) {
+    return /^(sk|rk)_test_/.test(key)
+      ? { ready: true }
+      : { ready: false, reason: 'The demo needs a Stripe sandbox key.' };
+  }
   const payments = paymentsClient;
   if (!payments) {
     // No gateway settings: a developer's own Stripe test key, or nothing.
@@ -360,11 +367,7 @@ export const shopPaymentsStatus = handlers.get(
     }
   },
   async (req, res) => {
-    if (isSandboxShopper(req)) {
-      res.status(200).json({ ready: false, reason: SANDBOX_CHECKOUT_OFF });
-      return;
-    }
-    res.status(200).json(await paymentsStatus());
+    res.status(200).json(await paymentsStatus(isSandboxShopper(req)));
   }
 );
 
@@ -487,11 +490,8 @@ export const shopCheckout = handlers.post(
       res.status(400).send('returnUrl must be a page on this website.');
       return;
     }
-    if (isSandboxShopper(req)) {
-      res.status(409).send(SANDBOX_CHECKOUT_OFF);
-      return;
-    }
-    const status = await paymentsStatus();
+    const sandbox = isSandboxShopper(req);
+    const status = await paymentsStatus(sandbox);
     if (!status.ready) {
       // Before any order exists: a clinic that cannot be paid opens no orders.
       res.status(409).send(status.reason ?? NOT_SET_UP);
@@ -517,6 +517,11 @@ export const shopCheckout = handlers.post(
       return;
     }
     const { order } = resolved;
+    if (sandbox) {
+      await ci.scopedResolver(tokens.EntityManager)().nativeUpdate(
+        Order, { id: order.id }, { sandboxCheckout: true }
+      );
+    }
 
     // The basket changed, so the old order was cancelled and replaced. Its
     // page on Stripe would still take money for an order that no longer
@@ -538,6 +543,9 @@ export const shopCheckout = handlers.post(
         'checkout.sessions.retrieve',
         () => stripeClient.checkout.sessions.retrieve(existing.providerRef)
       );
+      if (sandbox && session.livemode !== false) {
+        throw new Error('A demo shopper requires a Stripe test session.');
+      }
       if (session.status === 'open' && session.url) {
         return { url: session.url };
       }
@@ -644,6 +652,9 @@ export const shopCheckout = handlers.post(
             }
           )
       );
+      if (sandbox && session.livemode !== false) {
+        throw new Error('A demo shopper requires a Stripe test session.');
+      }
       if (!session.url) {
         throw new Error('Stripe returned a Checkout session with no url');
       }
@@ -693,6 +704,9 @@ export const shopCheckout = handlers.post(
             'checkout.sessions.retrieve',
             () => stripeClient.checkout.sessions.retrieve(winner.providerRef)
           );
+          if (sandbox && recorded.livemode !== false) {
+            throw new Error('A demo shopper requires a Stripe test session.');
+          }
           res.status(200).json({ order, url: recorded.url ?? undefined });
           return;
         }

@@ -126,10 +126,10 @@ async function loadOrderItems(
   const orders = await entityManagerFactory().find(
     Order,
     { id: { $in: orderIds } },
-    { fields: ['id', 'items'] }
+    { fields: ['id', 'items', 'sandboxCheckout'] }
   );
   return new Map(
-    orders.map((order) => [order.id, order.items as unknown as OrderItems])
+    orders.map((order) => [order.id, (order.sandboxCheckout ? [] : order.items) as unknown as OrderItems])
   );
 }
 

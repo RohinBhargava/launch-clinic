@@ -20,7 +20,7 @@ const orderWords: Record<string, { label: string; tone: 'ok' | 'warn' | 'bad' | 
 };
 
 export function Shop() {
-  // In a demo sandbox paying is off, and so is setting payments up.
+  // Only the clinic operator can set up payments.
   const inSandbox = useInSandbox(useContext(ClinicsContext));
   const catalog = useLoad(() => shopApi.catalog(), []);
   const saved = useLoad(() => shopApi.getCart(), []);
@@ -226,9 +226,7 @@ export function Shop() {
               <div>{payments.data.reason ?? 'This clinic cannot take payments yet.'}</div>
               {inSandbox && (
                 <div>
-                  A real clinic sets up payments once: the owner opens a Stripe Connect link from the ForkLaunch portal and
-                  connects the clinic’s Stripe account. This demo is already connected to a Stripe test account, so there is
-                  nothing to set up here.
+                  The clinic operator manages this Stripe sandbox account.
                 </div>
               )}
               {!inSandbox && (
