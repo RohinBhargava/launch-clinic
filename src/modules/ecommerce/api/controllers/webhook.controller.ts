@@ -5,6 +5,7 @@
  */
 
 import { MAX_WEBHOOK_BODY_BYTES } from '../../domain/utils/webhookLimits.util';
+import { NotFoundError } from '@mikro-orm/core';
 import { randomUUID } from 'node:crypto';
 import { handlers, schemaValidator, string, unknown } from '../../schema';
 import { OrderStatus } from '@forklaunch/interfaces-ecommerce/types';
@@ -172,6 +173,85 @@ export async function handleStripePaymentFailed(
   );
 }
 
+const PLATFORM_GATEWAY_URL = ci.resolve(tokens.PLATFORM_GATEWAY_URL);
+
+export async function checkoutSessionCompleted(
+  session: Stripe.Checkout.Session
+): Promise<void> {
+  if (session.payment_status !== 'paid') {
+    // Completed but not yet paid (a delayed payment method): the order waits.
+    return;
+  }
+  let payment;
+  try {
+    payment = await stripePaymentServiceFactory().confirmPayment({
+      providerRef: session.id
+    });
+  } catch (error) {
+    if (!(error instanceof NotFoundError)) throw error;
+    // Not a session this shop opened (a payment link, another feature).
+    openTelemetryCollector.warn(
+      'checkout.session.completed for a session with no payment record — ignored',
+      { sessionRef: recordRef(session.id), ...errorFields(error) }
+    );
+    return;
+  }
+  // The local gateway mock does not add up `price_data` lines, so its
+  // sessions always say amount_total 0. Stripe itself never reports a paid
+  // session of 0 for an order with a price, and the real gateway is https,
+  // so this exception cannot be reached outside local development.
+  const mockTotal =
+    session.amount_total === 0 &&
+    !session.livemode &&
+    (PLATFORM_GATEWAY_URL ?? '').startsWith('http://');
+  if (
+    (payment.amountCents !== session.amount_total && !mockTotal) ||
+    payment.currency !== session.currency
+  ) {
+    openTelemetryCollector.error(
+      'Checkout session amount/currency does not match the payment record; order NOT marked paid',
+      {
+        paymentRef: recordRef(payment.id),
+        orderRef: recordRef(payment.orderId),
+        amountMatches: payment.amountCents === session.amount_total
+      }
+    );
+    return;
+  }
+  const order = await orderServiceFactory().getOrder({ id: payment.orderId });
+  if (order.status === OrderStatus.CANCELLED) {
+    // The shop closes a replaced order's page (retireCheckoutPage), so this
+    // should not happen. If it does, money was taken for nothing: say so
+    // loudly instead of quietly doing nothing.
+    openTelemetryCollector.error(
+      'A cancelled order was paid for — it needs a refund',
+      { orderRef: recordRef(order.id), paymentRef: recordRef(payment.id), sessionRef: recordRef(session.id) }
+    );
+    return;
+  }
+  await transitionOrderToPaid(payment.orderId);
+}
+
+export async function checkoutSessionExpired(
+  session: Stripe.Checkout.Session
+): Promise<void> {
+  try {
+    await stripePaymentServiceFactory().failPayment({ providerRef: session.id });
+  } catch (error) {
+    if (error instanceof NotFoundError) {
+      openTelemetryCollector.info('Expired checkout session has no payment', {
+        sessionRef: recordRef(session.id)
+      });
+      return;
+    }
+    openTelemetryCollector.error('Could not retire an expired checkout payment', {
+      sessionRef: recordRef(session.id),
+      ...errorFields(error)
+    });
+    throw error;
+  }
+}
+
 export const handleStripeWebhook = handlers.post(
   schemaValidator,
   '/stripe',
@@ -236,6 +316,13 @@ export const handleStripeWebhook = handlers.post(
 
     try {
       switch (event.type) {
+        case 'checkout.session.completed':
+        case 'checkout.session.async_payment_succeeded':
+          await checkoutSessionCompleted(event.data.object as Stripe.Checkout.Session);
+          break;
+        case 'checkout.session.expired':
+          await checkoutSessionExpired(event.data.object as Stripe.Checkout.Session);
+          break;
         case 'payment_intent.succeeded':
           // Stripe guarantees data.object is a PaymentIntent for this event
           // type; cast explicitly rather than relying on `Stripe.Event`

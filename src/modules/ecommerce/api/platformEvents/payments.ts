@@ -1,15 +1,14 @@
 import type { PlatformEvent } from '@forklaunch/core/http';
 import type Stripe from 'stripe';
 import { NotFoundError } from '@mikro-orm/core';
-import { OrderStatus } from '@forklaunch/interfaces-ecommerce/types';
 import { ci, tokens } from '../../bootstrapper';
 import { errorFields } from '../../domain/utils/errorFields.util';
 import {
   handleStripePaymentFailed,
   handleStripePaymentSucceeded,
-  transitionOrderToPaid
+  checkoutSessionCompleted,
+  checkoutSessionExpired
 } from '../controllers/webhook.controller';
-import { recordRef } from '@launch-clinic/monitoring';
 
 /**
  * Stripe events for this instance's connected account, relayed by the
@@ -45,89 +44,9 @@ export class PlatformEventInProgressError extends Error {
 }
 
 const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
-const paymentServiceFactory = ci.scopedResolver(tokens.PaymentService);
-const orderServiceFactory = ci.scopedResolver(tokens.OrderService);
 const webhookEventServiceFactory = ci.scopedResolver(
   tokens.WebhookEventService
 );
-const PLATFORM_GATEWAY_URL = ci.resolve(tokens.PLATFORM_GATEWAY_URL);
-
-async function checkoutSessionCompleted(
-  session: Stripe.Checkout.Session
-): Promise<void> {
-  if (session.payment_status !== 'paid') {
-    // Completed but not yet paid (a delayed payment method): the order waits.
-    return;
-  }
-  let payment;
-  try {
-    payment = await paymentServiceFactory().confirmPayment({
-      providerRef: session.id
-    });
-  } catch (error) {
-    // Not a session this shop opened (a payment link, another feature).
-    openTelemetryCollector.warn(
-      'checkout.session.completed for a session with no payment record — ignored',
-      { sessionRef: recordRef(session.id), ...errorFields(error) }
-    );
-    return;
-  }
-  // The local gateway mock does not add up `price_data` lines, so its
-  // sessions always say amount_total 0. Stripe itself never reports a paid
-  // session of 0 for an order with a price, and the real gateway is https,
-  // so this exception cannot be reached outside local development.
-  const mockTotal =
-    session.amount_total === 0 &&
-    !session.livemode &&
-    (PLATFORM_GATEWAY_URL ?? '').startsWith('http://');
-  if (
-    (payment.amountCents !== session.amount_total && !mockTotal) ||
-    payment.currency !== session.currency
-  ) {
-    openTelemetryCollector.error(
-      'Checkout session amount/currency does not match the payment record; order NOT marked paid',
-      {
-        paymentRef: recordRef(payment.id),
-        orderRef: recordRef(payment.orderId),
-        amountMatches: payment.amountCents === session.amount_total
-      }
-    );
-    return;
-  }
-  const order = await orderServiceFactory().getOrder({ id: payment.orderId });
-  if (order.status === OrderStatus.CANCELLED) {
-    // The shop closes a replaced order's page (retireCheckoutPage), so this
-    // should not happen. If it does, money was taken for nothing: say so
-    // loudly instead of quietly doing nothing.
-    openTelemetryCollector.error(
-      'A cancelled order was paid for — it needs a refund',
-      { orderRef: recordRef(order.id), paymentRef: recordRef(payment.id), sessionRef: recordRef(session.id) }
-    );
-    return;
-  }
-  await transitionOrderToPaid(payment.orderId);
-}
-
-async function checkoutSessionExpired(
-  session: Stripe.Checkout.Session
-): Promise<void> {
-  try {
-    await paymentServiceFactory().failPayment({ providerRef: session.id });
-  } catch (error) {
-    if (error instanceof NotFoundError) {
-      openTelemetryCollector.info('Expired checkout session has no payment', {
-        sessionRef: recordRef(session.id)
-      });
-      return;
-    }
-    openTelemetryCollector.error('Could not retire an expired checkout payment', {
-      sessionRef: recordRef(session.id),
-      ...errorFields(error)
-    });
-    throw error;
-  }
-}
-
 export async function handle(event: PlatformEvent): Promise<void> {
   const outcome = await webhookEventServiceFactory().beginProcessing({
     provider: PLATFORM_EVENT_PROVIDER,
