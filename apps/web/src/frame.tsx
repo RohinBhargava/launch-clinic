@@ -35,7 +35,7 @@ const steps: Step[] = [
   },
   {
     title: 'Sell something',
-    body: 'Add an item and pay on Stripe’s test page with the card 4242 4242 4242 4242. No real money moves. In a one-click sandbox paying is off; the cart still works.',
+    body: 'Add an item and pay on Stripe’s test page with the card 4242 4242 4242 4242. No real money moves.',
     to: '/shop',
   },
   {

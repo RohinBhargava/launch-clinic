@@ -88,7 +88,7 @@ export function SandboxBanner({ clinics }: { clinics: Clinics }) {
   );
 }
 
-/** True when the signed-in visitor is in a sandbox (checkout and payment setup are off there). */
+/** True when the signed-in visitor is in a sandbox (payment account setup is restricted there). */
 export function useInSandbox(clinics: Clinics | null) {
   return Boolean(useSandbox(clinics?.user?.id ?? null)?.sandbox);
 }
