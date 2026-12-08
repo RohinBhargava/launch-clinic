@@ -22,7 +22,16 @@ import {
   type AgentTaskRequest,
   type AgentToolContext
 } from '@forklaunch/core/agent';
-import { agent } from '../../agent.config';
+import { agentTaskBody } from '../contracts/agentTask.contract';
+import { agent, agentForConversation } from '../../agent.config';
+import {
+  conversationScope,
+  MAX_MEMORY_TOKEN_LENGTH,
+  modelHistory,
+  streamAnswer,
+  readConversation,
+  writeConversation
+} from '../../domain/utils/conversationMemory';
 import {
   AI_TASK_RATE_LIMITED,
   createUserRateLimit,
@@ -75,6 +84,7 @@ const toolListing = {
 };
 const taskResult = {
   answer: union([string, null_]),
+  memory: optional(string),
   model: string,
   toolCalls: array({ id: string, name: string, ok: boolean }),
   approval: optional({
@@ -85,13 +95,6 @@ const taskResult = {
     annotations: json,
     continuation: string
   })
-};
-
-// Either a new task, or a decision on a paused tool call.
-const taskBody = {
-  task: optional(string.max(4000)),
-  continuation: optional(string.max(4000)),
-  decision: optional(string.max(64))
 };
 
 function toRequest(body: {
@@ -108,7 +111,10 @@ function toRequest(body: {
 }
 
 function toolContext(
-  req: { session?: { sub?: string }; headers: Record<string, unknown> },
+  req: {
+    session?: { sub?: string; activeOrganizationId?: unknown };
+    headers: Record<string, unknown>;
+  },
   signal: AbortSignal
 ): AgentToolContext {
   const userId = req.session?.sub;
@@ -116,6 +122,10 @@ function toolContext(
   const authorization = req.headers.authorization;
   return {
     userId,
+    tenantId:
+      typeof req.session?.activeOrganizationId === 'string'
+        ? req.session.activeOrganizationId
+        : undefined,
     authorization:
       typeof authorization === 'string' ? authorization : undefined,
     signal
@@ -148,15 +158,42 @@ export const agentTools = handlers.get(
   }
 );
 
+export const agentHistory = handlers.post(
+  schemaValidator,
+  '/history',
+  {
+    name: 'ReadAgentHistory',
+    responseHeaders: { 'Cache-Control': string },
+    summary: 'Opens this signed-in clinic session’s recent conversation',
+    access: 'protected',
+    auth,
+    body: { memory: string.max(MAX_MEMORY_TOKEN_LENGTH) },
+    responses: {
+      200: { messages: array({ role: string, content: string }) },
+      401: string
+    }
+  },
+  async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).json({
+      messages: readConversation(
+        conversationScope(req.session),
+        req.body.memory
+      ).messages
+    });
+  }
+);
+
 export const agentTask = handlers.post(
   schemaValidator,
   '/tasks',
   {
     name: 'RunAgentTask',
+    responseHeaders: { 'Cache-Control': string },
     summary: 'Runs a task, or resumes one after an approval decision',
     access: 'protected',
     auth,
-    body: taskBody,
+    body: agentTaskBody,
     responses: {
       200: taskResult,
       400: string,
@@ -188,11 +225,22 @@ export const agentTask = handlers.post(
     const abort = new AbortController();
     res.on('close', () => abort.abort());
     try {
-      res
-        .status(200)
-        .json(
-          await agent.run(toRequest(req.body), toolContext(req, abort.signal))
-        );
+      const request = toRequest(req.body);
+      const scope = conversationScope(req.session);
+      const conversation = readConversation(scope, req.body.memory);
+      const history = modelHistory(conversation, request);
+      const runner = history.length ? agentForConversation(history) : agent;
+      const result = await runner.run(request, toolContext(req, abort.signal));
+      const memory = writeConversation(
+        scope,
+        conversation,
+        request,
+        result.answer,
+        undefined,
+        result.approval?.continuation
+      );
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(200).json({ ...result, memory });
     } catch (error) {
       if (error instanceof AgentError) {
         res.status(error.status).send(error.message);
@@ -211,7 +259,7 @@ export const agentTaskStream = handlers.post(
     summary: 'Streams a task, or resumes one after an approval decision',
     access: 'protected',
     auth,
-    body: taskBody,
+    body: agentTaskBody,
     responseHeaders: {
       'Content-Type': string,
       'Cache-Control': string,
@@ -262,9 +310,31 @@ export const agentTaskStream = handlers.post(
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Accel-Buffering', 'no');
     res.flushHeaders();
-    for await (const event of agent.stream(request, context)) {
+    const scope = conversationScope(req.session);
+    const conversation = readConversation(scope, req.body.memory);
+    const history = modelHistory(conversation, request);
+    const runner = history.length ? agentForConversation(history) : agent;
+    let answer = '';
+    for await (const event of runner.stream(request, context)) {
       if (res.destroyed) break;
-      res.write(`data: ${JSON.stringify(event)}\n\n`);
+      answer = streamAnswer(answer, event);
+      const output =
+        event.type === 'done' || event.type === 'approval_required'
+          ? {
+              ...event,
+              memory: writeConversation(
+                scope,
+                conversation,
+                request,
+                answer,
+                undefined,
+                event.type === 'approval_required'
+                  ? event.continuation
+                  : undefined
+              )
+            }
+          : event;
+      res.write(`data: ${JSON.stringify(output)}\n\n`);
     }
     res.end();
   }
