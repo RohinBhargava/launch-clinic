@@ -1,4 +1,5 @@
-import { createHmac, randomUUID } from 'node:crypto';
+import { createHmac } from 'node:crypto';
+import { freshUuid } from '../../persistence/freshUuid';
 import { getEnvVar } from '@forklaunch/common';
 import type { EntityManager } from '@mikro-orm/core';
 import {
@@ -64,7 +65,7 @@ export function previousValuesDigest(
  * cannot be committed without them.
  */
 export function recordPhiAudit(em: EntityManager, entry: PhiAuditEntry): void {
-  const id = randomUUID();
+  const id = freshUuid();
   const previous = entry.previousValues;
   em.persist(
     em.create(PhiAuditEvent, {

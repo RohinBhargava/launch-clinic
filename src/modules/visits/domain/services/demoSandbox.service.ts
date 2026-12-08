@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { freshUuid } from '../../persistence/freshUuid';
 import { OpenTelemetryCollector } from '@forklaunch/core/http';
 import {
   postToPeer,
@@ -50,7 +50,7 @@ export function sandboxClinics(organizations: {
 }): SeedClinic[] {
   return buildSeedClinics(organizations).map((clinic) => {
     const ids = new Map(
-      clinic.patients.map((patient) => [patient.id, randomUUID()])
+      clinic.patients.map((patient) => [patient.id, freshUuid()])
     );
     return {
       ...clinic,
@@ -60,7 +60,7 @@ export function sandboxClinics(organizations: {
       })),
       visits: clinic.visits.map((visit) => ({
         ...visit,
-        id: randomUUID(),
+        id: freshUuid(),
         patientId: ids.get(visit.patientId) ?? visit.patientId
       }))
     };

@@ -1,6 +1,6 @@
 import { defineComplianceEntity, fp } from '@forklaunch/core/persistence';
 import type { InferEntity } from '@mikro-orm/core';
-import { sqlBaseProperties } from '@launch-clinic/core';
+import { visitsBaseProperties } from '../visitsBaseProperties';
 
 // One access to a patient's or visit's health record: who (the acting user
 // or service, by id), what (read, create, update, delete, disclose, erase),
@@ -34,7 +34,7 @@ export const PhiAuditEvent = defineComplianceEntity({
     }
   ],
   properties: {
-    ...sqlBaseProperties,
+    ...visitsBaseProperties,
     organizationId: fp.string().index().compliance('none'),
     // The signed-in user (IAM user id), or the service that acted.
     actorId: fp.string().index().compliance('none'),

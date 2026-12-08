@@ -1,4 +1,5 @@
-import { createHmac, randomUUID } from 'node:crypto';
+import crypto, { createHmac, randomUUID } from 'node:crypto';
+import { syncBuiltinESMExports } from 'node:module';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { generateHmacAuthHeaders } from '@forklaunch/core/http';
@@ -257,6 +258,69 @@ describe('demo sandboxes (visits)', () => {
     } finally {
       app.close();
     }
+  });
+
+  it('seeds a complete, distinct audit trail when two VM restores share cached UUIDs', async () => {
+    const visits = await service();
+    const sessions = [sandbox(), sandbox()];
+    const organizations = sessions.flatMap(({ organizations }) =>
+      Object.values(organizations)
+    );
+    // Both restores inherit identical cached bytes. An uncached call gets
+    // fresh entropy, just as it would from the kernel after a restore.
+    const nativeUuid = crypto.randomUUID;
+    const cache = Array.from({ length: 128 }, () => nativeUuid());
+    let slot = 0;
+    const cachedUuid = () => cache[slot++ % cache.length];
+    const nodeUuid = vi
+      .spyOn(crypto, 'randomUUID')
+      .mockImplementation((options) =>
+        options?.disableEntropyCache ? nativeUuid(options) : cachedUuid()
+      );
+    const webUuid = vi
+      .spyOn(globalThis.crypto, 'randomUUID')
+      .mockImplementation(cachedUuid);
+    syncBuiltinESMExports();
+    try {
+      for (const session of sessions) {
+        slot = 0;
+        await visits.seed(session);
+      }
+    } finally {
+      nodeUuid.mockRestore();
+      webUuid.mockRestore();
+      syncBuiltinESMExports();
+    }
+
+    const clinics = await sql(
+      'select id from clinic where organization_id in (?, ?, ?, ?)',
+      organizations
+    );
+    const patients = await sql(
+      'select id from patient where organization_id in (?, ?, ?, ?)',
+      organizations
+    );
+    const appointments = await sql(
+      'select id from visit where organization_id in (?, ?, ?, ?)',
+      organizations
+    );
+    const audits = await sql(
+      "select id, record_id from phi_audit_event where organization_id in (?, ?, ?, ?) and action = 'create'",
+      organizations
+    );
+    expect(clinics).toHaveLength(4);
+    expect(patients).toHaveLength(12);
+    expect(appointments).toHaveLength(28);
+    const protectedIds = [...patients, ...appointments].map((row) => row.id);
+    expect(audits.map((row) => row.record_id).sort()).toEqual(
+      protectedIds.sort()
+    );
+    const allIds = [...clinics, ...patients, ...appointments, ...audits].map(
+      (row) => row.id
+    );
+    const persisted = new Set(allIds);
+    expect(persisted.size).toBe(allIds.length);
+    expect(cache.some((id) => persisted.has(id))).toBe(false);
   });
 
   it('gives every sandbox its own clinics that no other sandbox can see', async () => {
