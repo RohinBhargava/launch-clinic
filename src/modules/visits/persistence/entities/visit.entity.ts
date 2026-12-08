@@ -4,7 +4,7 @@ import {
   RetentionDuration
 } from '@forklaunch/core/persistence';
 import type { InferEntity } from '@mikro-orm/core';
-import { sqlBaseProperties } from '@launch-clinic/core';
+import { visitsBaseProperties } from '../visitsBaseProperties';
 import { VisitStatus } from '../../domain/enum/visitStatus.enum';
 import { VisitType } from '../../domain/enum/visitType.enum';
 import type { VisitCode } from '../../domain/types/visits.types';
@@ -28,7 +28,7 @@ export const Visit = defineComplianceEntity({
   // A retried booking with the same Idempotency-Key returns the first visit.
   uniques: [{ properties: ['organizationId', 'idempotencyKey'] }],
   properties: {
-    ...sqlBaseProperties,
+    ...visitsBaseProperties,
     // The tenant wall, as on Patient.
     organizationId: fp.string().index().compliance('none'),
     patient: () => fp.manyToOne(Patient).index(),

@@ -4,7 +4,7 @@ import {
   RetentionDuration
 } from '@forklaunch/core/persistence';
 import type { InferEntity } from '@mikro-orm/core';
-import { sqlBaseProperties } from '@launch-clinic/core';
+import { visitsBaseProperties } from '../visitsBaseProperties';
 
 export const Patient = defineComplianceEntity({
   name: 'Patient',
@@ -23,7 +23,7 @@ export const Patient = defineComplianceEntity({
   // A retried registration with the same Idempotency-Key returns the first patient.
   uniques: [{ properties: ['organizationId', 'idempotencyKey'] }],
   properties: {
-    ...sqlBaseProperties,
+    ...visitsBaseProperties,
     // The tenant wall: the framework's tenant filter scopes every query on an
     // entity that has `organizationId` to the signed-in user's organization.
     organizationId: fp.string().index().compliance('none'),

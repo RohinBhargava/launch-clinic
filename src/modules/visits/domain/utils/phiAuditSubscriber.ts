@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { randomUUID } from 'node:crypto';
+import { freshUuid } from '../../persistence/freshUuid';
 import { getEntityComplianceFields } from '@forklaunch/core/persistence';
 import {
   ChangeSetType,
@@ -75,7 +75,7 @@ export class PhiAuditSubscriber implements EventSubscriber {
       if (audited.has(`${entityType}:${entity.id}:${action}`)) continue;
       audited.add(`${entityType}:${entity.id}:${action}`);
       const event = args.em.create(PhiAuditEvent, {
-        id: randomUUID(),
+        id: freshUuid(),
         organizationId: entity.organizationId,
         actorId: actorStorage.getStore() ?? SYSTEM_ACTOR,
         action,

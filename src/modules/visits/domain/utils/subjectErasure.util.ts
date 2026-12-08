@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { freshUuid } from '../../persistence/freshUuid';
 import type { EntityManager } from '@mikro-orm/core';
 import { redactSensitiveText } from '@launch-clinic/monitoring';
 import {
@@ -62,7 +62,7 @@ async function deleteAudited(
     for (const recordId of batch)
       tx.persist(
         tx.create(PhiAuditEvent, {
-          id: randomUUID(),
+          id: freshUuid(),
           organizationId,
           actorId,
           action: 'delete',
@@ -150,7 +150,7 @@ export function reportIncomplete(
   operation: 'erase' | 'export',
   failures: ReadonlyArray<Failure>
 ) {
-  const referenceId = randomUUID();
+  const referenceId = freshUuid();
   logger.error(`Compliance ${operation} incomplete`, {
     referenceId,
     service: 'visits',
