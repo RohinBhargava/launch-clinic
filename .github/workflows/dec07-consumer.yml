@@ -1,0 +1,35 @@
+name: December 7 hardened image consumer
+on:
+  push:
+    branches: [codex/dec07-hardened-consumer-20261208]
+permissions:
+  contents: read
+jobs:
+  rust:
+    name: Rust pricing process
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - name: Build from December 7 digests and check pricing health, OpenAPI and MCP
+        run: node .github/scripts/container-smoke.mjs Dockerfile.rust
+  typescript:
+    name: TypeScript visits process
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build Launch Clinic's TypeScript image from December 7 digests
+        run: docker build --progress=plain -f Dockerfile.typescript -t launch-clinic-typescript:local .
+      - name: Start the visits process and check its database and cache over HTTP
+        run: bash .github/scripts/dec07-visit-readiness.sh
+      - name: Stop the isolated test services
+        if: always()
+        run: if test -f .env; then docker compose down --volumes --remove-orphans; fi
