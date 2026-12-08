@@ -1158,6 +1158,173 @@
           ]
         }
       },
+      "/api/v1/agent/history": {
+        "post": {
+          "tags": [
+            "api/v1/agent"
+          ],
+          "summary": "ReadAgentHistory: Opens this signed-in clinic session’s recent conversation",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": [
+                      "object"
+                    ],
+                    "properties": {
+                      "messages": {
+                        "type": [
+                          "array"
+                        ],
+                        "items": {
+                          "type": [
+                            "object"
+                          ],
+                          "properties": {
+                            "role": {
+                              "type": [
+                                "string"
+                              ],
+                              "title": "String",
+                              "example": "a string"
+                            },
+                            "content": {
+                              "type": [
+                                "string"
+                              ],
+                              "title": "String",
+                              "example": "a string"
+                            }
+                          },
+                          "required": [
+                            "role",
+                            "content"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "messages"
+                    ]
+                  }
+                }
+              },
+              "headers": {
+                "Cache-Control": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
+            "500": {
+              "description": "Internal Server Error",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": [
+                    "object"
+                  ],
+                  "properties": {
+                    "memory": {
+                      "type": [
+                        "string"
+                      ],
+                      "maxLength": 32768
+                    }
+                  },
+                  "required": [
+                    "memory"
+                  ]
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "Authorization": []
+            }
+          ]
+        }
+      },
       "/api/v1/agent/tasks": {
         "post": {
           "tags": [
@@ -1193,6 +1360,13 @@
                             "example": null
                           }
                         ]
+                      },
+                      "memory": {
+                        "type": [
+                          "string"
+                        ],
+                        "title": "String",
+                        "example": "a string"
                       },
                       "model": {
                         "type": [
@@ -1299,12 +1473,34 @@
                     ]
                   }
                 }
+              },
+              "headers": {
+                "Cache-Control": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
               }
             },
             "400": {
               "description": "Bad Request",
               "content": {
                 "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              },
+              "headers": {
+                "Cache-Control": {
                   "schema": {
                     "type": [
                       "string"
@@ -1357,10 +1553,46 @@
                 }
               }
             },
+            "409": {
+              "description": "Conflict",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              },
+              "headers": {
+                "Cache-Control": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              }
+            },
             "429": {
               "description": "Too Many Requests",
               "content": {
                 "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              },
+              "headers": {
+                "Cache-Control": {
                   "schema": {
                     "type": [
                       "string"
@@ -1397,12 +1629,34 @@
                     "example": "a string"
                   }
                 }
+              },
+              "headers": {
+                "Cache-Control": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
               }
             },
             "503": {
               "description": "Service Unavailable",
               "content": {
                 "text/plain": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
+              },
+              "headers": {
+                "Cache-Control": {
                   "schema": {
                     "type": [
                       "string"
@@ -1429,11 +1683,17 @@
                       ],
                       "maxLength": 4000
                     },
+                    "memory": {
+                      "type": [
+                        "string"
+                      ],
+                      "maxLength": 32768
+                    },
                     "continuation": {
                       "type": [
                         "string"
                       ],
-                      "maxLength": 4000
+                      "maxLength": 262144
                     },
                     "decision": {
                       "type": [
@@ -1658,6 +1918,35 @@
                     "example": "a string"
                   }
                 }
+              },
+              "headers": {
+                "Content-Type": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                },
+                "Cache-Control": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                },
+                "X-Accel-Buffering": {
+                  "schema": {
+                    "type": [
+                      "string"
+                    ],
+                    "title": "String",
+                    "example": "a string"
+                  }
+                }
               }
             }
           },
@@ -1676,11 +1965,17 @@
                       ],
                       "maxLength": 4000
                     },
+                    "memory": {
+                      "type": [
+                        "string"
+                      ],
+                      "maxLength": 32768
+                    },
                     "continuation": {
                       "type": [
                         "string"
                       ],
-                      "maxLength": 4000
+                      "maxLength": 262144
                     },
                     "decision": {
                       "type": [
