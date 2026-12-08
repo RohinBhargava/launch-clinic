@@ -312,8 +312,9 @@ describe('demo sandboxes (visits)', () => {
     expect(patients).toHaveLength(12);
     expect(appointments).toHaveLength(28);
     const protectedIds = [...patients, ...appointments].map((row) => row.id);
-    expect(audits.map((row) => row.record_id).sort()).toEqual(
-      protectedIds.sort()
+    expect(audits).toHaveLength(protectedIds.length);
+    expect(new Set(audits.map((row) => row.record_id))).toEqual(
+      new Set(protectedIds)
     );
     const allIds = [...clinics, ...patients, ...appointments, ...audits].map(
       (row) => row.id
