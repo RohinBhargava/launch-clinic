@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { auth } from './auth';
 import { forgetToken } from './api';
 
@@ -21,6 +21,9 @@ export function useClinics() {
   const user = session.data?.user?.email ? session.data.user : null;
   const userId = user?.id ?? null;
   const activeId = (user && session.data?.session?.activeOrganizationId) || null;
+  const sessionId = user ? session.data?.session?.id : undefined;
+  // A different tab can also change the signed-in account or active organization.
+  useLayoutEffect(() => { forgetToken(); }, [sessionId, userId, activeId]);
   const [seen, setSeen] = useState(version);
   const [list, setList] = useState<{ for: string | null; clinics: ClinicChoice[]; error: string; pending: boolean }>({
     for: null,
@@ -60,6 +63,7 @@ export function useClinics() {
   const clinics = list.for === userId ? list.clinics : [];
   return {
     user,
+    sessionId,
     sessionPending: session.isPending,
     sessionError: session.error,
     retrySession: session.refetch,

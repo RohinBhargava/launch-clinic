@@ -5,6 +5,7 @@ import { BuiltWith, ForkLaunchMark, Icon } from './brand';
 import { ClinicSwitcher, ThemeToggle, screens, type Clinics } from './shell';
 import { AssistantDrawer, AssistantProvider, useAssistant } from './screens/assistant';
 import { SandboxBanner } from './sandboxBanner';
+import { assistantMemoryKey } from './assistantMemory';
 
 /* The signed-in frame. The top bar holds what people reach for: the clinic,
    the guided tour and the assistant. The sidebar is a quieter list of every
@@ -131,9 +132,9 @@ function TopBar({ clinics, onTour }: { clinics: Clinics; onTour: () => void }) {
 
 export function AppShell({ clinics, children }: { clinics: Clinics; children: React.ReactNode }) {
   const [step, setStep] = useState<number | null>(null);
+  const scope = assistantMemoryKey(clinics.sessionId, clinics.user?.id, clinics.activeId);
   return (
-    // A fresh assistant per clinic, so nothing from the other clinic stays in the chat.
-    <AssistantProvider key={clinics.activeId ?? 'none'} active={Boolean(clinics.activeId)}>
+    <AssistantProvider key={scope ?? 'signed-out'} scope={scope}>
       <TourContext.Provider value={{ start: () => setStep(0) }}>
         <div className="app">
           <aside className="sidebar" aria-label="All screens">
