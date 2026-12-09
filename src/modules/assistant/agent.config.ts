@@ -13,6 +13,7 @@ import {
   type ToolSource
 } from '@forklaunch/core/agent';
 import { createModelGatewayClient } from '@forklaunch/core/http';
+import { serviceRedisPrefix } from '@launch-clinic/core';
 import { safeErrorFields } from '@launch-clinic/monitoring';
 import {
   type ChatMessage,
@@ -175,7 +176,10 @@ function loggedGatewayClient(history: ChatMessage[]) {
 export const sharedApprovalStore: ApprovalStore = {
   async claim(id, ttlMs) {
     const { ci, tokens } = await import('./bootstrapper');
-    return ttlCacheApprovalStore(ci.resolve(tokens.TtlCache)).claim(id, ttlMs);
+    return ttlCacheApprovalStore(
+      ci.resolve(tokens.TtlCache),
+      serviceRedisPrefix('agent-approval:')
+    ).claim(id, ttlMs);
   }
 };
 
