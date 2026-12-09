@@ -163,7 +163,7 @@ export const agentHistory = handlers.post(
   '/history',
   {
     name: 'ReadAgentHistory',
-    responseHeaders: { 'Cache-Control': string },
+    responseHeaders: { 'cache-control': optional(string) },
     summary: 'Opens this signed-in clinic session’s recent conversation',
     access: 'protected',
     auth,
@@ -174,7 +174,7 @@ export const agentHistory = handlers.post(
     }
   },
   async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('cache-control', 'no-store');
     res.status(200).json({
       messages: readConversation(
         conversationScope(req.session),
@@ -189,7 +189,7 @@ export const agentTask = handlers.post(
   '/tasks',
   {
     name: 'RunAgentTask',
-    responseHeaders: { 'Cache-Control': string },
+    responseHeaders: { 'cache-control': optional(string) },
     summary: 'Runs a task, or resumes one after an approval decision',
     access: 'protected',
     auth,
@@ -205,6 +205,7 @@ export const agentTask = handlers.post(
     }
   },
   async (req, res) => {
+    res.setHeader('cache-control', 'no-store');
     const rate = await taskRateLimit(req.session);
     if (!rate.allowed) {
       res.status(429).send(AI_TASK_RATE_LIMITED);
@@ -239,7 +240,6 @@ export const agentTask = handlers.post(
         undefined,
         result.approval?.continuation
       );
-      res.setHeader('Cache-Control', 'no-store');
       res.status(200).json({ ...result, memory });
     } catch (error) {
       if (error instanceof AgentError) {
@@ -261,9 +261,9 @@ export const agentTaskStream = handlers.post(
     auth,
     body: agentTaskBody,
     responseHeaders: {
-      'Content-Type': string,
-      'Cache-Control': string,
-      'X-Accel-Buffering': string
+      'content-type': optional(string),
+      'cache-control': optional(string),
+      'x-accel-buffering': optional(string)
     },
     responses: {
       200: string,
@@ -276,6 +276,7 @@ export const agentTaskStream = handlers.post(
     }
   },
   async (req, res) => {
+    res.setHeader('cache-control', 'no-store');
     const rate = await taskRateLimit(req.session);
     if (!rate.allowed) {
       res.status(429).send(AI_TASK_RATE_LIMITED);
@@ -306,9 +307,8 @@ export const agentTaskStream = handlers.post(
       }
       throw error;
     }
-    res.setHeader('Content-Type', 'text/event-stream');
-    res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('X-Accel-Buffering', 'no');
+    res.setHeader('content-type', 'text/event-stream');
+    res.setHeader('x-accel-buffering', 'no');
     res.flushHeaders();
     const scope = conversationScope(req.session);
     const conversation = readConversation(scope, req.body.memory);
