@@ -1,5 +1,6 @@
 import type { TtlCache } from '@forklaunch/core/cache';
 import { RateLimiter } from '@forklaunch/core/http';
+import { serviceRedisPrefix } from '../auth/serviceNoncePrefix';
 
 /**
  * How often one signed-in user may start a model-backed task. Demo sandboxes
@@ -13,8 +14,7 @@ export const AI_TASK_RATE_LIMITED =
   'You have started a lot of assistant tasks in the last few minutes. Wait a little and try again.';
 
 export type UserRateLimitResult =
-  | { allowed: true }
-  | { allowed: false; retryAfterSeconds: number };
+  { allowed: true } | { allowed: false; retryAfterSeconds: number };
 
 type Limiter = Pick<RateLimiter, 'check'>;
 
@@ -44,7 +44,11 @@ export function createUserRateLimit(
       userId: subject,
       operationType: 'write'
     });
-    const result = await limiter.check(key, policy.limit, policy.windowMs);
+    const result = await limiter.check(
+      serviceRedisPrefix(key),
+      policy.limit,
+      policy.windowMs
+    );
     if (result.allowed) return { allowed: true };
     return {
       allowed: false,

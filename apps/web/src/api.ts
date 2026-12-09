@@ -20,6 +20,7 @@ export const messageOf = (error: unknown) =>
 // ---- token -----------------------------------------------------------------
 // IAM tokens last 15 minutes. Keep one in memory (never in storage) and get a
 // new one shortly before it runs out, or when the active clinic changes.
+let authGeneration = 0;
 let cached: { token: string; expiresAt: number } | null = null;
 let pending: Promise<string> | null = null;
 
@@ -34,7 +35,12 @@ function expiryOf(token: string) {
   return Date.now() + 10 * 60 * 1000;
 }
 
+function requireCurrentSignIn(generation: number) {
+  if (generation !== authGeneration) throw new ApiError(409, 'Your sign-in or active clinic changed. Try again.');
+}
+
 export function forgetToken() {
+  authGeneration++;
   cached = null;
   pending = null;
 }
@@ -42,6 +48,7 @@ export function forgetToken() {
 export async function getToken(fresh = false): Promise<string> {
   if (!fresh && cached && cached.expiresAt - Date.now() > 60_000) return cached.token;
   if (!fresh && pending) return pending;
+  const generation = authGeneration;
   const request = (async () => {
     let result;
     try {
@@ -50,6 +57,7 @@ export async function getToken(fresh = false): Promise<string> {
       noteFailure('sign-in service', error);
       throw new ApiError(0, 'We can’t reach the sign-in service. Check that it is running, then try again.');
     }
+    requireCurrentSignIn(generation);
     const token = result.data?.token;
     if (result.error || !token) throw new ApiError(401, 'Your sign-in ran out. Sign in again.');
     cached = { token, expiresAt: expiryOf(token) };
@@ -112,7 +120,9 @@ export async function request<T>(service: ServiceName, path: string, options: Op
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(options.query ?? {})) if (value !== undefined) search.set(key, String(value));
   const target = `${url}${path}${search.size ? `?${search}` : ''}`;
+  const generation = authGeneration;
   const send = async (token: string) => {
+    requireCurrentSignIn(generation);
     try {
       return await fetch(target, {
         method: options.method ?? 'GET',
@@ -132,7 +142,10 @@ export async function request<T>(service: ServiceName, path: string, options: Op
     }
   };
   let response = await send(await getToken());
-  if (response.status === 401 && !options.once) response = await send(await getToken(true));
+  if (response.status === 401 && !options.once) {
+    requireCurrentSignIn(generation);
+    response = await send(await getToken(true));
+  }
   const text = await response.text();
   if (!response.ok) throw new ApiError(response.status, readable(response.status, text, name));
   if (!text) return undefined as T;
@@ -282,16 +295,22 @@ export type TaskResult = {
   model: string;
   toolCalls: { id: string; name: string; ok: boolean }[];
   approval?: Approval;
+  memory?: string;
 };
 
 export const assistantApi = {
   tools: () => request<{ agent: string; model: string | null; tools: AgentTool[] }>('assistant', '/api/v1/agent/tools'),
-  ask: (task: string) => request<TaskResult>('assistant', '/api/v1/agent/tasks', { method: 'POST', body: { task } }),
+  history: (memory: string) => request<{ messages: { role: 'user' | 'assistant'; content: string }[] }>(
+    'assistant', '/api/v1/agent/history', { method: 'POST', body: { memory } }
+  ),
+  ask: (task: string, memory?: string) => request<TaskResult>('assistant', '/api/v1/agent/tasks', {
+    method: 'POST', body: { task, memory },
+  }),
   /** Sent exactly once. Replaying a continuation would run the action twice. */
-  decide: (continuation: string, decision: 'approve' | 'deny') =>
+  decide: (continuation: string, decision: 'approve' | 'deny', memory?: string) =>
     request<TaskResult>('assistant', '/api/v1/agent/tasks', {
       method: 'POST',
-      body: { continuation, decision },
+      body: { continuation, decision, memory },
       once: true,
     }),
 };

@@ -13,7 +13,12 @@ import {
   type ToolSource
 } from '@forklaunch/core/agent';
 import { createModelGatewayClient } from '@forklaunch/core/http';
+import { serviceRedisPrefix } from '@launch-clinic/core';
 import { safeErrorFields } from '@launch-clinic/monitoring';
+import {
+  type ChatMessage,
+  withConversation
+} from './domain/utils/conversationMemory';
 import { askBeforeActing } from './tools/approvals';
 import { currentTime } from './tools/currentTime.tool';
 import { evidenceEngine } from './tools/evidence';
@@ -22,6 +27,8 @@ import { tracedFetch } from './tools/tracedFetch';
 
 export const instructions = `
 You are the front-desk assistant for Launch Clinic. You help signed-in clinic staff with patients and visits: finding them, booking, cancelling and completing visits, sending reminders, and estimating or summarizing a visit.
+
+Use the earlier messages to understand follow-up questions. Check the current clinic record before reporting its present state. Each new change still needs its own approval.
 
 Launch Clinic is a demonstration app, not a real clinic. You are not a clinician and what you say is not medical advice. Say so whenever you answer a clinical question.
 
@@ -136,17 +143,22 @@ async function logGatewayFailure(error: unknown): Promise<void> {
  * The agent turns every gateway failure into one generic 502 and logs nothing,
  * so this records why (see logGatewayFailure) and rethrows.
  */
-function loggedGatewayClient() {
+function loggedGatewayClient(history: ChatMessage[]) {
   const client = createModelGatewayClient();
   const create = client.chat.completions.create.bind(client.chat.completions);
-  client.chat.completions.create = (async (...args: Parameters<typeof create>) => {
+  client.chat.completions.create = (async (
+    ...args: Parameters<typeof create>
+  ) => {
     try {
-      return await create(...args);
+      return await create(withConversation(args[0], history));
     } catch (error) {
       await logGatewayFailure(error);
       throw error;
     }
   }) as typeof create;
+  const stream = client.chat.completions.stream.bind(client.chat.completions);
+  client.chat.completions.stream = (request, options) =>
+    stream(withConversation(request, history), options);
   return client;
 }
 
@@ -164,15 +176,23 @@ function loggedGatewayClient() {
 export const sharedApprovalStore: ApprovalStore = {
   async claim(id, ttlMs) {
     const { ci, tokens } = await import('./bootstrapper');
-    return ttlCacheApprovalStore(ci.resolve(tokens.TtlCache)).claim(id, ttlMs);
+    return ttlCacheApprovalStore(
+      ci.resolve(tokens.TtlCache),
+      serviceRedisPrefix('agent-approval:')
+    ).claim(id, ttlMs);
   }
 };
 
-export const agent = defineAgent({
-  name: 'assistant',
-  instructions,
-  client: loggedGatewayClient,
-  approvals: { store: sharedApprovalStore },
-  // Optional: model (default AGENT_MODEL) and limits, e.g. { maxSteps: 8 }.
-  sources: toolSources()
-});
+const sources = toolSources();
+export function agentForConversation(history: ChatMessage[]) {
+  return defineAgent({
+    name: 'assistant',
+    instructions,
+    client: () => loggedGatewayClient(history),
+    approvals: { store: sharedApprovalStore },
+    // Optional: model (default AGENT_MODEL) and limits, e.g. { maxSteps: 8 }.
+    sources
+  });
+}
+
+export const agent = agentForConversation([]);
