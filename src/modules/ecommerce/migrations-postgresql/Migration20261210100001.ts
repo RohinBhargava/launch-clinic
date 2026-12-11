@@ -1,5 +1,5 @@
 import { Migration } from '@mikro-orm/migrations';
-import { TENANT_KEYS } from './Migration20261205100000';
+import { TENANT_KEYS } from './Migration20261210100000';
 
 // The shop's tenant indexes and tenant-scoped unique keys on tables that
 // hold rows, built CONCURRENTLY so carts, orders and payments keep being
@@ -7,9 +7,9 @@ import { TENANT_KEYS } from './Migration20261205100000';
 // unique index is in place before the global one it replaces is dropped, so
 // a key is never unenforced. A table this connection cannot see yet was
 // created in the same uncommitted run and got them in
-// Migration20261205100000.
-export class Migration20261205100001 extends Migration {
-  override name = 'Migration20261205100001';
+// Migration20261210100000.
+export class Migration20261210100001 extends Migration {
+  override name = 'Migration20261210100001';
 
   override isTransactional(): boolean {
     return false;
@@ -27,7 +27,7 @@ export class Migration20261205100001 extends Migration {
   }
 
   override down(): void {
-    // Migration20261205100000's down() restores the global keys and drops the
+    // Migration20261210100000's down() restores the global keys and drops the
     // column, which drops every index on it.
   }
 }

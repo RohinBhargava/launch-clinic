@@ -10,13 +10,13 @@ import {
 const STORE_TENANT = 'ecommerce:store';
 const BATCH = 500;
 
-// Backfill for Migration20261205100000: copies each shopper id into
+// Backfill for Migration20261210100000: copies each shopper id into
 // customer_id_sealed, 500 rows per statement, then seals the copies and
 // writes their blind indexes. The plaintext column is not touched, so the
 // previous release keeps reading it. Idempotent: rows already copied are
 // skipped.
-export class Migration20261205100002 extends Migration {
-  override name = 'Migration20261205100002';
+export class Migration20261210100002 extends Migration {
+  override name = 'Migration20261210100002';
 
   override async up(): Promise<void> {
     const execute = (sql: string, params?: unknown[]) =>

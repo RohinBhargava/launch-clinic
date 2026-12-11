@@ -3,7 +3,7 @@ import { Migration } from '@mikro-orm/migrations';
 const TABLES = ['cart', 'order', 'payment', 'order_event_record'] as const;
 
 /**
- * The work of Migration20261205100001 for a table that holds no rows yet (a
+ * The work of Migration20261210100001 for a table that holds no rows yet (a
  * new database): plain statements are instant there, and that migration
  * cannot see tables created in this same uncommitted run.
  */
@@ -17,7 +17,7 @@ export const TENANT_KEYS: ReadonlyArray<{
     create: `create index concurrently if not exists "${table}_organization_id_index" on "${table}" ("organization_id")`
   })),
   // The shopper's lookups and one-open-cart key move to the sealed id's
-  // blind index. The plaintext keys stay until Migration20261205100002 has
+  // blind index. The plaintext keys stay until Migration20261210100002 has
   // filled the blind index for every row, and go in the contract step.
   {
     table: 'cart',
@@ -48,10 +48,10 @@ export const TENANT_KEYS: ReadonlyArray<{
 // 'ecommerce:store', for every row written so far). Adding a NOT NULL column
 // with a constant default is a catalog change in Postgres 11+, with no table
 // rewrite. Indexes and the tenant-scoped unique keys are built concurrently
-// by Migration20261205100001 on tables that hold rows; an empty table gets
+// by Migration20261210100001 on tables that hold rows; an empty table gets
 // them here.
-export class Migration20261205100000 extends Migration {
-  override name = 'Migration20261205100000';
+export class Migration20261210100000 extends Migration {
+  override name = 'Migration20261210100000';
 
   override async up(): Promise<void> {
     for (const table of TABLES)
