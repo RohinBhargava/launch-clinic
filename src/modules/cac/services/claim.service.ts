@@ -182,13 +182,32 @@ export class ClaimService {
     // Every scrub reads the encounter's health record, so it is always
     // audited: by the signed-in user, or by the service when no user asked.
     // Written with the scrub's own flush below.
+    // The encounter and each charge line and diagnosis it reads, one audit
+    // row per record.
+    const reader = actorId ?? SYSTEM_ACTOR;
     recordPhiAudit(this.em, {
       organizationId,
-      actorId: actorId ?? SYSTEM_ACTOR,
+      actorId: reader,
       action: 'read',
       entityType: 'Encounter',
       recordId: claim.encounter.id
     });
+    for (const charge of claim.encounter.charges.getItems())
+      recordPhiAudit(this.em, {
+        organizationId,
+        actorId: reader,
+        action: 'read',
+        entityType: 'Charge',
+        recordId: charge.id
+      });
+    for (const diagnosis of claim.encounter.diagnoses.getItems())
+      recordPhiAudit(this.em, {
+        organizationId,
+        actorId: reader,
+        action: 'read',
+        entityType: 'Diagnosis',
+        recordId: diagnosis.id
+      });
 
     // Codes are normalized once, here, before the provider lookup, the
     // reference-table checks and scrub(): the reference tables and the
@@ -385,8 +404,7 @@ export class ClaimService {
 
     this.otel.info('Scrubbed claim', {
       claimRef: recordRef(claimId),
-      status: claim.status,
-      findingCount: findings.length
+      status: claim.status
     });
 
     return { status: claim.status, denials };

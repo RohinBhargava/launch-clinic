@@ -5,6 +5,7 @@
  */
 
 import { sqlBaseProperties } from '@launch-clinic/core';
+import { storeTenantColumn } from '../storeTenant';
 import { CartItemDto } from '@forklaunch/interfaces-ecommerce/types';
 import { defineComplianceEntity, fp } from '@forklaunch/core/persistence';
 import { raw } from '@mikro-orm/core';
@@ -13,13 +14,28 @@ export const Cart = defineComplianceEntity({
   name: 'Cart',
   properties: {
     ...sqlBaseProperties,
-    // Reference id only — no customer PII lives on Cart itself, matching
-    // billing's CheckoutSession.customerId precedent.
-    customerId: fp.string().nullable().compliance('none'),
+    organizationId: storeTenantColumn(),
+    // The shopper (their user id): personal data, sealed at rest, found by
+    // its blind index (customer_id_sealed_idx). The plaintext customer_id
+    // column is the previous release's until the contract step drops it.
+    customerId: fp
+      .string()
+      .nullable()
+      .fieldName('customer_id_sealed')
+      .compliance('pii', { queryable: true }),
     status: fp.string().compliance('none'),
     items: fp.json<CartItemDto[]>().compliance('none')
   },
-  indexes: [{ properties: ['customerId', 'status', 'createdAt'] }],
+  indexes: [
+    {
+      name: 'cart_organization_id_customer_id_sealed_idx_status_index',
+      expression: (_columns, table, indexName) =>
+        raw(
+          `create index ?? on ?? ("organization_id", "customer_id_sealed_idx", "status", "created_at")`,
+          [indexName, table]
+        )
+    }
+  ],
   uniques: [
     {
       // At most one open cart per customer: a retried "open my cart" finds

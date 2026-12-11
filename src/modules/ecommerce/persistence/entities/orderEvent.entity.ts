@@ -5,6 +5,7 @@
  */
 
 import { sqlBaseProperties } from '@launch-clinic/core';
+import { storeTenantColumn } from '../storeTenant';
 import {
   OrderItemDto,
   OrderStatusType
@@ -22,6 +23,7 @@ export const OrderEventRecord = defineComplianceEntity({
   name: 'OrderEventRecord',
   properties: {
     ...sqlBaseProperties,
+    organizationId: storeTenantColumn(),
     orderId: fp.string().compliance('none'),
     fromStatus: fp.string().compliance('none'),
     toStatus: fp.string().compliance('none'),
