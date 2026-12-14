@@ -107,6 +107,8 @@ import {
 import {
   CartDtoTypes,
   CartMapperTypes,
+  cartMappersFor,
+  orderMappersFor,
   InventoryDtoTypes,
   InventoryMapperTypes,
   OrderDtoTypes,
@@ -482,7 +484,7 @@ const serviceDependencies = runtimeDependencies.chain({
           : EntityManager,
         OtelCollector,
         schemaValidator,
-        { CartMapper, CreateCartMapper, UpdateCartMapper },
+        cartMappersFor({ CartMapper, CreateCartMapper, UpdateCartMapper }),
         { cache: TtlCache }
       )
   },
@@ -547,7 +549,7 @@ const serviceDependencies = runtimeDependencies.chain({
           : EntityManager,
         OtelCollector,
         schemaValidator,
-        { OrderMapper, CreateOrderMapper, UpdateOrderMapper }
+        orderMappersFor({ OrderMapper, CreateOrderMapper, UpdateOrderMapper })
       )
   },
   PaymentService: {

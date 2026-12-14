@@ -4,6 +4,7 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
+import { STORE_ENCRYPTION_TENANT } from '../../domain/utils/storeEncryptionTenant.util';
 import { randomUUID } from 'node:crypto';
 import {
   array,
@@ -189,6 +190,9 @@ export const transitionOrder = handlers.put(
     const now = new Date();
     await orderEventProducerFactory().enqueueJob({
       id: randomUUID(),
+      // Orders on these routes belong to the store's tenant; the event
+      // carries it so the worker handles it under that tenant.
+      organizationId: STORE_ENCRYPTION_TENANT,
       orderId: updated.id,
       fromStatus: before.status,
       toStatus: updated.status,

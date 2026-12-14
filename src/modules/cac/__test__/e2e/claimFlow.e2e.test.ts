@@ -155,6 +155,35 @@ describe('cac-base end-to-end (real Postgres + Redis via testcontainers)', () =>
       }
     });
 
+    it('a scrub audits the read of each charge line and diagnosis it reads', async () => {
+      const em = forkPostgresEm(setup);
+      const encounterId = await seedEncounter(em, {
+        mrn: 'E2E-AUDIT-SCRUB-001',
+        icd10Code: 'J06.9',
+        procedureCode: 'PROC-001'
+      });
+      const built = await call(baseUrl, '/claim/build', {
+        method: 'POST',
+        body: { encounterId },
+        token: jwt
+      });
+      const claimId = (built.body as { id: string }).id;
+      await call(baseUrl, `/claim/${claimId}/scrub`, { method: 'POST', token: jwt });
+      const connection = forkPostgresEm(setup).getConnection();
+      const children = (await connection.execute(
+        `select "id"::text as id, 'Charge' as kind from "charge" where "encounter_id" = ?
+         union all select "id"::text, 'Diagnosis' from "diagnosis" where "encounter_id" = ?`,
+        [encounterId, encounterId]
+      )) as Array<{ id: string; kind: string }>;
+      expect(children.length).toBeGreaterThan(1);
+      const reads = (await connection.execute(
+        `select "entity_type", "record_id" from "phi_audit_event" where "action" = 'read' and "record_id" in (${children.map(() => '?').join(', ')})`,
+        children.map((child) => child.id)
+      )) as Array<{ entity_type: string; record_id: string }>;
+      for (const child of children)
+        expect(reads).toContainEqual({ entity_type: child.kind, record_id: child.id });
+    });
+
     it('a mismatched diagnosis and procedure gets flagged', async () => {
       const em = forkPostgresEm(setup);
       const encounterId = await seedEncounter(em, {

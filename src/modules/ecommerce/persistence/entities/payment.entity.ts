@@ -5,6 +5,7 @@
  */
 
 import { sqlBaseProperties } from '@launch-clinic/core';
+import { storeTenantColumn } from '../storeTenant';
 import { PaymentStatus } from '@forklaunch/interfaces-ecommerce/types';
 import { defineComplianceEntity, fp } from '@forklaunch/core/persistence';
 import { raw } from '@mikro-orm/core';
@@ -13,6 +14,7 @@ export const Payment = defineComplianceEntity({
   name: 'Payment',
   properties: {
     ...sqlBaseProperties,
+    organizationId: storeTenantColumn(),
     orderId: fp.string().compliance('none'),
     amountCents: fp.integer().compliance('none'),
     currency: fp.string().compliance('none'),
@@ -20,11 +22,12 @@ export const Payment = defineComplianceEntity({
     // Stripe PaymentIntent id — never raw card data (Stripe holds that).
     providerRef: fp.string().nullable().unique().compliance('none'),
     // The Idempotency-Key the create request carried: a retry with the same
-    // key returns this payment instead of creating another.
-    idempotencyKey: fp.string().nullable().unique().compliance('none')
+    // key in the same tenant returns this payment instead of creating another.
+    idempotencyKey: fp.string().nullable().compliance('none')
   },
   indexes: [{ properties: ['orderId'] }],
   uniques: [
+    { properties: ['organizationId', 'idempotencyKey'] },
     {
       name: 'payment_order_id_pending_unique',
       // At most one PENDING payment per order. checkout.controller.ts looks

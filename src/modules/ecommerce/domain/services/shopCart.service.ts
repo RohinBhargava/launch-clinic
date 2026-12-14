@@ -1,3 +1,4 @@
+import { storeTenantOf } from '../../persistence/storeTenant';
 import {
   EntityManager,
   LockMode,
@@ -41,6 +42,7 @@ export class ShopCartService {
     const existing = await this.findOpenCartId(userId);
     if (existing) return existing;
     const cart = this.em.create(Cart, {
+      organizationId: storeTenantOf(this.em),
       customerId: userId,
       status: 'open',
       items: []

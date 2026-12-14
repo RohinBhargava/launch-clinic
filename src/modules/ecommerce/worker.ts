@@ -4,6 +4,7 @@
  * This is an auto-generated file. Modifications are encouraged but may inhibit automated upgrades.
  */
 
+import { STORE_ENCRYPTION_TENANT } from './domain/utils/storeEncryptionTenant.util';
 import { splitErasedOrderEvents } from './domain/utils/erasedOrderEvents.util';
 import {
   WorkerFailureHandler,
@@ -117,17 +118,35 @@ const processOrderEvents: WorkerProcessFunction<OrderEventRecord> = async (
  */
 type OrderItems = OrderEventRecord['items'];
 
-/** The items of every order in the batch, read in one query. */
+/** The tenant an event belongs to; events queued before it was carried are the store's. */
+const tenantOf = (event: OrderEventRecord): string =>
+  event.organizationId || STORE_ENCRYPTION_TENANT;
+
+/**
+ * The items of every order in the batch: one query per tenant in the batch,
+ * each through an entity manager bound to that tenant, so an event only ever
+ * reads orders of its own tenant.
+ */
 async function loadOrderItems(
   events: OrderEventRecord[]
 ): Promise<Map<string, OrderItems>> {
-  const orderIds = [...new Set(events.map((event) => event.orderId))];
-  if (orderIds.length === 0) return new Map();
-  const orders = await entityManagerFactory().find(
-    Order,
-    { id: { $in: orderIds } },
-    { fields: ['id', 'items', 'sandboxCheckout'] }
-  );
+  const byTenant = new Map<string, Set<string>>();
+  for (const event of events) {
+    const ids = byTenant.get(tenantOf(event)) ?? new Set<string>();
+    ids.add(event.orderId);
+    byTenant.set(tenantOf(event), ids);
+  }
+  const orders = (
+    await Promise.all(
+      [...byTenant].map(([tenantId, ids]) =>
+        entityManagerFactory({ context: { tenantId } }).find(
+          Order,
+          { id: { $in: [...ids] } },
+          { fields: ['id', 'items', 'sandboxCheckout'] }
+        )
+      )
+    )
+  ).flat();
   return new Map(
     orders.map((order) => [order.id, (order.sandboxCheckout ? [] : order.items) as unknown as OrderItems])
   );
@@ -363,6 +382,7 @@ async function keepDeadLetteredEvent(event: OrderEventRecord): Promise<void> {
   const em = entityManagerFactory();
   await em.upsert(OrderEventRecordEntity, {
     id: event.id,
+    organizationId: tenantOf(event),
     orderId: event.orderId,
     fromStatus: event.fromStatus,
     toStatus: event.toStatus,

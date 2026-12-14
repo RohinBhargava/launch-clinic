@@ -239,11 +239,9 @@ export class EncounterIntakeService {
       });
       await this.em.flush();
     }
-    this.otel.info('Recorded encounter', {
-      encounterRef: recordRef(id),
-      diagnoses: command.diagnosisCodes.length,
-      charges: command.charges.length
-    });
+    // How many diagnoses and charges an encounter has is clinical detail: it
+    // stays in the record (and its audit trail), not in telemetry.
+    this.otel.info('Recorded encounter', { encounterRef: recordRef(id) });
     return {
       id,
       claim: claim

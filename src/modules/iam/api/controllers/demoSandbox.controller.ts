@@ -4,6 +4,7 @@ import {
   schemaValidator
 } from '@launch-clinic/core';
 import type { EntityManager } from '@mikro-orm/core';
+import { safeErrorFields } from '@launch-clinic/monitoring';
 import { BetterAuth } from '../../auth';
 import { ci, tokens } from '../../bootstrapper';
 import {
@@ -131,7 +132,7 @@ export const startDemoSandbox = handlers.post(
       openTelemetryCollector.error('A demo sandbox could not be made', {
         operation: 'demo-sandbox.start',
         role: req.body.role,
-        error
+        ...safeErrorFields(error)
       });
       res
         .status(502)

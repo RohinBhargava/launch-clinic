@@ -208,7 +208,7 @@ export class BaseVisitsService implements VisitsService {
   // Queues an audit row for this visit; the next flush writes it together
   // with the change it describes.
   private audit(
-    visit: Visit,
+    visit: Pick<Visit, 'id' | 'organizationId'>,
     action: 'read' | 'create' | 'update',
     change: {
       changedFields?: string[];
@@ -997,11 +997,18 @@ export class BaseVisitsService implements VisitsService {
           }
     );
     if (settled !== 1 || decision.retry) return;
-    const job = await this.entityManager.findOne(VisitSummaryJob, {
-      id: jobId
-    });
+    const job = await this.entityManager.findOne(
+      VisitSummaryJob,
+      { id: jobId },
+      { fields: ['id', 'visitId'] }
+    );
+    // Only what marking the summary failed needs: no health details.
     const visit = job
-      ? await this.entityManager.findOne(Visit, { id: job.visitId })
+      ? await this.entityManager.findOne(
+          Visit,
+          { id: job.visitId },
+          { fields: ['id', 'organizationId', 'summaryStatus', 'version'] }
+        )
       : null;
     if (!visit || visit.summaryStatus !== 'pending') return;
     this.entityManager.assign(visit, { summaryStatus: 'failed' });
