@@ -1,0 +1,8 @@
+[
+  "src/modules/assistant/domain/utils/clientErrorLabels.util.ts",
+  "src/modules/core/vendors.ts",
+  "src/modules/ecommerce/domain/utils/erasedOrderEvents.util.ts",
+  "src/modules/iam/domain/utils/authorizationScope.util.ts",
+  "src/modules/reminders/domain/utils/reminderMessage.util.ts",
+  "src/modules/visits/domain/utils/callerRoles.util.ts"
+]

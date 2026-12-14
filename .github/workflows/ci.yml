@@ -45,6 +45,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '26'
+      - name: Run private regression suite offline
+        run: node --test .forklaunch/regression/suite.test.mjs
       - run: npm install -g pnpm@11.28.7
       - name: Install
         run: pnpm install --frozen-lockfile

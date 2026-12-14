@@ -80,7 +80,8 @@ pub fn http(state: AppState) -> ApplicationResult<NativeApplication> {
     let origin = state.config.origin();
     let cors_origins = state.config.cors_origins.clone();
     let telemetry = state.telemetry.clone();
-    NativeApplication::new(
+    let mcp_authenticate = state.auth.mcp_authenticate(&contracts::registry());
+    Ok(NativeApplication::new(
         http_router(state)?,
         contracts::registry(),
         "pricing",
@@ -88,5 +89,6 @@ pub fn http(state: AppState) -> ApplicationResult<NativeApplication> {
         &origin,
         telemetry,
     )?
-    .with_cors_origins(cors_origins)
+    .with_cors_origins(cors_origins)?
+    .with_mcp_authenticate(mcp_authenticate))
 }
