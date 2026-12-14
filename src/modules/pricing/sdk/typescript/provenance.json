@@ -2,7 +2,7 @@
   "formatVersion": "forklaunch.build.provenance.v1",
   "compiler": {
     "package": "forklaunch-core",
-    "version": "0.3.0",
+    "version": "0.5.2",
     "protocol": "forklaunch.sdk.http.v1"
   },
   "outputRoot": "application",
@@ -134,28 +134,28 @@
         "sha256": "6b7dc563620c083a38b77a50a7bb134a32f9594964c65bd9570165226b8c584f"
       },
       "Cargo.lock": {
-        "bytes": 104403,
-        "sha256": "972941657bca3c2f28efd6d480851d530b906dfec7fb5d69942531fdcf71a1e2"
+        "bytes": 102169,
+        "sha256": "803914e32ab87bc17c3d776755442beddb7c3fc6de1f6b3d950e28b6f240f43f"
       },
       "Cargo.toml": {
-        "bytes": 393,
-        "sha256": "971009398eb98b9896c660d3d293567307d68974e1aca3303d741e34bcb2e8c5"
+        "bytes": 964,
+        "sha256": "8fb43473aa218badf40cb4c10ccfad7ed184f80ad1e702ec02a35428d20c8dc1"
       },
       "rust-toolchain.toml": {
         "bytes": 85,
         "sha256": "d39fffb4c6fb77eaf404241cf0f43748f3056e551cb94510188b29201ea38088"
       },
       "src/modules/pricing/.forklaunch/contracts/Cargo.toml": {
-        "bytes": 380,
-        "sha256": "a40321c9543f778e4844684985acb63a7944dac8ae9ce1f03405b91ce2e896d2"
+        "bytes": 378,
+        "sha256": "338d8d943bfbf68aecfb76f32a0c4f982352e6ce85a5b9aa3974246fff470eaa"
       },
       "src/modules/pricing/.forklaunch/contracts/lib.rs": {
         "bytes": 1276,
         "sha256": "c69c478307a118fe95dc222c1c6f57b008c0d82c1484b43c3f44e9c80a86d8c4"
       },
       "src/modules/pricing/Cargo.toml": {
-        "bytes": 1475,
-        "sha256": "8d3ad36efd6af4105910b52f54b168f66bd299bb812572c83eea3e94f8cee54c"
+        "bytes": 1443,
+        "sha256": "c8d757a6f36b3c2190a50ceb006e48e8b3f207279c14736034d5584ae80b562a"
       },
       "src/modules/pricing/api/controllers/estimates.rs": {
         "bytes": 2515,
@@ -190,8 +190,8 @@
         "sha256": "bee5e408d86ec58cbf9f93bdf20c86427167082a7b2b237b27ac6187c6768af9"
       },
       "src/modules/pricing/application.rs": {
-        "bytes": 3489,
-        "sha256": "c47a02f008ae31ab3a1d77792892816cee72b860ec17c933482d1f61685af7cb"
+        "bytes": 3619,
+        "sha256": "1ffcb1d26ec7b15ee05e312afc669df3e27654e7813e6f0f837e478e5bbb58d5"
       },
       "src/modules/pricing/bootstrapper.rs": {
         "bytes": 2379,
