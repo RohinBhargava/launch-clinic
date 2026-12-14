@@ -16,6 +16,7 @@ import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {randomBytes, randomUUID} from 'node:crypto';
 import {existsSync, readFileSync} from 'node:fs';
+import {pricingFixture, verifyTools} from './mcp-smoke.mjs';
 
 const [dockerfile] = process.argv.slice(2);
 assert.ok(dockerfile, 'Usage: node .github/scripts/container-smoke.mjs <Dockerfile>');
@@ -41,16 +42,6 @@ const processes = services.filter(([name, service]) => !jobs.has(name) && images
   service.environment?.PORT !== undefined && Array.isArray(service.command) &&
   /^(\/app\/bin\/|\.\/target\/release\/)/.test(service.command[0]));
 
-async function rpc(base, method, params = {}) {
-  const response = await fetch(`${base}/mcp`, {method: 'POST', signal: AbortSignal.timeout(10_000),
-    headers: {'content-type': 'application/json', accept: 'application/json, text/event-stream'},
-    body: JSON.stringify({jsonrpc: '2.0', id: 1, method, params})});
-  assert.equal(response.status, 200, await response.clone().text());
-  const body = await response.json();
-  assert.ok(!body.error, JSON.stringify(body.error));
-  return body.result;
-}
-
 // Settings as .env.example gives them, plus test-only values for what it
 // leaves empty for ./dev.sh to generate.
 const example = existsSync('.env.example') ? Object.fromEntries(readFileSync('.env.example', 'utf8')
@@ -64,7 +55,7 @@ const resolve = value => String(value).replace(/\$\{(\w+)(?::?([-?])([^}]*))?\}/
 const needsDatabase = service => Object.keys(service.environment ?? {})
   .some(key => key === 'DATABASE_URL' || key === 'MIGRATION_DATABASE_URL');
 
-let network;
+let network, iamContainer;
 const settingsOf = service => needsDatabase(service)
   ? Object.entries(service.environment).flatMap(([key, value]) => ['--env', `${key}=${resolve(value)}`])
   : HTTP_SETTINGS.flatMap(key => service.environment[key] === undefined ? []
@@ -98,6 +89,7 @@ function startDatabase() {
 
 function stopDatabase() {
   if (!network) return;
+  if (iamContainer) try { docker('rm', '--force', iamContainer); } catch {}
   try { docker('rm', '--force', `forklaunch-smoke-db-${process.pid}`); } catch {}
   try { docker('network', 'rm', network); } catch {}
 }
@@ -108,6 +100,20 @@ if (processes.some(([, service]) => needsDatabase(service))) startDatabase();
 for (const [name, service] of processes) {
   const port = Number(service.environment.PORT);
   const onNetwork = needsDatabase(service) ? ['--network', network] : [];
+  let fixture;
+  if (name === 'pricing') {
+    assert.ok(network, 'Pricing needs the throwaway smoke network');
+    fixture = pricingFixture(resolve(service.environment.JWT_ISSUER), resolve(service.environment.JWT_AUDIENCE));
+    // Serve only this run's public verification key on the compose IAM path.
+    // No host port, credentials, production settings or repository mounts.
+    iamContainer = docker('run', '--detach', '--network', network, '--network-alias', 'iam',
+      '--env', 'JWKS=' + JSON.stringify(fixture.jwks), '--entrypoint', 'node',
+      compose.services['gateway-mock'].image, '-e', `
+        require('node:http').createServer((req, res) => {
+          if (req.url !== '/api/auth/jwks') return res.writeHead(404).end();
+          res.writeHead(200, {'content-type': 'application/json'}).end(process.env.JWKS);
+        }).listen(8000, '0.0.0.0');`);
+  }
   // The migrate service it depends on, if any, runs first, as compose orders it.
   for (const dependency of Object.keys(service.depends_on ?? {})) {
     const migrate = compose.services[dependency];
@@ -129,11 +135,7 @@ for (const [name, service] of processes) {
     }
     assert.ok(healthy, `${name} did not report healthy`);
     assert.equal((await fetch(`${base}/openapi.json`)).status, 200, `${name} must serve OpenAPI`);
-    const initialized = await rpc(base, 'initialize', {protocolVersion: '2025-11-25', capabilities: {},
-      clientInfo: {name: 'forklaunch-ci', version: '1.0.0'}});
-    assert.ok(initialized.capabilities?.tools, `${name} must advertise MCP tools`);
-    const {tools} = await rpc(base, 'tools/list');
-    assert.ok(tools.length > 0, `${name} must list MCP tools`);
+    await verifyTools(base, fixture);
     docker('stop', '--time', '15', container);
     assert.equal(docker('inspect', '--format', '{{.State.ExitCode}}', container), '0', `${name} must shut down cleanly`);
     console.log(`PASS ${name}: ${dockerfile} HTTP health, OpenAPI and MCP startup`);
