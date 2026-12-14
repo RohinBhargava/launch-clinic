@@ -15,3 +15,10 @@ version = "0.1.0"
 edition = "2024"
 license = "MIT"
 authors = ["ForkLaunch"]
+
+# The registry release pins an older serde_json. Keep the three crates on
+# the same upstream revision until the corrected framework is published.
+[workspace.dependencies]
+forklaunch-axum = { git = "https://github.com/forklaunch/forklaunch", rev = "34f475e3ed65205ef6dac001f248e3b44d58c9a7", default-features = false }
+forklaunch-core = { git = "https://github.com/forklaunch/forklaunch", rev = "34f475e3ed65205ef6dac001f248e3b44d58c9a7" }
+forklaunch-universal-sdk = { git = "https://github.com/forklaunch/forklaunch", rev = "34f475e3ed65205ef6dac001f248e3b44d58c9a7" }

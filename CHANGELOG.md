@@ -7,6 +7,8 @@ the version here matches the release version.
 ## Unreleased
 
 ### Security and privacy
+- The Rust pricing service and SDKs use a pinned ForkLaunch revision with
+  serde_json 1.0.157. The previous release pinned 1.0.151.
 - The offline test suite checks record access, clinic sessions, appointment
   reminders, vendor permissions, error labels and order erasure on each change.
 - Assistant messages belong to a clinic and its author and are stored

@@ -9,41 +9,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
-name = "aead"
-version = "0.6.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1973cfbc1a2daf9cf550e74e1f088c28e7f7d8c1e1418fb6c9dc5184b7e84c99"
-dependencies = [
- "crypto-common",
- "inout",
-]
-
-[[package]]
-name = "aes"
-version = "0.9.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fc0fc36d7440d015b45468ba08a21e80e056ebbd014c611c6298bb7503e04bd1"
-dependencies = [
- "cipher",
- "cpubits",
- "cpufeatures",
-]
-
-[[package]]
-name = "aes-gcm"
-version = "0.11.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7f2b8006a0c83f52b62ba44a97b58bf76fe2f70a329e588f67f89691d93d498f"
-dependencies = [
- "aead",
- "aes",
- "cipher",
- "ctr",
- "ctutils",
- "ghash",
-]
-
-[[package]]
 name = "ahash"
 version = "0.8.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -389,17 +354,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "cipher"
-version = "0.5.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e8cf2a2c93cd704877c0858356ed03480ff301ee950b43f1cbe4573b088bfa6c"
-dependencies = [
- "block-buffer",
- "crypto-common",
- "inout",
-]
-
-[[package]]
 name = "cmake"
 version = "0.1.58"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -498,12 +452,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7f8f80099a98041a3d1622845c271458a2d73e688351bf3cb999266764b81d48"
 
 [[package]]
-name = "cpubits"
-version = "0.1.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "15b85f9c39137c3a891689859392b1bd49812121d0d61c9caf00d46ed5ce06ae"
-
-[[package]]
 name = "cpufeatures"
 version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -557,18 +505,7 @@ version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ce6e4c961d6cd6c9a86db418387425e8bdeaf05b3c8bc1411e6dca4c252f1453"
 dependencies = [
- "getrandom 0.4.3",
  "hybrid-array",
- "rand_core 0.10.1",
-]
-
-[[package]]
-name = "ctr"
-version = "0.10.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "baaca1c4b237092596f64d571e9db6ce4109c4ef9742e27590f1709594461f21"
-dependencies = [
- "cipher",
 ]
 
 [[package]]
@@ -765,9 +702,8 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
 name = "forklaunch-axum"
-version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "10ba7e032283c8789ce7b044ef947c0302d5d85e166ed0313111dd30a07102a8"
+version = "0.5.2"
+source = "git+https://github.com/forklaunch/forklaunch?rev=34f475e3ed65205ef6dac001f248e3b44d58c9a7#34f475e3ed65205ef6dac001f248e3b44d58c9a7"
 dependencies = [
  "axum",
  "bytes",
@@ -788,22 +724,21 @@ dependencies = [
 
 [[package]]
 name = "forklaunch-common"
-version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6573ec628cb8b3d382105d6554daaf1fcdfde4b77d736ca51480f5a740c1c559"
+version = "0.5.2"
+source = "git+https://github.com/forklaunch/forklaunch?rev=34f475e3ed65205ef6dac001f248e3b44d58c9a7#34f475e3ed65205ef6dac001f248e3b44d58c9a7"
 dependencies = [
  "ryu-js",
  "serde",
+ "tz-rs",
 ]
 
 [[package]]
 name = "forklaunch-core"
-version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a10eead784c79ceb0745bc9810f3f87706c3cabb38344e9e64a795b8ed694a2b"
+version = "0.5.2"
+source = "git+https://github.com/forklaunch/forklaunch?rev=34f475e3ed65205ef6dac001f248e3b44d58c9a7#34f475e3ed65205ef6dac001f248e3b44d58c9a7"
 dependencies = [
- "aes-gcm",
  "anyhow",
+ "aws-lc-rs",
  "axum",
  "base64 0.23.1",
  "brotli",
@@ -817,9 +752,6 @@ dependencies = [
  "forklaunch-validator",
  "form_urlencoded",
  "futures-util",
- "getrandom 0.4.3",
- "hkdf",
- "hmac",
  "indexmap",
  "jsonwebtoken",
  "mime",
@@ -853,9 +785,8 @@ dependencies = [
 
 [[package]]
 name = "forklaunch-core-macros"
-version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8913fd4758702383d9bf3000d74da4fe4694921df119cbdda05670c8bc074938"
+version = "0.5.2"
+source = "git+https://github.com/forklaunch/forklaunch?rev=34f475e3ed65205ef6dac001f248e3b44d58c9a7#34f475e3ed65205ef6dac001f248e3b44d58c9a7"
 dependencies = [
  "forklaunch-common",
  "proc-macro-crate",
@@ -867,8 +798,7 @@ dependencies = [
 [[package]]
 name = "forklaunch-jsonschema-protocol"
 version = "0.1.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7c9a8b1127216d7de78540d55fdd1c674012cd5266087f10b693c1fca34ffda9"
+source = "git+https://github.com/forklaunch/forklaunch?rev=34f475e3ed65205ef6dac001f248e3b44d58c9a7#34f475e3ed65205ef6dac001f248e3b44d58c9a7"
 dependencies = [
  "ahash",
  "bytecount",
@@ -896,8 +826,7 @@ dependencies = [
 [[package]]
 name = "forklaunch-referencing-protocol"
 version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "53f1b24d905a3c19f4450e5644d0381d1fb365c2816a47572dcba7a1fa6a267e"
+source = "git+https://github.com/forklaunch/forklaunch?rev=34f475e3ed65205ef6dac001f248e3b44d58c9a7#34f475e3ed65205ef6dac001f248e3b44d58c9a7"
 dependencies = [
  "ahash",
  "fluent-uri",
@@ -912,9 +841,8 @@ dependencies = [
 
 [[package]]
 name = "forklaunch-universal-sdk"
-version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3c54925cf5eb9dc694c0df8a5c263266e6b3b6a9622cd5546008c1a7a86bb0e6"
+version = "0.5.2"
+source = "git+https://github.com/forklaunch/forklaunch?rev=34f475e3ed65205ef6dac001f248e3b44d58c9a7#34f475e3ed65205ef6dac001f248e3b44d58c9a7"
 dependencies = [
  "chrono",
  "forklaunch-core",
@@ -930,9 +858,8 @@ dependencies = [
 
 [[package]]
 name = "forklaunch-validator"
-version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "546178e4217cc3e1ba82ba0dc94e81f4d27c9a8e599e88ccc2dd89861de3b247"
+version = "0.5.2"
+source = "git+https://github.com/forklaunch/forklaunch?rev=34f475e3ed65205ef6dac001f248e3b44d58c9a7#34f475e3ed65205ef6dac001f248e3b44d58c9a7"
 dependencies = [
  "chrono",
  "forklaunch-common",
@@ -1139,15 +1066,6 @@ dependencies = [
  "r-efi 6.0.0",
  "rand_core 0.10.1",
  "wasm-bindgen",
-]
-
-[[package]]
-name = "ghash"
-version = "0.6.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2eecf2d5dc9b66b732b97707a0210906b1d30523eb773193ab777c0c84b3e8d5"
-dependencies = [
- "polyval",
 ]
 
 [[package]]
@@ -1496,15 +1414,6 @@ dependencies = [
  "hashbrown 0.17.2",
  "serde",
  "serde_core",
-]
-
-[[package]]
-name = "inout"
-version = "0.2.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3a580c13f0ffc335ef42dd3f6b1a41b726051c5e1656d9a3aa6fddb3c5dfbbf9"
-dependencies = [
- "hybrid-array",
 ]
 
 [[package]]
@@ -2142,17 +2051,6 @@ name = "pkg-config"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
-
-[[package]]
-name = "polyval"
-version = "0.7.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f0fa31d631f2b2cb2a544d0aa321ce847a94764d701ca2becc411138b93d49cd"
-dependencies = [
- "cpubits",
- "cpufeatures",
- "universal-hash",
-]
 
 [[package]]
 name = "portable-atomic"
@@ -2889,10 +2787,11 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.151"
+version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c841b55ecdae098c80dcae9cf767f6f8a0c2cdb3416bbef72181df4d0fe73f14"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
+ "foldhash",
  "indexmap",
  "itoa",
  "memchr",
@@ -3702,6 +3601,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 
 [[package]]
+name = "tz-rs"
+version = "0.7.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4fc6c929ffa10fb34f4a3c7e9a73620a83ef2e85e47f9ec3381b8289e6762f42"
+
+[[package]]
 name = "unarray"
 version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3751,16 +3656,6 @@ name = "unicode-segmentation"
 version = "1.13.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c6f5d3c3b1bf09027a88a6bc961fc00497d651009560b5463668dc81b0fa87a8"
-
-[[package]]
-name = "universal-hash"
-version = "0.6.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f4987bdc12753382e0bec4a65c50738ffaabc998b9cdd1f952fb5f39b0048a96"
-dependencies = [
- "crypto-common",
- "ctutils",
-]
 
 [[package]]
 name = "untrusted"
