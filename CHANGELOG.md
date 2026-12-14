@@ -7,6 +7,8 @@ the version here matches the release version.
 ## Unreleased
 
 ### Security and privacy
+- The offline test suite checks record access, clinic sessions, appointment
+  reminders, vendor permissions, error labels and order erasure on each change.
 - Assistant messages belong to a clinic and its author and are stored
   encrypted as health information, removed after a year.
 - Patient record numbers in the coding service are encrypted, with a blind
