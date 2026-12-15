@@ -1,9 +1,10 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { assistantApi, messageOf, visitsApi, type AgentTool, type Approval, type TaskResult } from '../api';
 import { Empty, Failed, Loading, dateTimeOf, useLoad, visitTypes } from '../ui';
 import { noteFailure } from '../failures';
 import { PageHead } from '../shell';
 import { Icon } from '../brand';
+import { openAssistantMemory } from '../assistantMemory';
 
 /* The front-desk assistant. It looks things up by itself; anything that
    changes data comes back as a request for your OK first. The conversation
@@ -127,6 +128,7 @@ const visitIdOf = (approval: Approval) => {
 type AssistantState = {
   messages: Message[];
   thinking: boolean;
+  restoring: boolean;
   open: boolean;
   setOpen: (open: boolean) => void;
   ask: (task: string) => Promise<void>;
@@ -143,8 +145,17 @@ export function useAssistant() {
   return value;
 }
 
-/** Holds one clinic's conversation. Keyed by clinic, so switching clinics starts a fresh one. */
-export function AssistantProvider({ active, children }: { active: boolean; children: React.ReactNode }) {
+// The parent remounts this provider whenever the signed-in session, user or clinic changes.
+export function AssistantProvider({ scope, children }: { scope: string | null; children: React.ReactNode }) {
+  const active = Boolean(scope);
+  const [memory] = useState(() => openAssistantMemory(scope));
+  const [restoring, setRestoring] = useState(Boolean(memory.token));
+  const pending = useRef(restoring);
+  const mounted = useRef(false);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   // Times are shown in the clinic's time zone, as on the Visits screen. Nothing to load until a clinic is open.
   const clinic = useLoad(
     () =>
@@ -167,10 +178,39 @@ export function AssistantProvider({ active, children }: { active: boolean; child
   latest.current = messages;
   const timeZone = clinic.data?.timezone;
 
-  const add = useCallback((message: NewMessage) => setMessages(all => [...all, { ...message, id: nextId.current++ } as Message]), []);
+  const add = useCallback((message: NewMessage) => {
+    if (!mounted.current) return;
+    const item = { ...message, id: nextId.current++ } as Message;
+    setMessages(all => [...all, item]);
+  }, []);
+
+  useEffect(() => {
+    const saved = memory.token;
+    if (!saved) return;
+    let current = true;
+    assistantApi.history(saved).then(({ messages: history }) => {
+      if (!current || !mounted.current) return;
+      // History restores display text only. A prior approval is never reconstructed as an action.
+      if (!history.length) memory.replace(undefined);
+      for (const turn of history) {
+        if (turn.role === 'user') add({ kind: 'me', text: turn.content });
+        else add({ kind: 'answer', text: turn.content, tools: [] });
+      }
+    }).catch(() => {
+      if (current && mounted.current) add({ kind: 'error', text: 'Earlier messages could not be loaded. You can still ask a question.' });
+    }).finally(() => {
+      if (current && mounted.current) {
+        pending.current = false;
+        setRestoring(false);
+      }
+    });
+    return () => { current = false; };
+  }, [add, memory]);
 
   const show = useCallback(
     async (result: TaskResult) => {
+      if (!mounted.current) return;
+      if (result.memory) memory.replace(result.memory);
       if (result.answer) add({ kind: 'answer', text: result.answer, tools: result.toolCalls });
       if (result.approval) {
         const lines = await describe(result.approval, timeZone).catch(error => {
@@ -180,38 +220,42 @@ export function AssistantProvider({ active, children }: { active: boolean; child
         add({ kind: 'approval', approval: result.approval, lines, state: 'waiting', visitId: visitIdOf(result.approval) });
       } else if (!result.answer) add({ kind: 'answer', text: 'Done. There was nothing more to say.', tools: result.toolCalls });
     },
-    [add, timeZone],
+    [add, memory, timeZone],
   );
 
   const ask = useCallback(
     async (task: string) => {
-      if (!task.trim() || thinking) return;
+      if (!active || !task.trim() || pending.current) return;
+      pending.current = true;
       add({ kind: 'me', text: task.trim() });
       setThinking(true);
       try {
-        await show(await assistantApi.ask(task.trim()));
+        await show(await assistantApi.ask(task.trim(), memory.token));
       } catch (error) {
         add({ kind: 'error', text: messageOf(error) });
       } finally {
-        setThinking(false);
+        pending.current = false;
+        if (mounted.current) setThinking(false);
       }
     },
-    [add, show, thinking],
+    [active, add, memory, show],
   );
 
   const decide = useCallback(
     async (id: number, decision: 'approve' | 'deny') => {
       const message = latest.current.find(one => one.id === id);
-      if (!message || message.kind !== 'approval') return;
+      if (!message || message.kind !== 'approval' || pending.current) return;
       const { approval } = message;
       if (decided.current.has(approval.continuation)) return;
       decided.current.add(approval.continuation);
+      pending.current = true;
       const update = (patch: Partial<ApprovalMessage>) =>
         setMessages(all => all.map(one => (one.id === id && one.kind === 'approval' ? { ...one, ...patch } : one)));
       update({ state: 'sending' });
       setThinking(true);
       try {
-        const result = await assistantApi.decide(approval.continuation, decision);
+        const result = await assistantApi.decide(approval.continuation, decision, memory.token);
+        if (!mounted.current) return;
         update({ state: decision === 'approve' ? 'approved' : 'denied' });
         await show(result);
       } catch (error) {
@@ -225,15 +269,16 @@ export function AssistantProvider({ active, children }: { active: boolean; child
               : `${messageOf(error)} We could not confirm whether this happened. Check before asking again.`,
         });
       } finally {
-        setThinking(false);
+        pending.current = false;
+        if (mounted.current) setThinking(false);
       }
     },
-    [show],
+    [memory, show],
   );
 
   const waiting = messages.filter((one): one is ApprovalMessage => one.kind === 'approval' && (one.state === 'waiting' || one.state === 'sending'));
   return (
-    <AssistantContext.Provider value={{ messages, thinking, open, setOpen, ask, decide, waiting }}>{children}</AssistantContext.Provider>
+    <AssistantContext.Provider value={{ messages, thinking: thinking || restoring, restoring, open, setOpen, ask, decide, waiting }}>{children}</AssistantContext.Provider>
   );
 }
 
@@ -273,7 +318,7 @@ const starters = ['Who is coming in today?', 'Cancel the next visit and tell me 
 
 /** The conversation and the message box. Used on the Assistant screen and in the slide-over panel. */
 export function AssistantChat({ inputId }: { inputId: string }) {
-  const { messages, thinking, ask, waiting } = useAssistant();
+  const { messages, thinking, restoring, ask, waiting } = useAssistant();
   const [draft, setDraft] = useState('');
   const [longWait, setLongWait] = useState(false);
   useEffect(() => {
@@ -292,7 +337,7 @@ export function AssistantChat({ inputId }: { inputId: string }) {
   return (
     <>
       <div className="chat-log" aria-live="polite">
-        {messages.length === 0 && (
+        {messages.length === 0 && !restoring && (
           <div className="starters">
             <p className="muted">Ask about patients or visits, or try one of these:</p>
             {starters.map(starter => (
@@ -321,7 +366,7 @@ export function AssistantChat({ inputId }: { inputId: string }) {
             );
           return <ApprovalCard key={message.id} message={message} />;
         })}
-        {thinking && <Loading>{longWait ? 'The agent sandbox may be starting up or resuming…' : 'The assistant is working…'}</Loading>}
+        {thinking && <Loading>{restoring ? 'Loading earlier messages…' : longWait ? 'The agent sandbox may be starting up or resuming…' : 'The assistant is working…'}</Loading>}
         <div ref={end} />
       </div>
       <form
@@ -347,7 +392,7 @@ export function AssistantChat({ inputId }: { inputId: string }) {
           Send
         </button>
       </form>
-      <div className="fine">Not medical advice. Each message is a fresh request.</div>
+      <div className="fine">Not medical advice. You can ask follow-up questions about this clinic.</div>
     </>
   );
 }

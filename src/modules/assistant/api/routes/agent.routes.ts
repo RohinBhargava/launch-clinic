@@ -6,7 +6,9 @@
 
 import { forklaunchRouter, schemaValidator } from '@launch-clinic/core';
 import { ci, tokens } from '../../bootstrapper';
+import { agentJsonLimit } from '../contracts/agentTask.contract';
 import {
+  agentHistory,
   agentTask,
   agentTaskStream,
   agentTools
@@ -18,10 +20,12 @@ const openTelemetryCollector = ci.resolve(tokens.OtelCollector);
 export const agentRouter = forklaunchRouter(
   '/api/v1/agent',
   schemaValidator,
-  openTelemetryCollector
+  openTelemetryCollector,
+  { json: { limit: agentJsonLimit } }
 );
 
 export const agentToolsRoute = agentRouter.get('/tools', agentTools);
+export const agentHistoryRoute = agentRouter.post('/history', agentHistory);
 export const agentTaskRoute = agentRouter.post('/tasks', agentTask);
 export const agentTaskStreamRoute = agentRouter.post(
   '/tasks/stream',

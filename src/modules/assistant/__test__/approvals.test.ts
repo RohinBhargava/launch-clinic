@@ -11,6 +11,8 @@ import type {
   GatewayChatRequest,
   ModelGatewayClient
 } from '@forklaunch/core/http';
+import { schemaValidator } from '@launch-clinic/core';
+import { agentTaskBody, MAX_CONTINUATION_LENGTH } from '../api/contracts/agentTask.contract';
 import { instructions, toolSources } from '../agent.config';
 import { askBeforeActing } from '../tools/approvals';
 import { evidenceEngine } from '../tools/evidence';
@@ -269,14 +271,16 @@ describe('front-desk assistant: ask before acting', () => {
       arguments: { params: { id: VISIT_ID } },
       annotations: { readOnlyHint: false }
     });
-    expect(typeof paused.approval?.continuation).toBe('string');
+    const decision = { continuation: paused.approval!.continuation, decision: 'approve' as const };
+    expect(decision.continuation.length).toBeGreaterThan(4000);
+    expect(schemaValidator.validate(agentTaskBody, decision)).toBe(true);
+    expect(schemaValidator.validate(agentTaskBody, {
+      ...decision, continuation: 'a'.repeat(MAX_CONTINUATION_LENGTH + 1)
+    })).toBe(false);
     // Nothing has reached the visits service yet.
     expect(visits.calls).toEqual([]);
 
-    const approved = await agent.run(
-      { continuation: paused.approval!.continuation, decision: 'approve' },
-      user('ana')
-    );
+    const approved = await agent.run(decision, user('ana'));
     expect(visits.calls).toEqual([
       {
         method: 'POST',

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TtlCache } from '@forklaunch/core/cache';
 import { createUserRateLimit } from '../http/userRateLimit';
 
@@ -21,6 +21,41 @@ function memoryCache(): TtlCache {
 }
 
 describe('per-user rate limit for model-backed tasks', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it('reads and charges the same managed key for the authenticated subject', async () => {
+    vi.stubEnv('REDIS_KEY_PREFIX', 'app:production:assistant:');
+    vi.stubEnv('FORKLAUNCH_REDIS_KEY_PREFIX', 'different:application:');
+    const cache = memoryCache();
+    const read = vi.spyOn(cache, 'readRecord');
+    const write = vi.spyOn(cache, 'putRecord');
+    const take = createUserRateLimit(cache, 'agent.tasks', {
+      limit: 1,
+      windowMs: 60_000
+    });
+    const key =
+      'app:production:assistant:ratelimit:anon:agent.tasks:user-a:write';
+    expect((await take({ sub: 'user-a' })).allowed).toBe(true);
+    expect((await take({ sub: 'user-a' })).allowed).toBe(false);
+    expect(read).toHaveBeenCalledWith(key);
+    expect(write).toHaveBeenCalledWith(expect.objectContaining({ key }));
+  });
+
+  it('keeps the existing allowance when Redis is unavailable', async () => {
+    const cache = memoryCache();
+    vi.spyOn(cache, 'putRecord').mockRejectedValue(new Error('disconnected'));
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const take = createUserRateLimit(cache, 'agent.tasks', {
+      limit: 1,
+      windowMs: 60_000
+    });
+    expect((await take({ sub: 'user-a' })).allowed).toBe(true);
+    expect((await take({ sub: 'user-a' })).allowed).toBe(true);
+  });
+
   it('lets a user through up to the limit, then refuses with a retry time', async () => {
     const take = createUserRateLimit(memoryCache(), 'agent.tasks', {
       limit: 2,
