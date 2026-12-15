@@ -52,4 +52,24 @@ describe('IdempotentPaypalClient', () => {
       'https://api-m.sandbox.paypal.com/v2/checkout/orders/ORDER-1/capture'
     );
   });
+
+  // Found by the platform's pentest probes: a forged webhook whose check could
+  // not get a PayPal token crashed the route with a 500.
+  it('treats a failed token request as an unverified webhook, not an error', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('{"error":"invalid_client"}', { status: 401 }))
+    );
+    await expect(
+      client().verifyWebhookSignature({
+        transmissionId: 't',
+        transmissionTime: 'now',
+        transmissionSig: 'forged',
+        certUrl: 'https://api.paypal.com/cert',
+        authAlgo: 'SHA256withRSA',
+        webhookId: 'w',
+        webhookEvent: {}
+      })
+    ).resolves.toBe(false);
+  });
 });

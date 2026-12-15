@@ -202,8 +202,22 @@ export class IdempotentPaypalClient extends PaypalClient {
     );
   }
 
-  /** Verifies a webhook signature via PayPal's API. Fails closed. */
+  /**
+   * Verifies a webhook signature via PayPal's API. Fails closed: any failure,
+   * including getting the access token, is an unverified event. A forged
+   * webhook must be answered 400, never 500.
+   */
   override async verifyWebhookSignature(
+    params: PaypalWebhookCheck
+  ): Promise<boolean> {
+    try {
+      return await this.checkWebhookSignature(params);
+    } catch {
+      return false;
+    }
+  }
+
+  private async checkWebhookSignature(
     params: PaypalWebhookCheck
   ): Promise<boolean> {
     const res = await this.request('/v1/notifications/verify-webhook-signature', {
