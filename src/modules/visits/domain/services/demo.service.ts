@@ -1,7 +1,7 @@
 import { OpenTelemetryCollector } from '@forklaunch/core/http';
 import { EntityManager } from '@mikro-orm/core';
 
-import { randomUUID } from 'node:crypto';
+import { freshUuid } from '../../persistence/freshUuid';
 import { Metrics, safeErrorFields } from '@launch-clinic/monitoring';
 import { applyDemoData } from '../../persistence/demoData';
 import { buildSeedClinics } from '../../persistence/seed.data';
@@ -42,7 +42,7 @@ export class DemoService {
   // A failed part answers with a reference to the log entry that holds the
   // error; the error itself (database or peer details) stays in the log.
   private failed = (part: string, error: unknown): DemoPart => {
-    const referenceId = randomUUID();
+    const referenceId = freshUuid();
     this.openTelemetryCollector.error('Demo part failed', {
       part,
       referenceId,

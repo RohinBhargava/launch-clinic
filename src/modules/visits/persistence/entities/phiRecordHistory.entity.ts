@@ -4,7 +4,7 @@ import {
   RetentionDuration
 } from '@forklaunch/core/persistence';
 import type { InferEntity } from '@mikro-orm/core';
-import { sqlBaseProperties } from '@launch-clinic/core';
+import { visitsBaseProperties } from '../visitsBaseProperties';
 
 // The protected values a change to a patient or visit replaced: the record's
 // version history. Each row belongs to one audit event (auditEventId), whose
@@ -31,7 +31,7 @@ export const PhiRecordHistory = defineComplianceEntity({
     }
   ],
   properties: {
-    ...sqlBaseProperties,
+    ...visitsBaseProperties,
     organizationId: fp.string().index().compliance('none'),
     auditEventId: fp.string().unique().compliance('none'),
     entityType: fp.string().compliance('none'),

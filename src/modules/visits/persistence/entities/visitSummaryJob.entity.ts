@@ -4,7 +4,7 @@ import {
   RetentionDuration
 } from '@forklaunch/core/persistence';
 import type { InferEntity } from '@mikro-orm/core';
-import { sqlBaseProperties } from '@launch-clinic/core';
+import { visitsBaseProperties } from '../visitsBaseProperties';
 import { SummaryJobStatus } from '../../domain/enum/summaryJobStatus.enum';
 
 // A request to write a visit's summary with the model gateway, worked off by
@@ -23,7 +23,7 @@ export const VisitSummaryJob = defineComplianceEntity({
     { properties: ['status', 'updatedAt'] }
   ],
   properties: {
-    ...sqlBaseProperties,
+    ...visitsBaseProperties,
     organizationId: fp.string().index().compliance('none'),
     visitId: fp.string().index().compliance('none'),
     // Who asked for it, recorded as the actor of the summary change.
